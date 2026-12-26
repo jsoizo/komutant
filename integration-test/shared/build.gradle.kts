@@ -37,6 +37,7 @@ kotlin {
 
     sourceSets {
         commonMain { kotlin.srcDir(generateSource) }
+        if (scenario == "compile-error") jvmMain { kotlin.srcDir("src/broken/kotlin") }
         if (serialization) {
             jvmMain {
                 kotlin.srcDir("src/serialization/kotlin")

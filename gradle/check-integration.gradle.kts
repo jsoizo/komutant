@@ -224,6 +224,22 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
         }
 
+        fun verifyCompileError() {
+            val log = fixture.resolve("build/compile-error.log")
+            val exitCode = runFixture(
+                ":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=compile-error"),
+            )
+            val console = log.readLines()
+            check(
+                exitCode == 1 && reportFile.isFile &&
+                    console.any { it.startsWith("e: ") && "src/broken/kotlin/Broken.kt:1:" in it } &&
+                    "Build log: ${output.resolve("jvm/build.log")}" in console,
+            ) {
+                "compile-error expected Gradle exit 1, a report, the compiler error and the path of the build log, got exit $exitCode.\n" +
+                    console.takeLast(30).joinToString("\n")
+            }
+        }
+
         for ((scenario, expectedStatuses) in scenarios) {
             if (scenario == "timeout") {
                 withSentinel(fixture, output.resolve("work")) { process ->
@@ -238,6 +254,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyJvmModule()
         logger.lifecycle("Passed Gradle integration case kotlin-jvm.")
+
+        verifyCompileError()
+        logger.lifecycle("Passed Gradle integration case compile-error.")
 
         val log = fixture.resolve("build/invalid-option.log")
         val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))
