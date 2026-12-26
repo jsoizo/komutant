@@ -13,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir
 
 private const val UPDATE_COMMAND = "./gradlew :compiler:updateExamples"
 
-/** Checks the programs in `src/test/examples`. See the README there. */
 class ExamplesTest {
     @TempDir
     lateinit var directory: File
@@ -50,7 +49,6 @@ internal class Example(file: File) {
     val skippedList: File = file.resolveSibling("$name.skipped.txt")
 }
 
-/** [expected] is null if the source with the replacement does not compile. */
 private class ComparedMutant(
     val description: String,
     val expected: List<String>?,
@@ -66,7 +64,6 @@ private fun ProgramRunner.checkExample(example: Example, directory: File) {
     val original = run(checkNotNull(variants.first()), "${example.name}.kt").output
     assertTrue(original.none { it.startsWith(UNCAUGHT) }, "${example.name}.kt fails: ${original.takeLast(2)}")
 
-    // Every operator is embedded, so that mutants that disturb each other are found
     val program = compile(subdirectory("embedded"), jvm = example.source)
     val embedded = MainFunction(program.classes, "JvmKt")
     assertEquals(original, run(embedded, "The program without a mutation").output, "Output outside of a mutation run")
@@ -120,7 +117,6 @@ private fun ComparedMutant.mark(original: List<String>): String = when (expected
 
 private val smartCastFailure = Regex("NullPointerException|ClassCastException")
 
-/** Returns the exception of a failed smart cast in this output that is not in the output of the [original] program. */
 internal fun List<String>.newFailure(original: List<String>): String? =
     (this - original.toSet()).firstNotNullOfOrNull { smartCastFailure.find(it)?.value }
 
@@ -138,7 +134,6 @@ internal fun assertListed(lines: List<String>, file: File) {
     assertTrue(file.exists(), "${file.name} is missing. Create it with `$UPDATE_COMMAND` and check every line.")
     val listed = file.readLines()
     val changes = (listed - lines).map { "- $it" } + (lines - listed).map { "+ $it" }
-    // The message of assertEquals would repeat both lists
     assertTrue(
         listed == lines,
         "${file.name} is out of date. If the changes are right, run `$UPDATE_COMMAND`.\n${changes.joinToString("\n")}",

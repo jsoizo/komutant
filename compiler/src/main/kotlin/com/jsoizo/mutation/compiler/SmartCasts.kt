@@ -44,21 +44,15 @@ import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.name.StandardClassIds
 
-/**
- * Whether fixing [condition] to [outcome] runs code with a smart cast that holds only when [condition] really has that
- * outcome. Such a mutant would only fail with a `NullPointerException` or `ClassCastException`.
- */
 internal fun MutationContext.breaksSmartCast(condition: IrExpression, outcome: Boolean): Boolean =
-    breaksAny(narrowings(condition, outcome) + possibleNarrowings(condition, outcome), condition, outcome)
+    breaksAny(narrowings(condition, outcome) + indirectNarrowings(condition, outcome), condition, outcome)
 
-/** Like [breaksSmartCast], but only for smart casts that come from a contract or from a check stored in a `val`. */
-internal fun MutationContext.breaksPossibleSmartCast(condition: IrExpression, outcome: Boolean): Boolean =
-    breaksAny(possibleNarrowings(condition, outcome), condition, outcome)
+internal fun MutationContext.breaksIndirectSmartCast(condition: IrExpression, outcome: Boolean): Boolean =
+    breaksAny(indirectNarrowings(condition, outcome), condition, outcome)
 
 private fun MutationContext.breaksAny(narrowings: List<Narrowing>, condition: IrExpression, outcome: Boolean): Boolean =
     skipsRequiredCode && narrowings.any { runsCast(it, condition, outcome) }
 
-/** [value] is the symbols of a stable value such as `q.v`. [type] is null if the check only rules out `null`. */
 private data class Narrowing(val value: List<IrSymbol>, val type: IrType?) {
     val excludesNull get() = type?.isNullable() != true
 
@@ -86,7 +80,6 @@ private fun MutationContext.narrowings(condition: IrExpression, outcome: Boolean
     } else {
         emptyList()
     }
-    // `a ?: false` is true only if `a` is not null
     is IrBlock -> if (condition.origin == IrStatementOrigin.ELVIS) {
         val fallback = (condition.statements.last() as IrWhen).branches.first().result as? IrConst
         val left = (condition.statements.first() as IrVariable).initializer
@@ -97,31 +90,28 @@ private fun MutationContext.narrowings(condition: IrExpression, outcome: Boolean
     else -> emptyList()
 }
 
-/** Smart casts that depend on something else than [condition] itself: a contract, or the check stored in a `val`. */
-private fun MutationContext.possibleNarrowings(condition: IrExpression, outcome: Boolean): List<Narrowing> = when {
+private fun MutationContext.indirectNarrowings(condition: IrExpression, outcome: Boolean): List<Narrowing> = when {
     condition is IrGetValue -> condition.immutableInitializer()
-        ?.let { narrowings(it, outcome) + possibleNarrowings(it, outcome) }.orEmpty()
+        ?.let { narrowings(it, outcome) + indirectNarrowings(it, outcome) }.orEmpty()
     condition is IrCall && condition.symbol == builtIns.booleanNotSymbol ->
-        possibleNarrowings(checkNotNull(condition.arguments[0]), !outcome)
+        indirectNarrowings(checkNotNull(condition.arguments[0]), !outcome)
     condition is IrCall && condition.isEquality() ->
-        condition.comparedToBoolean().flatMap { (operand, value) -> possibleNarrowings(operand, outcome == value) }
+        condition.comparedToBoolean().flatMap { (operand, value) -> indirectNarrowings(operand, outcome == value) }
     condition is IrCall -> contractNarrowings(condition)
     condition is IrBlock && condition.origin == IrStatementOrigin.SAFE_CALL ->
-        possibleNarrowings(condition.safeCallSelector, outcome)
+        indirectNarrowings(condition.safeCallSelector, outcome)
     condition is IrWhen && condition.isLogical ->
-        possibleNarrowings(condition.leftOperand, outcome) + possibleNarrowings(condition.rightOperand, outcome)
+        indirectNarrowings(condition.leftOperand, outcome) + indirectNarrowings(condition.rightOperand, outcome)
     else -> emptyList()
 }
 
 private fun MutationContext.contractNarrowings(call: IrCall): List<Narrowing> {
     if (!call.canHaveContract()) return emptyList()
-    // An argument that is already cast was narrowed by an earlier check
     val arguments = (call.arguments.filterNotNull() - call.unboxedArguments().toSet())
         .filterNot { it is IrTypeOperatorCall && it.isImplicit() && !it.type.isNullable() }
     val checked = arguments.mapNotNull { argument -> argument.stableValue()?.let { Narrowing(it, type = null) } }
-    // The contract can be about a condition, as in `returns(true) implies condition`
     val conditions = arguments.filter { it.type.isBoolean() }
-        .flatMap { argument -> listOf(true, false).flatMap { narrowings(argument, it) + possibleNarrowings(argument, it) } }
+        .flatMap { argument -> listOf(true, false).flatMap { narrowings(argument, it) + indirectNarrowings(argument, it) } }
     return checked + conditions
 }
 
@@ -163,14 +153,12 @@ private fun IrCall.isEquality() =
         IrStatementOrigin.EQEQ, IrStatementOrigin.EQEQEQ, IrStatementOrigin.EXCLEQ, IrStatementOrigin.EXCLEQEQ,
     )
 
-/** Returns the operand and the literal of `check() == true` or `check() == false`. */
 private fun IrCall.comparedToBoolean(): List<Pair<IrExpression, Boolean>> {
     val (left, right) = arguments.map(::checkNotNull)
     return listOf(left to right, right to left)
         .mapNotNull { (operand, other) -> ((other as? IrConst)?.value as? Boolean)?.let { operand to it } }
 }
 
-/** Whether comparing with this expression shows that the other side is not null when the comparison is [equal]. */
 private fun IrExpression.isKnownNotNull(equal: Boolean) =
     if (equal) !type.isNullable() else this is IrConst && value == null
 
@@ -182,7 +170,6 @@ private fun MutationContext.typeNarrowings(
     return listOfNotNull(typeCheck) + if (nonNull) narrowingsIfNotNull(check.argument) else emptyList()
 }
 
-/** `x?.length != null` and `(x as? T) != null` also narrow `x`. */
 private fun MutationContext.narrowingsIfNotNull(expression: IrExpression): List<Narrowing> {
     val narrowedInside = when (expression) {
         is IrTypeOperatorCall -> when {
@@ -197,7 +184,6 @@ private fun MutationContext.narrowingsIfNotNull(expression: IrExpression): List<
         } else {
             emptyList()
         }
-        // The result of `x!!` is never null, so comparing it says nothing new about `x`
         is IrCall -> if (expression.type.isNullable()) contractNarrowings(expression) else emptyList()
         else -> emptyList()
     }
@@ -210,16 +196,15 @@ private val IrBlock.safeCallSelector get() = (statements.last() as IrWhen).branc
 internal fun IrGetValue.immutableInitializer(): IrExpression? =
     (symbol.owner as? IrVariable)?.takeUnless { it.isVar }?.initializer
 
-/** Identifies the value that this expression reads. After `val y = x`, [followsVariables] treats `y` as `x` even if `x` can change. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrExpression.stableValue(followsVariables: Boolean = false): List<IrSymbol>? = when (this) {
-    is IrGetValue -> immutableInitializer()?.takeUnless { !followsVariables && isCopyOfVariable(it) }?.stableValue(followsVariables)
+internal fun IrExpression.stableValue(followMutableCopies: Boolean = false): List<IrSymbol>? = when (this) {
+    is IrGetValue -> immutableInitializer()?.takeUnless { !followMutableCopies && isCopyOfVariable(it) }?.stableValue(followMutableCopies)
         ?: listOf(symbol)
-    is IrGetField -> receiver?.stableValue(followsVariables).orEmpty() + symbol
+    is IrGetField -> receiver?.stableValue(followMutableCopies).orEmpty() + symbol
     is IrGetObjectValue -> listOf(symbol)
-    is IrTypeOperatorCall -> if (isImplicit()) argument.stableValue(followsVariables) else null
+    is IrTypeOperatorCall -> if (isImplicit()) argument.stableValue(followMutableCopies) else null
     is IrCall -> symbol.owner.correspondingPropertySymbol?.takeIf { origin == IrStatementOrigin.GET_PROPERTY }?.let { property ->
-        if (arguments.isEmpty()) listOf(property) else arguments.singleOrNull()?.stableValue(followsVariables)?.plus(property)
+        if (arguments.isEmpty()) listOf(property) else arguments.singleOrNull()?.stableValue(followMutableCopies)?.plus(property)
     }
     else -> null
 }
@@ -231,7 +216,6 @@ private fun IrGetValue.isCopyOfVariable(initializer: IrExpression): Boolean =
 
 private fun IrTypeOperatorCall.isImplicit() = operator.name.startsWith("IMPLICIT_")
 
-/** Whether code that runs because [expression] has [outcome] contains a cast that needs [narrowing]. */
 private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpression, outcome: Boolean): Boolean {
     val parent = parentOf(expression)
     if (parent is IrCall && parent.symbol == builtIns.booleanNotSymbol) return runsCast(narrowing, parent, !outcome)
@@ -250,7 +234,6 @@ private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpress
         else -> {
             val later = conditional.branches.drop(conditional.branches.indexOf(parent) + 1)
             val runsInBranch = if (outcome) hasCast(narrowing, parent.result) else hasCast(narrowing, later)
-            // The code after the branches relied on the skipped side to leave, or to assign another value
             val skipped = if (outcome) later.map { it.result } else listOf(parent.result)
             val run = if (outcome) listOf(parent.result) else later.map { it.result }
             val changesWhatFollows =

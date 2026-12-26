@@ -65,7 +65,6 @@ private fun KotlinNativeTest.configureNativeMutationTest(
 
 private class TestRunFailureRecorder(private val marker: File) : TestListener, KotlinTestRunnerListener {
     override fun beforeSuite(suite: TestDescriptor) {
-        // A timed-out run that is still being cancelled can record its failure after the runner has cleared the marker
         if (suite.parent == null) marker.delete()
     }
 

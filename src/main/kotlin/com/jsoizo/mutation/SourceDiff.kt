@@ -4,10 +4,8 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.process.ExecOutput
 
-/** The Kotlin [files] added or modified since [mergeBase], relative to the module directory like `Mutation.file`. */
 internal data class SourceDiff(val base: String, val mergeBase: String, val files: Set<String>)
 
-/** Compares the working tree with the merge base of `HEAD` and [base]. */
 internal fun sourceDiff(project: Project, base: String): SourceDiff {
     fun git(vararg arguments: String): ExecOutput = project.providers.exec { spec ->
         spec.workingDir = project.projectDir

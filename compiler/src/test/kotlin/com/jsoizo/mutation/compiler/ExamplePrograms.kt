@@ -19,10 +19,6 @@ private const val HITS_PROPERTY = "KOTLIN_MUTATION_HITS"
 private const val TIME_LIMIT_MILLIS = 5_000L
 private const val MAX_OUTPUT_BYTES = 1_000_000
 
-/**
- * Compiles [sources] together, each in its own package, without the plugin.
- * The result is null for each source with a compile error, except for the first one, which must compile.
- */
 internal fun compileVariants(directory: File, sources: List<String>): List<MainFunction?> {
     val files = sources.mapIndexed { index, source ->
         directory.resolve("V$index.kt").apply { writeText("package v$index; $source") }
@@ -48,7 +44,6 @@ internal fun compileVariants(directory: File, sources: List<String>): List<MainF
 
 internal class MainFunction(val classes: File, val className: String)
 
-/** Runs programs in one other process, because a process for each mutant takes too long. */
 internal class ProgramRunner : AutoCloseable {
     private val process = ProcessBuilder(
         File(System.getProperty("java.home"), "bin/java").path,

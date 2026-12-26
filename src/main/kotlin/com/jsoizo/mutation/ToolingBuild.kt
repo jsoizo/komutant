@@ -98,7 +98,6 @@ internal fun runToolingBuild(
     }
 }
 
-// Reports are shared, so they must not contain the local paths in these messages
 private fun connectionFailure(error: GradleConnectionException, log: OutputStream): IOException {
     PrintStream(log, true).let(error::printStackTrace)
     return IOException("Gradle could not complete the build", error)
@@ -108,7 +107,6 @@ private fun connectionFailure(error: GradleConnectionException, log: OutputStrea
 // Its late writes could change the results of the next mutant.
 internal fun stopDaemon(hits: Path, log: File) {
     try {
-        // The file is empty for a moment while the daemon writes it
         val pid = Files.readString(daemonPidFile(hits)).toLongOrNull() ?: return
         val daemon = ProcessHandle.of(pid).orElse(null) ?: return
         daemon.destroyForcibly()

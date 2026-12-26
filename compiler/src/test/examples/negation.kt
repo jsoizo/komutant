@@ -5,7 +5,7 @@ fun identity(a: Any?, b: Any?) = listOf(a === b, a !== b, a.hashCode() == b?.has
 fun type(a: Any) = listOf(a is String, (a) !is String)
 fun range(a: Int, l: List<Int>) = listOf(a in l, l.size !in 1..a)
 fun not(a: Boolean, l: List<Int>) = listOf(!a, !l.isEmpty(), ! (a || l.isEmpty()), !!a, a.not())
-// Without the `!`, the first comparison gives the same result as with `!=`, so it has no mutant of its own
+
 fun whole(a: Int, b: Int) = !(a == b) || listOf((a == b).not()).first()
 fun loop(l: MutableList<Int>): List<Int> { while (!l.isEmpty()) l.removeAt(0); return l }
 fun branchResult(a: Boolean, b: Int) = if (a) b == 1 else b == 2

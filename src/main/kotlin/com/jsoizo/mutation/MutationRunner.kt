@@ -28,7 +28,6 @@ internal class MutationRunner(
     private val baselineTimeoutSeconds: Int,
     private val fixedMutantTimeoutSeconds: Int?,
     private val failFast: Boolean,
-    /** Only mutants in these files run, or all of them if `null`. */
     private val changedFiles: Set<String>?,
 ) {
     private val files = MutationFiles(instrumentedBuild, target)
@@ -65,7 +64,6 @@ internal class MutationRunner(
             }
             MutantResult(id, mutation, verdict)
         }
-        // A test that leaves files or other state behind can make every later run fail, whatever the mutant
         val detected = mutants.any { it.verdict is MutationVerdict.Killed || it.verdict is MutationVerdict.Timeout }
         val finalBaseline = if (detected) runBaseline("final-baseline") else null
         return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
@@ -76,7 +74,6 @@ internal class MutationRunner(
         is ManifestFile.Valid -> file.manifest.mutations == manifest.mutations
     }
 
-    // Reports are copied to other machines, for example as CI artifacts
     private fun reportPath(log: File): String = log.relativeTo(output).invariantSeparatorsPath
 
     private fun prepare(log: File): TargetResult.ManifestUnavailable? {
@@ -90,7 +87,6 @@ internal class MutationRunner(
                 is GradleRun.TimedOut -> failure(Reason.TimedOut(run.seconds).describe())
             }
         } catch (error: IOException) {
-            // The log may be from an earlier build
             failure(error.reportMessage())
         }
     }

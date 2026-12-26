@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.io.TempDir
 
-/** Rules that `src/test/examples/smart-casts.kt` does not show. */
 class SmartCastTest {
     @TempDir
     lateinit var directory: File

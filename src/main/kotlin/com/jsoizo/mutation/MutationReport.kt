@@ -44,7 +44,6 @@ internal object MutationReport {
 
     private fun files(output: File) = listOf(File(output, "report.json"), File(output, "report.html"))
 
-    /** Without this, a run that stops early leaves the report of an earlier run. */
     fun delete(output: File) = files(output).forEach { Files.deleteIfExists(it.toPath()) }
 
     fun write(

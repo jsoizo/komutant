@@ -54,7 +54,7 @@ operator fun Shape.minus(other: Int) = 0.times(other)
 operator fun Box.minus(other: Int) = size.minus(other)
 
 class Holder<T>(val value: T)
-@Suppress("UNCHECKED_CAST")
+
 fun numberAsText() = Holder(1) as Holder<String>
 
 // The JVM checks the receiver only after the argument is evaluated

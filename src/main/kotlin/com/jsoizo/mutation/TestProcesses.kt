@@ -31,7 +31,6 @@ private fun linuxProcessEntries(pid: Long, file: String): List<String> = try {
     // Files.readAllBytes would fail for every process if the thread is interrupted
     File("/proc/$pid/$file").readBytes().decodeToString().split('\u0000')
 } catch (_: IOException) {
-    // The process has exited or belongs to another user
     emptyList()
 }
 

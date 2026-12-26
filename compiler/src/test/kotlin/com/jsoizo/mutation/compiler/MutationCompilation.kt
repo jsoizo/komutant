@@ -113,10 +113,6 @@ internal val JsonObject.id get() = getValue("id").jsonPrimitive.int
 internal fun JsonObject.text(field: String) = getValue(field).jsonPrimitive.content
 internal fun List<JsonObject>.changes(): List<Pair<String, String>> = map { it.text("original") to it.text("replacement") }
 
-/**
- * Checks that the program prints [original] while no mutant is active, and that each mutant changes only the given lines.
- * A line is identified by its first word.
- */
 internal fun CompiledProgram.assertMutantOutputs(
     original: List<String>,
     vararg mutants: Pair<Pair<String, String>, List<String>>,
@@ -142,19 +138,17 @@ internal fun CompiledProgram.assertMutantOutputs(
 )
 internal annotation class UsesTestPlugin
 
-/** Returns a plugin directory that runs [registrar], which must be a top-level class, instead of the packaged plugin. */
 internal fun testPlugin(directory: File, registrar: KClass<out TestOperatorsRegistrar>): File =
     directory.resolve("plugin").also { plugin ->
         mapOf(
             CommandLineProcessor::class to MutationCommandLineProcessor::class,
             CompilerPluginRegistrar::class to registrar,
         ).forEach { (service, implementation) ->
-            plugin.resolve("META-INF/services/${service.qualifiedName}").apply { parentFile.mkdirs() }
-                .writeText(implementation.qualifiedName!!)
+            plugin.resolve("META-INF/services/${service.java.name}").apply { parentFile.mkdirs() }
+                .writeText(implementation.java.name)
         }
     }
 
-/** Uses [finders] instead of the finders of the selected operators. */
 abstract class TestOperatorsRegistrar internal constructor(
     private val finders: List<MutantFinder>? = null,
     private val skipsRequiredCode: Boolean = true,

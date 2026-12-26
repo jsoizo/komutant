@@ -7,7 +7,6 @@ import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
 
-/** Replaces the operator [token], which calls [function], with [changedToken], which calls [changedFunction]. */
 internal class ArithmeticChange(
     val origin: IrStatementOrigin,
     val token: String,

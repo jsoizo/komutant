@@ -55,7 +55,6 @@ private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
         ?: mutant(MutatorName.AssignmentOperator, assignmentChanges) { betweenOperands(call) }
 }
 
-/** Returns [call] and the elements around it that store its result and have the same origin. */
 private fun MutationContext.assignmentAround(call: IrCall): List<IrElement> =
     generateSequence<IrElement>(call, ::parentOf)
         .takeWhile { it.assignmentOrigin == call.origin || it.coercedToUnit() != null }

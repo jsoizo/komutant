@@ -126,7 +126,6 @@ class SourceDiffTest {
     private fun diff(base: String = "base", projectDir: File = module): SourceDiff =
         sourceDiff(ProjectBuilder.builder().withProjectDir(projectDir).build(), base)
 
-    /** Commits [files] to the module and switches from the branch `base` to `work`. Returns the commit. */
     private fun createRepository(vararg files: String): String {
         git("init", "-q")
         git("symbolic-ref", "HEAD", "refs/heads/base")

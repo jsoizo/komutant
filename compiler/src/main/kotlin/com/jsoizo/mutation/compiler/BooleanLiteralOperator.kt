@@ -59,26 +59,22 @@ private fun MutationContext.isShortCircuitResult(branch: IrBranch): Boolean {
     }
 }
 
-/** In `when (a) { true -> 1; false -> 2 }`, a flipped literal would leave one value without a branch. */
 private fun MutationContext.isConditionOfExhaustiveWhen(element: IrElement): Boolean {
     val branch = parentOf(element) as? IrBranch ?: return false
     val conditional = parentOf(branch) as? IrWhen ?: return false
     return when (conditional.origin) {
-        // `true, null -> 1`
         IrStatementOrigin.OROR -> isConditionOfExhaustiveWhen(conditional)
         IrStatementOrigin.WHEN -> branch.condition === element && throwsWithoutMatch(conditional)
         else -> false
     }
 }
 
-/** The check can also be written as `x?.isNotEmpty() ?: false` or `x.isNullOrEmpty() == false`. */
 private fun MutationContext.isPartOfRequiredCheck(literal: IrConst, value: Boolean): Boolean {
     val comparison = parentOf(literal) as? IrCall
     if (comparison?.origin == IrStatementOrigin.EQEQ || comparison?.origin == IrStatementOrigin.EXCLEQ) {
         val operand = comparison.arguments.first { it !== literal } ?: return false
-        // `a == true` and `a == false` both show that a nullable `a` is not null
         return listOf(true, false).any {
-            if (operand.type.isNullable()) breaksPossibleSmartCast(comparison, it) else breaksSmartCast(comparison, it)
+            if (operand.type.isNullable()) breaksIndirectSmartCast(comparison, it) else breaksSmartCast(comparison, it)
         }
     }
     val elvis = parentOf(literal)?.let(::parentOf)?.let(::parentOf) as? IrBlock

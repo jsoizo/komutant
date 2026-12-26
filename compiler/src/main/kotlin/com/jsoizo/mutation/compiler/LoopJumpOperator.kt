@@ -45,7 +45,7 @@ internal val loopJumpOperator = MutantFinder(
 
 private fun MutationContext.breakMutant(jump: IrBreak): Mutant? {
     val loop = jump.loop
-    if (loop is IrDoWhileLoop && isRequiredBy(jump, loop.condition.descendants(), checkNotNull(loop.body))) return null
+    if (loop is IrDoWhileLoop && isRequiredBy(jump, loop.condition.selfAndDescendants(), checkNotNull(loop.body))) return null
     return jumpMutant(jump, "break", "continue") { ir.irContinue(loop) }
 }
 
@@ -53,8 +53,7 @@ private fun MutationContext.continueMutant(jump: IrContinue): Mutant? {
     val loop = jump.loop
     // The compiler requires no `return` after an endless loop, and ending without one is undefined behavior on Native
     if (loop.neverCompletes() && !canEndAfter(loop)) return null
-    // The code after `while (a == null)` knows only from the condition that `a` is not null
-    val skipped = if (loop.isEndless()) checkNotNull(loop.body) else loop.condition
+    val skipped = if (loop.hasConstantTrueCondition()) checkNotNull(loop.body) else loop.condition
     if (isRequiredBy(jump, codeAfter(loop), skipped)) return null
     return jumpMutant(jump, "continue", "break") { ir.irBreak(loop) }
 }
@@ -87,21 +86,20 @@ private fun MutationContext.isInlinedLambda(function: IrFunction): Boolean {
 
 private fun MutationContext.codeAfter(loop: IrLoop): List<IrElement> =
     ancestorsOf(loop).takeWhile { it !is IrClass && it !is IrFile }.last()
-        .descendants().filter { it.startOffset >= loop.endOffset }
+        .selfAndDescendants().filter { it.startOffset >= loop.endOffset }
 
 private fun MutationContext.ancestorsOf(element: IrElement): Sequence<IrElement> = generateSequence(element, ::parentOf)
 
-/** Whether [code] reads a variable that only [skipped] initializes, or has a smart cast that can come from [skipped]. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrElement>, skipped: IrElement): Boolean {
     if (!skipsRequiredCode) return false
-    val skippedElements = skipped.descendants()
+    val skippedElements = skipped.selfAndDescendants()
     val declaredLater = skippedElements.filterIsInstance<IrVariable>().filter { it.startOffset > jump.startOffset }.map { it.symbol }
     val assigned = skippedElements.filterIsInstance<IrSetValue>().map { it.symbol }
         .filter { (it.owner as? IrVariable)?.initializer == null }
     val uninitialized = (declaredLater + assigned).toSet()
     val checked = checkedValues(skipped)
-    fun IrExpression.isChecked() = stableValue(followsVariables = true) in checked
+    fun IrExpression.isChecked() = stableValue(followMutableCopies = true) in checked
 
     return code.any { element ->
         when (element) {
@@ -117,24 +115,22 @@ private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrEle
     }
 }
 
-/** Returns the values that [code] can check, also through a `val` such as `val ok = a != null`. */
 private fun MutationContext.checkedValues(code: IrElement): Set<List<IrSymbol>> =
     generateSequence(setOf(code)) { level ->
         level.flatMap(::possibleChecks).mapNotNull { (it as? IrGetValue)?.immutableInitializer() }.toSet().ifEmpty { null }
-    }.flatten().flatMap(::possibleChecks).mapNotNull { (it as? IrExpression)?.stableValue(followsVariables = true) }.toSet()
+    }.flatten().flatMap(::possibleChecks).mapNotNull { (it as? IrExpression)?.stableValue(followMutableCopies = true) }.toSet()
 
 private fun MutationContext.possibleChecks(code: IrElement): List<IrElement> {
-    val elements = code.descendants()
+    val elements = code.selfAndDescendants()
     return elements - elements.flatMap(::valuesOnlyRead).toSet()
 }
 
-/** Returns the parts of [element] that read a value without being the reason for a smart cast of it. */
 private fun MutationContext.valuesOnlyRead(element: IrElement): List<IrElement> = when {
     element is IrStringConcatenation -> element.arguments
     element is IrCall && element.origin != IrStatementOrigin.GET_PROPERTY &&
         element.symbol != builtIns.booleanNotSymbol && !element.canHaveContract() -> element.arguments.filterNotNull()
     else -> emptyList()
-}.filter { it.isRead() }.flatMap { it.descendants() }
+}.filter { it.isRead() }.flatMap { it.selfAndDescendants() }
 
 private fun IrExpression.isRead(): Boolean = when (this) {
     is IrGetValue, is IrGetObjectValue -> true

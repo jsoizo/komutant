@@ -266,7 +266,6 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         }
 
         fun verifyDiffBase() {
-            // The diff of the original fixture would depend on the checkout of the developer
             val project = diffFixture.resolve("integration-test")
             // Unlike File.deleteRecursively, this does not follow the links below
             fileOperations.delete { delete(diffFixture) }
@@ -305,7 +304,6 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 val exitCode = runFixture(
                     ":shared:testMutant", log,
                     listOf("-Pmutation.targets=jvm", "-Pmutation.diffBase=base", "-Pintegration.scenario=serialization"),
-                    // As in a Git hook of a linked worktree
                     project, mapOf("GIT_DIR" to project.resolve(".git").path),
                 )
                 fun requireOutcome(condition: Boolean, mismatch: () -> String) {

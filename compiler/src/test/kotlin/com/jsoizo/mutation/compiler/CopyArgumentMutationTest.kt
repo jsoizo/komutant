@@ -44,7 +44,7 @@ class CopyArgumentMutationTest {
             jvm = """
                 data class Box<T>(val value: T, val size: Int)
                 fun update(box: Box<Int>, values: List<Int>) = box.copy(value = values[0], size = 2)
-                @Suppress("UNCHECKED_CAST")
+
                 fun main() = println("unchecked " + update(Box("a", 1) as Box<Int>, listOf("b") as List<Int>))
             """.trimIndent(),
         )
