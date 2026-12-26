@@ -4,7 +4,6 @@ import com.jsoizo.mutation.contract.CompilerOption
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.testing.AbstractTestTask
-import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import java.io.File
@@ -55,8 +54,7 @@ private fun Project.configureMutationCompilation(
             }
         }
     }
-    val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
-    val compilation = kotlin.targets.getByName(target).compilations.getByName("main")
+    val compilation = kotlinTargets(this).getValue(target).compilations.getByName("main")
     // commonMain would also expose the runtime to compilations of other targets
     compilation.defaultSourceSet.kotlin.srcDir(prepare.map { runtime })
     compilation.compileTaskProvider.configure { task ->

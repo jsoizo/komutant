@@ -43,7 +43,7 @@ All mutants of a target are compiled into one build, and at most one is active d
 
 ## Where mutants are created
 
-Mutants come from the `main` compilation of the target, which includes `commonMain` and the platform source sets it depends on. Test code is not mutated.
+Mutants come from the `main` compilation of the target. In a Kotlin Multiplatform module, it includes `commonMain` and the platform source sets it depends on. In a Kotlin/JVM module, it is the `main` source set. Test code is not mutated.
 
 The following code is skipped:
 
@@ -352,7 +352,7 @@ Some operators skip code that another operator already changes. The sections for
 `testMutant` handles each target separately, one after another.
 
 1. **Build:** compile the target once with all mutants included, and compile and link its tests.
-2. **Baseline:** run the test task, such as `jvmTest`, with no active mutant. Record which mutants the tests reach.
+2. **Baseline:** run the test task, such as `jvmTest`, or `test` in a Kotlin/JVM module, with no active mutant. Record which mutants the tests reach.
 3. **Mutants:** for each reached mutant, run the test task again in a separate Gradle build with that mutant active.
 4. **Final baseline:** if any mutant ended in `KILLED` or `TIMEOUT`, run the test task once more with no active mutant. If it does not pass, a test probably left files or other state behind that also made the runs for mutants fail.
 
