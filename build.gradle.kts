@@ -117,7 +117,9 @@ tasks.register<Exec>("testMutant") {
     dependsOn("publishLocalPlugins")
     commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", "sample", "testMutant")
     if (gradle.startParameter.isOffline) args("--offline")
-    listOf("mutation.targets", "mutation.timeoutSeconds", "mutation.failFast", "sample.kotlinVersion").forEach { key ->
+    listOf(
+        "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "sample.kotlinVersion",
+    ).forEach { key ->
         providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
     }
 }

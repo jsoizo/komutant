@@ -37,6 +37,12 @@ interface MutationExtension {
      */
     val failFast: Property<Boolean>
 
+    /**
+     * Time limit in seconds for each run without a mutation: the baseline at the start and the one at the end.
+     * The default is 900. `-Pmutation.baselineTimeoutSeconds` overrides this value.
+     */
+    val baselineTimeoutSeconds: Property<Int>
+
     /** Adds [patterns] to [includedFiles]. */
     fun include(vararg patterns: String) = includedFiles.addAll(*patterns)
 

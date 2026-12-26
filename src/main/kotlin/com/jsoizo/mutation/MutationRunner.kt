@@ -9,10 +9,14 @@ import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.measureTimedValue
 
-private const val BASELINE_TIMEOUT_SECONDS = 180
+private const val SECONDS_TO_REACH_MUTANT = 180
 private const val NO_MUTANT = 0
 
-internal fun mutantTimeoutSeconds(baseline: Duration): Int = ceil((baseline * 3).toDouble(DurationUnit.SECONDS)).toInt() + 10
+internal fun mutantTimeLimit(fixedSeconds: Int?, baseline: Duration): TimeLimit {
+    if (fixedSeconds != null) return TimeLimit(fixedSeconds, fixedSeconds)
+    val seconds = ceil((baseline * 3).toDouble(DurationUnit.SECONDS)).toInt() + 10
+    return TimeLimit(maxOf(SECONDS_TO_REACH_MUTANT, seconds), seconds)
+}
 
 internal class MutationRunner(
     target: String,
@@ -21,7 +25,8 @@ internal class MutationRunner(
     private val gradleCommand: GradleCommand,
     private val buildTaskPath: String,
     private val testTaskPath: String,
-    private val fixedTimeoutSeconds: Int?,
+    private val baselineTimeoutSeconds: Int,
+    private val fixedMutantTimeoutSeconds: Int?,
     private val failFast: Boolean,
 ) {
     private val files = MutationFiles(instrumentedBuild, target)
@@ -43,15 +48,13 @@ internal class MutationRunner(
 
     private fun runMutants(manifest: MutationManifest): TargetResult.ManifestLoaded {
         val mutations = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
-        val baselineTimeout = fixedTimeoutSeconds ?: BASELINE_TIMEOUT_SECONDS
         fun runBaseline(logName: String): BaselineResult {
-            val run = runTests(NO_MUTANT, logName, TimeLimit(baselineTimeout, baselineTimeout), failFast = false)
+            val run = runTests(NO_MUTANT, logName, TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds), failFast = false)
             return evaluateBaseline(run, mutations.keys, mutationsUnchanged(manifest))
         }
 
         val (baseline, baselineDuration) = measureTimedValue { runBaseline("baseline") }
-        val mutantTimeout = fixedTimeoutSeconds ?: mutantTimeoutSeconds(baselineDuration)
-        val mutantLimit = TimeLimit(maxOf(baselineTimeout, mutantTimeout), mutantTimeout)
+        val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
         val mutants = mutations.map { (id, mutation) ->
             val verdict = when {
                 baseline !is BaselineResult.Passed -> MutationVerdict.Error(listOf(Reason.BaselineDidNotPass))

@@ -64,7 +64,7 @@ internal fun TargetResult.toReport(): ReportTarget = when (this) {
 
 private fun BaselineResult.toReport(): ReportBaseline = when (this) {
     is BaselineResult.Passed -> ReportBaseline(status, log = log)
-    is BaselineResult.Timeout -> ReportBaseline(status, Reason.TimedOut(timeoutSeconds).describe(), log)
+    is BaselineResult.Timeout -> ReportBaseline(status, Reason.BaselineTimedOut(timeoutSeconds).describe(), log)
     is BaselineResult.Error ->
         ReportBaseline(status, reason.describe(), log, (reason as? Reason.BaselineTestsFailed)?.tests)
 }
@@ -115,12 +115,16 @@ internal fun Reason.describe(): String = when (this) {
     is Reason.GradleFailed -> "Gradle exited with $exitCode, XML reported $failedTests failures"
     is Reason.RunUnreadable -> message
     is Reason.TimedOut -> "Gradle exceeded ${seconds}s"
+    is Reason.BaselineTimedOut ->
+        "Gradle exceeded ${seconds}s; if the tests need more time, increase baselineTimeoutSeconds"
     is Reason.UnexpectedHits -> "expected hit for $expected, found ${hits.sorted()}"
 }
 
 internal fun TargetResult.headline(name: String): String = when (this) {
     is TargetResult.ManifestUnavailable -> "$name: $summary $cause"
-    is TargetResult.ManifestLoaded -> "$name baseline: ${baseline.status}"
+    is TargetResult.ManifestLoaded -> with(baseline.toReport()) {
+        "$name baseline: $status" + reason?.let { " ($it)" }.orEmpty()
+    }
 }
 
 /** Messages about [name] that affect how to read its results. */

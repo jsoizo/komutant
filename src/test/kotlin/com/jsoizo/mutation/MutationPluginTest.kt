@@ -1,5 +1,6 @@
 package com.jsoizo.mutation
 
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -51,6 +53,24 @@ class MutationPluginTest {
 
         assertTrue(project.tasks.getByName("testMutant").enabled)
         assertEquals(listOf(MutationTarget("jvm", MutationRuntime.JVM, "test")), mutationTargets(project))
+    }
+
+    @Test
+    fun readsTheBaselineTimeLimitFromTheBuildScript() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+
+        assertEquals(900, runOptions(project, extension).baselineTimeoutSeconds)
+        extension.baselineTimeoutSeconds.set(1200)
+        assertEquals(1200, runOptions(project, extension).baselineTimeoutSeconds)
+        for (invalid in listOf(0, -1)) {
+            extension.baselineTimeoutSeconds.set(invalid)
+            assertEquals(
+                "Invalid value for baselineTimeoutSeconds in the mutation block: $invalid. Use a positive number of seconds.",
+                assertFailsWith<GradleException> { runOptions(project, extension) }.message,
+            )
+        }
     }
 
     private fun multiplatformProject(worker: String? = null): Project = project("org.jetbrains.kotlin.multiplatform", worker)
