@@ -55,8 +55,11 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches
-          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml') }}
-          restore-keys: gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-
+          # Only the JDK 17 job runs the integration tests. With a shared key, the JDK 25 job saves first, without their dependencies.
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-${{ matrix.java }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-${{ matrix.java }}-
+            gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-
 
       - name: Run unit tests and check the JVM sample
         run: gradle :test :compiler:${{ matrix.compiler-test }} checkSample -Pmutation.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
