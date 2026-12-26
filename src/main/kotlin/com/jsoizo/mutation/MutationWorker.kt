@@ -67,6 +67,7 @@ private fun Project.configureMutationCompilation(
         val arguments = CompilerOption.MANIFEST.arguments(files.manifest.absolutePath) +
             CompilerOption.SOURCE_ROOT.arguments(projectDir.absolutePath) +
             CompilerOption.BUILD_ROOT.arguments(buildRoot.absolutePath) +
+            extension.includedOperators.get().sorted().flatMap { CompilerOption.OPERATOR.arguments(it.id) } +
             extension.excludedOperators.get().flatMap { CompilerOption.EXCLUDED_OPERATOR.arguments(it.id) } +
             extension.excludedCalls.get().flatMap(CompilerOption.EXCLUDED_CALL::arguments)
         task.compilerOptions.freeCompilerArgs.addAll(arguments)

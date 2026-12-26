@@ -52,20 +52,27 @@ internal object MutationReport {
         projectDir: File,
         targets: Map<String, TargetResult>,
         excludedTests: List<String> = emptyList(),
+        includedOperators: List<String> = emptyList(),
         excludedOperators: List<String> = emptyList(),
         excludedCalls: List<String> = emptyList(),
     ) {
-        val exclusions = mapOf("tests" to excludedTests, "operators" to excludedOperators, "calls" to excludedCalls)
+        val filters = mapOf(
+            "Excluded tests" to excludedTests,
+            "Included operators" to includedOperators,
+            "Excluded operators" to excludedOperators,
+            "Excluded calls" to excludedCalls,
+        )
         val report = Report(
-            schemaVersion = 1, excludedTests, excludedOperators, excludedCalls, targets.mapValues { (_, target) -> target.toReport() },
+            schemaVersion = 1, excludedTests, includedOperators, excludedOperators, excludedCalls,
+            targets.mapValues { (_, target) -> target.toReport() },
         )
         Files.createDirectories(output.toPath())
         val (jsonFile, htmlFile) = files(output)
         jsonFile.writeText(json.encodeToString(report) + "\n")
-        htmlFile.writeText(render(projectDir, targets, exclusions))
+        htmlFile.writeText(render(projectDir, targets, filters))
     }
 
-    private fun render(projectDir: File, targets: Map<String, TargetResult>, exclusions: Map<String, List<String>>): String {
+    private fun render(projectDir: File, targets: Map<String, TargetResult>, filters: Map<String, List<String>>): String {
         val verdicts = targets.mapValues { (_, target) ->
             when (target) {
                 is TargetResult.ManifestUnavailable -> emptyMap()
@@ -89,8 +96,8 @@ internal object MutationReport {
                     p {
                         +targets.entries.joinToString(" · ") { (name, target) -> target.headline(name) }
                     }
-                    exclusions.filterValues { it.isNotEmpty() }.forEach { (kind, excluded) ->
-                        p { +"Excluded $kind: ${excluded.joinToString(", ")}" }
+                    filters.filterValues { it.isNotEmpty() }.forEach { (label, values) ->
+                        p { +"$label: ${values.joinToString(", ")}" }
                     }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
                     main {

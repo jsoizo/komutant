@@ -29,6 +29,18 @@ class EmbeddedMutantsTest {
     }
 
     @Test
+    fun leavesOutExcludedOperatorsFromTheSelectedOnes() {
+        val manifest = compile(
+            directory,
+            operators = listOf("arithmetic", "boundary"),
+            excludedOperators = listOf("arithmetic"),
+            jvm = "fun f(a: Int, b: Int) = a + b < 0 || a == b",
+        ).manifest
+
+        assertEquals(listOf("a + b < 0" to "a + b <= 0"), manifest.changes())
+    }
+
+    @Test
     @UsesTestPlugin
     fun selectsEachOfSeveralMutantsOnOneExpression() {
         val program = compile(

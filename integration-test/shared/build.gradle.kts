@@ -17,9 +17,11 @@ repositories {
 
 val scenario = providers.gradleProperty("integration.scenario").get()
 if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
-if (scenario == "serialization") apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
+val serialization = scenario in setOf("serialization", "included-operators")
+if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
 if (scenario == "excluded-tests") mutation { excludedTests.add("integration.LimitsTest.checksBoundary") }
+if (scenario == "included-operators") mutation { includedOperators.add(MutationOperator.BOUNDARY) }
 if (scenario == "excluded-operators") mutation { excludedOperators.set(MutationOperator.entries) }
 if (scenario.startsWith("fail-fast")) mutation { failFast = true }
 
@@ -35,7 +37,7 @@ kotlin {
 
     sourceSets {
         commonMain { kotlin.srcDir(generateSource) }
-        if (scenario == "serialization") {
+        if (serialization) {
             jvmMain {
                 kotlin.srcDir("src/serialization/kotlin")
                 dependencies { implementation(libs.kotlinx.serialization.json) }
