@@ -82,6 +82,7 @@ internal sealed interface TargetResult {
         val baseline: BaselineResult,
         val mutants: List<MutantResult>,
         val skippedSources: List<String>,
+        val unmatchedIncludes: List<String>,
         val finalBaseline: BaselineResult?,
     ) : TargetResult {
         val unreliable get() = finalBaseline != null && finalBaseline !is BaselineResult.Passed

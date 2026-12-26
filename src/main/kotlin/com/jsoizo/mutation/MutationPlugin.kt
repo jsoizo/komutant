@@ -40,7 +40,10 @@ class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("mutation", MutationExtension::class.java)
         // A value added after the compile or test task was configured would be ignored
-        listOf(extension.excludedTests, extension.excludedOperators, extension.excludedCalls).forEach { it.finalizeValueOnRead() }
+        listOf(
+            extension.includedFiles, extension.excludedFiles,
+            extension.excludedTests, extension.excludedOperators, extension.excludedCalls,
+        ).forEach { it.finalizeValueOnRead() }
         extension.failFast.convention(false)
         project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
             val worker = project.findProperty(WORKER_PROPERTY)
@@ -99,9 +102,12 @@ class MutationPlugin : Plugin<Project> {
                 excludedTests = extension.excludedTests.get().sorted(),
                 excludedOperators = extension.excludedOperators.get().sorted().map { it.id },
                 excludedCalls = extension.excludedCalls.get().sorted(),
+                includedFiles = extension.includedFiles.get().sorted(),
+                excludedFiles = extension.excludedFiles.get().sorted(),
             )
             targets
         }
+        results.values.unmatchedIncludesWarning()?.let(project.logger::warn)
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
         if (results.values.any { it.failed }) {
             throw GradleException("Mutation testing failed. See $output/report.json")

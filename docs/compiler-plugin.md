@@ -18,6 +18,6 @@ Pass these options to the compiler, using absolute paths:
 -P plugin:com.jsoizo.kotlin-mutation:buildRoot=/path/to/project/build
 ```
 
-`manifest` names the output file containing mutation IDs and source locations. The plugin uses `sourceRoot` to compute relative source paths and mutates no sources under `buildRoot`, such as generated code and the extracted runtime sources.
+`manifest` names the output file containing mutation IDs and source locations. The plugin uses `sourceRoot` to compute relative source paths and mutates no sources under `buildRoot`, such as generated code and the extracted runtime sources. The Kotlin compiler splits `-P` values at commas, so write `%2C` for a comma and `%25` for a percent sign in a value.
 
 Set `KOTLIN_MUTATION_HITS` to an existing writable directory for every run. Without it, tests fail when they reach a mutation. Run the instrumented tests with `KOTLIN_MUTATION_ID=0` to collect coverage, or with a positive ID from the manifest to activate that mutation. See [Mutation specification](mutations.md) for the operators and result semantics.

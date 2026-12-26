@@ -23,6 +23,7 @@ internal class MutationIrExtension(
     private val operators: List<MutantFinder>,
     private val skipsRequiredCode: Boolean = true,
     excludedCalls: List<String> = emptyList(),
+    private val sourceFilter: SourceFilter = SourceFilter(),
 ) : IrGenerationExtension {
     private val sourceRoot = sourceRoot.canonicalFile.toPath()
     private val buildRoot = buildRoot.canonicalFile.toPath()
@@ -55,7 +56,7 @@ internal class MutationIrExtension(
             }
         }.sortedBy { (path, _) -> path }
 
-        val mutantsByFile = files.map { (path, file) ->
+        val mutantsByFile = files.filter { (path, _) -> sourceFilter.selects(path) }.map { (path, file) ->
             val candidates = file.mutationCandidateExpressions()
             val context = MutationContext(
                 file.normalizedSource(),
@@ -80,7 +81,8 @@ internal class MutationIrExtension(
 
         manifest.parentFile.mkdirs()
         val mutations = ids.map { (mutation, id) -> ManifestEntry(id, mutation) }
-        manifest.writeText(Json.encodeToString(MutationManifest(mutations, skippedSources.toList())) + "\n")
+        val unmatchedIncludes = sourceFilter.unmatchedIncludes(files.map { (path, _) -> path })
+        manifest.writeText(Json.encodeToString(MutationManifest(mutations, skippedSources.toList(), unmatchedIncludes)) + "\n")
     }
 }
 

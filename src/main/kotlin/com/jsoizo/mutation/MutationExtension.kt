@@ -6,6 +6,15 @@ import org.gradle.api.provider.SetProperty
 /** The `mutation` block of a build script. */
 interface MutationExtension {
     /**
+     * Source files that get mutations. If empty, every file does. Uses the patterns of Gradle's `include`, such as
+     * `src/commonMain/kotlin/domain/`, for paths relative to the module directory.
+     */
+    val includedFiles: SetProperty<String>
+
+    /** Source files that get no mutations, even if [includedFiles] matches them. Uses the same patterns. */
+    val excludedFiles: SetProperty<String>
+
+    /**
      * Tests that `testMutant` does not run, for example because they are slow. Other test tasks still run them.
      * Uses the patterns of Gradle's test filter, such as `com.example.SlowTest` or `*.SlowTest.readsLargeFile`.
      * Kotlin/Native does not match a class name without its package or `*.`.
@@ -27,4 +36,10 @@ interface MutationExtension {
      * The baseline always runs every test. Off by default. `-Pmutation.failFast` overrides this value.
      */
     val failFast: Property<Boolean>
+
+    /** Adds [patterns] to [includedFiles]. */
+    fun include(vararg patterns: String) = includedFiles.addAll(*patterns)
+
+    /** Adds [patterns] to [excludedFiles]. */
+    fun exclude(vararg patterns: String) = excludedFiles.addAll(*patterns)
 }
