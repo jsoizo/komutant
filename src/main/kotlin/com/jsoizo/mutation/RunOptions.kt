@@ -6,6 +6,7 @@ import org.gradle.api.Project
 private const val TARGETS_PROPERTY = "mutation.targets"
 private const val BASELINE_TIMEOUT_PROPERTY = "mutation.baselineTimeoutSeconds"
 private const val TIMEOUT_PROPERTY = "mutation.timeoutSeconds"
+internal const val DIFF_BASE_PROPERTY = "mutation.diffBase"
 private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
 internal data class RunOptions(
@@ -13,6 +14,7 @@ internal data class RunOptions(
     val baselineTimeoutSeconds: Int,
     val fixedMutantTimeoutSeconds: Int?,
     val failFast: Boolean,
+    val diffBase: String?,
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
@@ -35,7 +37,7 @@ internal fun runOptions(
         value.toIntOrNull()?.takeIf { it > 0 } ?: invalid(name, POSITIVE_SECONDS)
     }
 
-    val known = setOf(TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY)
+    val known = setOf(TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY, DIFF_BASE_PROPERTY)
     val unknown = commandLineNames.filter { it.startsWith("mutation.") } - known
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")
 
@@ -55,5 +57,6 @@ internal fun runOptions(
         failFast = property(FAIL_FAST_PROPERTY)?.let {
             it.toBooleanStrictOrNull() ?: invalid(FAIL_FAST_PROPERTY, "Use true or false.")
         } ?: failFastByDefault,
+        diffBase = property(DIFF_BASE_PROPERTY),
     )
 }

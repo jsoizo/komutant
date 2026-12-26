@@ -12,14 +12,18 @@ class RunOptionsTest {
     @Test
     fun readsTheOptionsAndFallsBackToTheBuildScript() {
         assertEquals(
-            RunOptions(listOf(host), baselineTimeoutSeconds = 1200, fixedMutantTimeoutSeconds = 60, failFast = false),
+            RunOptions(
+                listOf(host), baselineTimeoutSeconds = 1200, fixedMutantTimeoutSeconds = 60, failFast = false, diffBase = "origin/main",
+            ),
             options(
                 "mutation.targets" to " host ", "mutation.baselineTimeoutSeconds" to "1200",
-                "mutation.timeoutSeconds" to "60", "mutation.failFast" to "false",
+                "mutation.timeoutSeconds" to "60", "mutation.failFast" to "false", "mutation.diffBase" to "origin/main",
             ),
         )
         assertEquals(
-            RunOptions(listOf(desktop, host), baselineTimeoutSeconds = 300, fixedMutantTimeoutSeconds = null, failFast = true),
+            RunOptions(
+                listOf(desktop, host), baselineTimeoutSeconds = 300, fixedMutantTimeoutSeconds = null, failFast = true, diffBase = null,
+            ),
             options("sample" to "1"),
         )
     }
@@ -37,7 +41,8 @@ class RunOptionsTest {
                 "Invalid value for -Pmutation.baselineTimeoutSeconds: -1. Use a positive number of seconds.",
             ("mutation.failFast" to "yes") to "Invalid value for -Pmutation.failFast: yes. Use true or false.",
             ("mutation.target" to "desktop") to "Unknown options: [mutation.target]. " +
-                "Available options: [mutation.targets, mutation.baselineTimeoutSeconds, mutation.timeoutSeconds, mutation.failFast]",
+                "Available options: [mutation.targets, mutation.baselineTimeoutSeconds, mutation.timeoutSeconds, mutation.failFast, " +
+                "mutation.diffBase]",
         )
         for ((option, message) in cases) {
             assertEquals(message, assertFailsWith<GradleException> { options(option) }.message)

@@ -40,6 +40,29 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun runsOnlyMutantsInChangedFilesButKeepsTheHitsOfOthers() {
+        val result = runTarget(build = "twoFiles", second = "fail", changedFiles = setOf("Logic.kt", "Unrelated.kt"))
+        val report = result.toReport()
+
+        assertEquals(BaselineStatus.PASSED, report.baseline?.status)
+        assertEquals(listOf(2 to MutantStatus.KILLED, 3 to MutantStatus.NO_COVERAGE), report.mutants.map { it.id to it.status })
+        assertEquals(listOf("build", "0", "2", "0"), invocations())
+        assertFalse(result.failed)
+    }
+
+    @Test
+    fun runsTheBaselineEvenIfNoChangedFileHasMutants() {
+        for ((baseline, failed) in listOf("pass" to false, "fail" to true)) {
+            directory.resolve("invocations.txt").delete()
+            val result = runTarget(baseline = baseline, changedFiles = setOf("Unrelated.kt"))
+
+            assertEquals(emptyList(), result.toReport().mutants, baseline)
+            assertEquals(listOf("build", "0"), invocations(), baseline)
+            assertEquals(failed, result.failed, baseline)
+        }
+    }
+
+    @Test
     fun rejectsLinkedLogDirectoryBeforePreparation() {
         val outside = directory.resolve("outside").apply { mkdirs() }
         val log = outside.resolve("build.log").apply { writeText("e: keep") }
@@ -425,7 +448,7 @@ class MutationRunnerTest {
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(listOf(directory.resolve("missing-gradle").path)),
             ":shared:buildMutationTests", ":shared:jvmTest",
-            baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false,
+            baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false, changedFiles = null,
         ).run().toReport()
 
         assertNull(report.baseline)
@@ -552,6 +575,7 @@ class MutationRunnerTest {
         baselineTimeout: Int = 10,
         timeout: Int? = 10,
         failFast: Boolean = false,
+        changedFiles: Set<String>? = null,
     ): TargetResult {
         val java = File(System.getProperty("java.home"), "bin/java")
         val classpath = listOf(RunnerTestProcess::class.java, Unit::class.java).joinToString(File.pathSeparator) {
@@ -563,6 +587,7 @@ class MutationRunnerTest {
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
+            changedFiles,
         ).run()
     }
 
@@ -667,6 +692,7 @@ internal object RunnerTestProcess {
                 behavior == "zeroId" -> records.replaceFirst("\"id\":3", "\"id\":0")
                 behavior == "badPosition" -> records.replaceFirst("\"endColumn\":10", "\"endColumn\":-1")
                 behavior == "emptyFile" -> records.replaceFirst("Logic.kt", "")
+                behavior == "twoFiles" -> records.replaceFirst("\"id\":1,\"mutation\":{\"file\":\"Logic.kt\"", "\"id\":1,\"mutation\":{\"file\":\"Price.kt\"")
                 behavior == "emptyOriginal" -> records.replaceFirst("c < d", "")
                 behavior.startsWith("missing:") ->
                     records.replaceFirst(Regex(""",\s*"${behavior.substringAfter(':')}":(\d+|"[^"]*")"""), "")

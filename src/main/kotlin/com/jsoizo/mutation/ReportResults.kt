@@ -16,8 +16,12 @@ internal data class Report(
     val excludedCalls: List<String> = emptyList(),
     val includedFiles: List<String> = emptyList(),
     val excludedFiles: List<String> = emptyList(),
+    val diff: ReportDiff? = null,
     val targets: Map<String, ReportTarget>,
 )
+
+@Serializable
+internal data class ReportDiff(val base: String, val mergeBase: String)
 
 @Serializable
 internal data class ReportTarget(
@@ -147,8 +151,19 @@ internal fun Collection<TargetResult>.unmatchedIncludesWarning(): String? =
             is TargetResult.ManifestUnavailable -> emptySet()
             is TargetResult.ManifestLoaded -> target.unmatchedIncludes.toSet()
         }
-    }.reduce(Set<String>::intersect).takeIf { it.isNotEmpty() }
+    }.reduceOrNull(Set<String>::intersect)?.takeIf { it.isNotEmpty() }
         ?.let { "No source file matches these include patterns: ${it.joinToString(", ")}" }
+
+/** Which mutations this diff selected in [targets]. Targets without a manifest and, unless [complete], later targets may have more. */
+internal fun SourceDiff.summary(targets: Collection<TargetResult>, complete: Boolean = true): String {
+    val range = "since $mergeBase, the merge base with $base"
+    return when {
+        files.isEmpty() -> "No mutation was selected, because no Kotlin source file of this module was added or modified $range."
+        complete && targets.all { it is TargetResult.ManifestLoaded && it.mutants.isEmpty() } ->
+            "No mutation was selected, because the Kotlin source files added or modified $range, have no mutations to run."
+        else -> "Selected only the mutations in Kotlin source files added or modified $range."
+    }
+}
 
 internal fun Throwable.reportMessage(): String =
     message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName.ifEmpty { javaClass.name }
