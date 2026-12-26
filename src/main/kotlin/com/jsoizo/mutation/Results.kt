@@ -67,6 +67,7 @@ internal sealed interface Reason {
     data class GradleFailed(val exitCode: Int, val failedTests: Int) : Reason
     data class RunUnreadable(val message: String) : Reason
     data class TimedOut(val seconds: Int) : Reason
+    data class BaselineTimedOut(val seconds: Int) : Reason
     data class UnexpectedHits(val expected: Int, val hits: Set<Int>) : Reason
 }
 

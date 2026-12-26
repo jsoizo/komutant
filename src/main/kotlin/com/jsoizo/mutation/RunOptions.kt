@@ -4,25 +4,38 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 
 private const val TARGETS_PROPERTY = "mutation.targets"
+private const val BASELINE_TIMEOUT_PROPERTY = "mutation.baselineTimeoutSeconds"
 private const val TIMEOUT_PROPERTY = "mutation.timeoutSeconds"
+private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
-internal data class RunOptions(val targets: List<MutationTarget>, val timeoutSeconds: Int?, val failFast: Boolean)
+internal data class RunOptions(
+    val targets: List<MutationTarget>,
+    val baselineTimeoutSeconds: Int,
+    val fixedMutantTimeoutSeconds: Int?,
+    val failFast: Boolean,
+)
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
-    mutationTargets(project), project.gradle.startParameter.projectProperties.keys, extension.failFast.get(),
+    mutationTargets(project), project.gradle.startParameter.projectProperties.keys,
+    extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
 ) { project.providers.gradleProperty(it).orNull }
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
 internal fun runOptions(
     available: List<MutationTarget>,
     commandLineNames: Set<String>,
+    baselineTimeoutByDefault: Int,
     failFastByDefault: Boolean,
     property: (String) -> String?,
 ): RunOptions {
     fun invalid(name: String, expected: String): Nothing =
         throw GradleException("Invalid value for -P$name: ${property(name)}. $expected")
 
-    val known = setOf(TARGETS_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY)
+    fun seconds(name: String): Int? = property(name)?.let { value ->
+        value.toIntOrNull()?.takeIf { it > 0 } ?: invalid(name, POSITIVE_SECONDS)
+    }
+
+    val known = setOf(TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY)
     val unknown = commandLineNames.filter { it.startsWith("mutation.") } - known
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")
 
@@ -33,9 +46,12 @@ internal fun runOptions(
 
     return RunOptions(
         targets = available.filter { selection == null || it.name in selection },
-        timeoutSeconds = property(TIMEOUT_PROPERTY)?.let {
-            it.toIntOrNull()?.takeIf { seconds -> seconds > 0 } ?: invalid(TIMEOUT_PROPERTY, "Use a positive number of seconds.")
-        },
+        baselineTimeoutSeconds = seconds(BASELINE_TIMEOUT_PROPERTY)
+            ?: baselineTimeoutByDefault.takeIf { it > 0 }
+            ?: throw GradleException(
+                "Invalid value for baselineTimeoutSeconds in the mutation block: $baselineTimeoutByDefault. $POSITIVE_SECONDS",
+            ),
+        fixedMutantTimeoutSeconds = seconds(TIMEOUT_PROPERTY),
         failFast = property(FAIL_FAST_PROPERTY)?.let {
             it.toBooleanStrictOrNull() ?: invalid(FAIL_FAST_PROPERTY, "Use true or false.")
         } ?: failFastByDefault,
