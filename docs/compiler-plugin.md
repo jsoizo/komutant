@@ -1,15 +1,15 @@
 # Use the compiler plugin directly
 
-Resolve `com.jsoizo:kotlin-mutation-compiler-<Kotlin major.minor>:<release>` from Maven Central. For a local build, run `./gradlew publishLocalPlugins` and resolve it from `build/compiler-repo`. For example, Kotlin 2.4.21 selects the `kotlin-mutation-compiler-2.4` artifact.
+Resolve `com.jsoizo:kotlin-mutation-compiler-<Kotlin major.minor>:<release>` from Maven Central (e.g. Kotlin 2.4.21 uses `kotlin-mutation-compiler-2.4`). For local builds, run `./gradlew publishLocalPlugins` and resolve from `build/compiler-repo`.
 
-Extract these Kotlin sources from the JAR into the build directory. Compile both with the code you want to instrument, in the same target compilation.
+Extract both runtime sources from the JAR into the build directory and compile them with the code under instrumentation in the same target compilation:
 
 | Target | Entries under `com/jsoizo/mutation/runtime/` |
 | --- | --- |
 | JVM | `common.kt`, `jvm.kt` |
 | macOS Arm64 | `common.kt`, `macosArm64.kt` |
 
-Pass these options to the compiler, using absolute paths:
+Pass these compiler options (absolute paths):
 
 ```text
 -Xplugin=/path/to/compiler-plugin.jar
@@ -18,6 +18,6 @@ Pass these options to the compiler, using absolute paths:
 -P plugin:com.jsoizo.kotlin-mutation:buildRoot=/path/to/project/build
 ```
 
-`manifest` names the output file containing mutation IDs and source locations. The plugin uses `sourceRoot` to compute relative source paths and mutates no sources under `buildRoot`, such as generated code and the extracted runtime sources. The Kotlin compiler splits `-P` values at commas, so write `%2C` for a comma and `%25` for a percent sign in a value.
+`manifest` names the output file for mutation IDs and locations. `sourceRoot` sets relative source paths; sources under `buildRoot` (e.g. generated code and extracted runtime sources) are skipped. Because the Kotlin compiler splits `-P` values on commas, escape commas as `%2C` and percent signs as `%25`.
 
-Set `KOTLIN_MUTATION_HITS` to an existing writable directory for every run. Without it, tests fail when they reach a mutation. Run the instrumented tests with `KOTLIN_MUTATION_ID=0` to collect coverage, or with a positive ID from the manifest to activate that mutation. See [Mutation specification](mutations.md) for the operators and result semantics.
+Set `KOTLIN_MUTATION_HITS` to an existing writable directory for every run (otherwise reaching a mutation fails the test). Run with `KOTLIN_MUTATION_ID=0` for coverage, or a positive manifest ID to activate that mutant. See [Mutation specification](mutations.md) for operators and result semantics.

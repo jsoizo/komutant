@@ -1,24 +1,24 @@
 # Examples
 
-Each `<name>.kt` demonstrates one or more [mutation operators](../../../../docs/mutations.md). The generated `<name>.mutants.txt` lists its mutants.
+Each `<name>.kt` demonstrates one or more [mutation operators](../../../../docs/mutations.md); `<name>.mutants.txt` lists its generated mutants.
 
-`ExamplesTest` replaces the source text of each mutant with its replacement, compiles the result without the plugin, and checks that the active mutant prints the same. The baseline run must also reach every mutant except those marked `[no effect: …]`. The test also compares the mutants with the list. `./gradlew :compiler:check` does this with Kotlin 2.3, 2.4, and 2.5.
+`ExamplesTest` substitutes each mutant's replacement text into the source, compiles without the plugin, checks identical output, compares against `<name>.mutants.txt`, and verifies the baseline reaches every mutant except those marked `[no effect: …]`. Run `./gradlew :compiler:check` to test with Kotlin 2.3, 2.4, and 2.5.
 
 ## Add or change an example
 
-1. Write `<name>.kt`. The first line names the operators to list, such as `// operators: elvis, safe-call`. `main()` prints the results. Name the file after the operator if there is only one.
+1. Write `<name>.kt` with operators named on line 1 (e.g. `// operators: elvis, safe-call`) and `main()` printing results. Name the file after the operator when testing just one.
 2. Run `./gradlew :compiler:updateExamples`.
-3. Read every changed line of `<name>.mutants.txt`. The comparison cannot find an operator that is wrong in both the text and the behavior, such as `a + b` replaced with `a * b`.
+3. Review every changed line of `<name>.mutants.txt`. Comparison cannot catch an operator wrong in both text and behavior (e.g. `a + b` → `a * b`).
 
-A mutant can still evaluate code that its replacement leaves out, such as the condition in `if (next())`. Avoid such side effects here, and test them in a separate test instead.
+Avoid side effects in expressions left out by a replacement (e.g. `if (next())`); test those separately, because mutants can still evaluate them.
 
 ## Skipped changes
 
-An operator skips a change if later code needs the original, for example because of a smart cast. `<name>.skipped.txt` lists these changes. `SkippedMutantsTest` embeds them anyway and marks each one that still runs with `[could be kept: …]`. To list the skipped changes of another example, create an empty `<name>.skipped.txt` and run `updateExamples`.
+`<name>.skipped.txt` lists changes an operator skips because later code needs the original (e.g. a smart cast). `SkippedMutantsTest` embeds them anyway and marks runnable ones `[could be kept: …]`. To track skipped changes for an example, create an empty `<name>.skipped.txt` and run `updateExamples`.
 
 ## Marks in the list
 
 | Mark | Meaning |
 | --- | --- |
-| `[no effect: …]` | The mutant prints the same as the original, so the example does not show what it changes. Use other inputs if they can make a difference. |
-| `[not compared: …]` | The replacement does not compile, so the test skips the output comparison. It still checks the list and that the baseline reaches the mutant. Make sure that the reason is the example and not a broken replacement text. If the mark also names an exception that does not come from a `!!` or a cast in the example, a smart cast needs the original, and the operator should skip the change. |
+| `[no effect: …]` | Output matches the original; adjust inputs if possible. |
+| `[not compared: …]` | Replacement does not compile, so output comparison is skipped (list and baseline reachability are still checked). Confirm the cause is the example, not broken replacement text. An exception not from `!!` or a cast in the example means a smart cast needs the original and the operator should skip the change. |
