@@ -92,8 +92,12 @@ class MutationPlugin : Plugin<Project> {
                 options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
             ).run()
             project.logger.lifecycle(result.headline(target))
-            if (result is TargetResult.ManifestLoaded) {
-                result.mutants.forEach { (_, mutation, verdict) ->
+            when (result) {
+                is TargetResult.ManifestUnavailable -> {
+                    result.buildErrors.forEach { project.logger.lifecycle(it) }
+                    project.logger.lifecycle("Build log: ${output.resolve(result.log)}")
+                }
+                is TargetResult.ManifestLoaded -> result.mutants.forEach { (_, mutation, verdict) ->
                     project.logger.lifecycle("$target ${mutation.file}:${mutation.line}:${mutation.column} ${verdict.status}")
                 }
             }

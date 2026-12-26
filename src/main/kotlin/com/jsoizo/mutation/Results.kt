@@ -74,7 +74,12 @@ internal sealed interface Reason {
 internal sealed interface TargetResult {
     val failed: Boolean
 
-    data class ManifestUnavailable(val summary: String, val cause: String, val log: String) : TargetResult {
+    data class ManifestUnavailable(
+        val summary: String,
+        val cause: String,
+        val log: String,
+        val buildErrors: List<String> = emptyList(),
+    ) : TargetResult {
         override val failed get() = true
     }
 

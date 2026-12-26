@@ -35,11 +35,7 @@ internal class MutationRunner(
     fun run(): TargetResult {
         Files.deleteIfExists(files.manifest.toPath())
         val log = logDirectory.resolve("build.log")
-        prepare(log)?.let { cause ->
-            return TargetResult.ManifestUnavailable(
-                "Could not load the mutation manifest because the preparation build failed.", cause, reportPath(log),
-            )
-        }
+        prepare(log)?.let { return it }
         return when (val file = readManifest(files.manifest)) {
             is ManifestFile.Invalid -> TargetResult.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> runMutants(file.manifest)
@@ -80,13 +76,20 @@ internal class MutationRunner(
     // Reports are copied to other machines, for example as CI artifacts
     private fun reportPath(log: File): String = log.relativeTo(output).invariantSeparatorsPath
 
-    private fun prepare(log: File): String? = try {
-        when (val run = runGradle(gradleCommand, listOf(buildTaskPath), log, NO_MUTANT, null)) {
-            is GradleRun.Completed -> if (run.exitCode == 0) null else "Gradle exited with ${run.exitCode}"
-            is GradleRun.TimedOut -> Reason.TimedOut(run.seconds).describe()
+    private fun prepare(log: File): TargetResult.ManifestUnavailable? {
+        fun failure(cause: String, buildErrors: List<String> = emptyList()) = TargetResult.ManifestUnavailable(
+            "Could not load the mutation manifest because the preparation build failed.", cause, reportPath(log), buildErrors,
+        )
+        return try {
+            when (val run = runGradle(gradleCommand, listOf(buildTaskPath), log, NO_MUTANT, null)) {
+                is GradleRun.Completed ->
+                    if (run.exitCode == 0) null else failure("Gradle exited with ${run.exitCode}", buildErrors(log))
+                is GradleRun.TimedOut -> failure(Reason.TimedOut(run.seconds).describe())
+            }
+        } catch (error: IOException) {
+            // The log may be from an earlier build
+            failure(error.reportMessage())
         }
-    } catch (error: IOException) {
-        error.reportMessage()
     }
 
     private fun runTests(activeId: Int, logName: String, limit: TimeLimit, failFast: Boolean): TestExecution {
