@@ -4,7 +4,7 @@ import com.jsoizo.mutation.contract.CompilerOption
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.testing.AbstractTestTask
-import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import java.io.File
@@ -13,14 +13,15 @@ import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
 internal fun configureWorker(project: Project, extension: MutationExtension) {
-    val mutationTarget = mutationTargets(project).single { it.name == project.property(TARGET_PROPERTY) }
+    val targetName = project.property(TARGET_PROPERTY)
+    val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
     val buildRoot = project.layout.buildDirectory.get().asFile
     val work = buildRoot.resolve("mutation/work")
     val files = MutationFiles(work, mutationTarget.name)
     project.layout.buildDirectory.set(work)
     daemonPidFile(Path.of(project.property(HITS_PROPERTY).toString())).writeText(ProcessHandle.current().pid().toString())
 
-    project.configureMutationCompilation(mutationTarget, buildRoot, files, compilerPlugin(project), extension)
+    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, files, compilerPlugin(project), extension)
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
     testTask.configure { task ->
         task.configureMutationTest(files, extension.excludedTests.get())
@@ -33,6 +34,7 @@ internal fun configureWorker(project: Project, extension: MutationExtension) {
 
 private fun Project.configureMutationCompilation(
     mutationTarget: MutationTarget,
+    kotlinTarget: KotlinTarget,
     buildRoot: File,
     files: MutationFiles,
     compilerPlugin: FileCollection,
@@ -55,8 +57,7 @@ private fun Project.configureMutationCompilation(
             }
         }
     }
-    val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
-    val compilation = kotlin.targets.getByName(target).compilations.getByName("main")
+    val compilation = kotlinTarget.compilations.getByName("main")
     // commonMain would also expose the runtime to compilations of other targets
     compilation.defaultSourceSet.kotlin.srcDir(prepare.map { runtime })
     compilation.compileTaskProvider.configure { task ->

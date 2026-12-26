@@ -27,8 +27,8 @@ gradlePlugin {
             id = libs.plugins.mutation.get().pluginId
             implementationClass = "com.jsoizo.mutation.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
-            displayName = "Kotlin Multiplatform mutation testing"
-            description = "Run mutation testing for Kotlin Multiplatform projects on JVM and macOS Arm64."
+            displayName = "Kotlin mutation testing"
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM and macOS Arm64."
             compatibility {
                 features {
                     configurationCache = false

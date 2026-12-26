@@ -407,7 +407,7 @@ class MutationRunnerTest {
 
     @Test
     fun ignoresStaleTestResults() {
-        val xml = directory.resolve("test-results/jvmTest/TEST-Stale.xml")
+        val xml = directory.resolve("test-results/jvm/TEST-Stale.xml")
         xml.parentFile.mkdirs()
         xml.writeText("""<testsuite tests="1"><testcase classname="Stale" name="stale"/></testsuite>""")
         val report = runTarget(baseline = "noXml").toReport()
@@ -611,7 +611,7 @@ internal object RunnerTestProcess {
                 <system-out>MUTATION_HIT 3</system-out>
             </testsuite>"""
         if ("noXml" !in behavior) {
-            val xml = directory.resolve("test-results/jvmTest/TEST-Boundary.xml")
+            val xml = directory.resolve("test-results/jvm/TEST-Boundary.xml")
             xml.parentFile.mkdirs()
             xml.writeText(if ("brokenXml" in behavior) document.removeSuffix("</testsuite>") else document)
         }

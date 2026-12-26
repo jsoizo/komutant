@@ -1,6 +1,6 @@
 # Kotlin Mutation
 
-A Gradle plugin for mutation testing Kotlin Multiplatform projects. The `testMutant` task changes one expression at a time and reports whether `jvm` and `macosArm64` tests detect each mutation.
+A Gradle plugin for mutation testing Kotlin Multiplatform (KMP) and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether `jvm` and `macosArm64` tests detect each mutation.
 
 ## Mutations
 
@@ -64,14 +64,16 @@ Every pair is tested on the JVM. Kotlin 2.3.21, 2.4.21, and 2.5.0 are also teste
    }
    ```
 
-3. Apply the plugin in your KMP module's `build.gradle.kts`:
+3. Apply the plugin in the `build.gradle.kts` of your KMP or Kotlin/JVM module:
 
    ```kotlin
    plugins {
-       kotlin("multiplatform") version "2.5.0"
+       kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
        id("com.jsoizo.kotlin-mutation") version "0.1.0-SNAPSHOT"
    }
    ```
+
+   A Kotlin/JVM module has one target, `jvm`, and its tests are those of the standard `test` task.
 
 4. Add `mavenLocal()` to the project's dependency repositories so that `testMutant` can find the compiler plugin.
 5. Run `./gradlew testMutant` for a single-module project, or `./gradlew :shared:testMutant` for a `shared` subproject. Open `build/mutation/report.html` in that module, or read `build/mutation/report.json` for machine-readable output.
@@ -87,7 +89,7 @@ mutation {
 }
 ```
 
-The patterns work as in Gradle's [test filter](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering) and apply to all targets. Start each one with the package or `*.`, because Kotlin/Native does not match a class name alone. Tasks such as `jvmTest` still run these tests. A mutation that only an excluded test detects becomes `SURVIVED` or `NO_COVERAGE`. The report lists the patterns.
+The patterns work as in Gradle's [test filter](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering) and apply to all targets. Start each one with the package or `*.`, because Kotlin/Native does not match a class name alone. Tasks such as `jvmTest` or `test` still run these tests. A mutation that only an excluded test detects becomes `SURVIVED` or `NO_COVERAGE`. The report lists the patterns.
 
 ### Select operators and exclude calls
 
