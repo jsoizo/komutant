@@ -2,7 +2,7 @@ package com.jsoizo.mutation.contract
 
 const val COMPILER_PLUGIN_ID = "com.jsoizo.kotlin-mutation"
 
-/** The options of the compiler plugin. The Gradle plugin passes all of them except [OPERATOR], which the compiler tests use. */
+/** The options that the Gradle plugin passes to the compiler plugin. */
 enum class CompilerOption(
     val optionName: String,
     val valueDescription: String,

@@ -21,7 +21,10 @@ interface MutationExtension {
      */
     val excludedTests: SetProperty<String>
 
-    /** Operators that create no mutations. The plugin uses all other operators. */
+    /** The only operators that create mutations, except those in [excludedOperators]. If empty, the plugin uses every operator. */
+    val includedOperators: SetProperty<MutationOperator>
+
+    /** Operators that create no mutations, even if they are in [includedOperators]. */
     val excludedOperators: SetProperty<MutationOperator>
 
     /**

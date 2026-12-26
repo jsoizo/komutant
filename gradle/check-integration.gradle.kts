@@ -74,6 +74,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "kover" to verdicts,
                 "serialization" to verdicts + listOf("KILLED", "KILLED"),
                 "excluded-tests" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE"),
+                "included-operators" to verdicts + "KILLED",
                 "excluded-operators" to emptyList(),
                 "file-patterns" to verdicts,
                 "fail-fast" to verdicts,
@@ -143,6 +144,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val expectedPatterns =
                 if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
             requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
+            val includedOperators = if (scenario == "included-operators") listOf("boundary") else null
+            requireOutcome(report["includedOperators"] == includedOperators) {
+                "$scenario expected the included operators $includedOperators, got ${report["includedOperators"]}."
+            }
             val jvm = targets["jvm"] as Map<*, *>
             val baseline = (jvm["baseline"] as Map<*, *>?).orEmpty()
             val mutants = (jvm["mutants"] as List<*>).map { it as Map<*, *> }

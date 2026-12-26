@@ -41,8 +41,8 @@ class MutationPlugin : Plugin<Project> {
         val extension = project.extensions.create("mutation", MutationExtension::class.java)
         // A value added after the compile or test task was configured would be ignored
         listOf(
-            extension.includedFiles, extension.excludedFiles,
-            extension.excludedTests, extension.excludedOperators, extension.excludedCalls,
+            extension.includedFiles, extension.excludedFiles, extension.excludedTests,
+            extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
         extension.failFast.convention(false)
         extension.baselineTimeoutSeconds.convention(900)
@@ -105,6 +105,7 @@ class MutationPlugin : Plugin<Project> {
                 project.projectDir,
                 targets,
                 excludedTests = extension.excludedTests.get().sorted(),
+                includedOperators = extension.includedOperators.get().sorted().map { it.id },
                 excludedOperators = extension.excludedOperators.get().sorted().map { it.id },
                 excludedCalls = extension.excludedCalls.get().sorted(),
                 includedFiles = extension.includedFiles.get().sorted(),

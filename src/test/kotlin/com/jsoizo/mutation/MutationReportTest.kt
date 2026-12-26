@@ -60,6 +60,7 @@ class MutationReportTest {
             directory,
             targets,
             excludedTests = listOf("*.<Slow>Test", "A.b"),
+            includedOperators = listOf("boundary", "elvis"),
             excludedOperators = listOf("elvis", "range"),
             excludedCalls = listOf("log.*"),
             includedFiles = listOf("**/<domain>/**", "a/"),
@@ -72,6 +73,7 @@ class MutationReportTest {
             {
               "schemaVersion": 1,
               "excludedTests": ["*.<Slow>Test", "A.b"],
+              "includedOperators": ["boundary", "elvis"],
               "excludedOperators": ["elvis", "range"],
               "excludedCalls": ["log.*"],
               "includedFiles": ["**/<domain>/**", "a/"],
@@ -107,7 +109,8 @@ class MutationReportTest {
         assertTrue(html.contains("<th>Source</th><th>jvm</th><th>native&lt;&amp;&gt;</th>"))
         assertTrue(
             "<p>Included files: **/&lt;domain&gt;/**, a/</p><p>Excluded files: **/generated/**</p>" +
-                "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" in html,
+                "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included operators: boundary, elvis</p>" +
+                "<p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" in html,
         )
         assertTrue("<p>native&lt;&amp;&gt; skipped sources outside the module directory: ../shared/&lt;Linked&gt;.kt</p>" in html)
         assertTrue(html.contains("jvm baseline: PASSED · native&lt;&amp;&gt; baseline: PASSED"))
