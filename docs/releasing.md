@@ -1,9 +1,9 @@
 # Publish a release
 
 1. Set the version in `gradle/libs.versions.toml`.
-2. Publish a GitHub release with that exact tag (e.g. `0.1.0`).
+2. Publish a GitHub release with that exact tag, such as `0.1.0`.
 
-The [release workflow](../.github/workflows/release.yml) runs CI (including macOS Arm64), verifies both local publications, publishes signed compiler plugins to Maven Central, and then publishes the Gradle plugin to the Plugin Portal.
+The [release workflow](../.github/workflows/release.yml) runs CI on the JVM and macOS Arm64, verifies both local publications, and publishes the signed compiler plugins to Maven Central. It publishes the Gradle plugin to the Plugin Portal once the compiler plugins are available in Maven Central.
 
 If the Plugin Portal job fails after Maven Central succeeds, rerun the failed job in the same workflow run.
 
@@ -11,7 +11,7 @@ If the Plugin Portal job fails after Maven Central succeeds, rerun the failed jo
 
 | Environment | Secrets |
 | --- | --- |
-| `maven-central` | `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, `SIGNING_IN_MEMORY_KEY_PASSWORD` (if key is passphrase-protected) |
+| `maven-central` | `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, and `SIGNING_IN_MEMORY_KEY_PASSWORD` if the key has a passphrase |
 | `gradle-plugin-portal` | `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET` |
 
 ## Check the publications locally
