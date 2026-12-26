@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MutationReportTest {
@@ -234,6 +235,19 @@ class MutationReportTest {
         val selected = "Selected only the mutations in Kotlin source files added or modified $range."
         assertEquals(selected, summary(files, noMutants, noMutants.copy(mutants = listOf(mutant))))
         assertEquals(selected, summary(files, noMutants, unavailable))
+    }
+
+    @Test
+    fun doesNotSayThatNothingWasSelectedBeforeEveryTargetFinished() {
+        val noMutants = manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList())
+        fun saysNothingWasSelected(complete: Boolean): Boolean {
+            val diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt"))
+            MutationReport.write(directory, directory, mapOf("jvm" to noMutants), diff = diff, complete = complete)
+            return "No mutation was selected" in File(directory, "report.html").readText()
+        }
+
+        assertFalse(saysNothingWasSelected(complete = false))
+        assertTrue(saysNothingWasSelected(complete = true))
     }
 
     @Test

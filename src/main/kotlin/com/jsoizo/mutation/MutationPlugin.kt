@@ -76,7 +76,7 @@ class MutationPlugin : Plugin<Project> {
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
         val options = runOptions(project, extension)
         val diff = options.diffBase?.let { sourceDiff(project, it) }
-        fun writeReport(targets: Map<String, TargetResult>) = MutationReport.write(
+        fun writeReport(targets: Map<String, TargetResult>, complete: Boolean) = MutationReport.write(
             output,
             project.projectDir,
             targets,
@@ -87,13 +87,14 @@ class MutationPlugin : Plugin<Project> {
             includedFiles = extension.includedFiles.get().sorted(),
             excludedFiles = extension.excludedFiles.get().sorted(),
             diff = diff,
+            complete = complete,
         )
         fun logSummary(targets: Collection<TargetResult>) {
             diff?.let { project.logger.lifecycle(it.summary(targets)) }
             project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
         }
         if (diff != null && diff.files.isEmpty()) {
-            writeReport(emptyMap())
+            writeReport(emptyMap(), complete = true)
             logSummary(emptyList())
             return
         }
@@ -127,7 +128,7 @@ class MutationPlugin : Plugin<Project> {
             result.warnings(target).forEach(project.logger::warn)
             val targets = finished + (target to result)
             // Written after every target, so that an error in a later target does not lose the results
-            writeReport(targets)
+            writeReport(targets, complete = targets.size == options.targets.size)
             targets
         }
         results.values.unmatchedIncludesWarning()?.let(project.logger::warn)

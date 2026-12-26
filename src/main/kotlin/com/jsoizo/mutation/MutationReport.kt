@@ -58,6 +58,7 @@ internal object MutationReport {
         includedFiles: List<String> = emptyList(),
         excludedFiles: List<String> = emptyList(),
         diff: SourceDiff? = null,
+        complete: Boolean = true,
     ) {
         val filters = mapOf(
             "Included files" to includedFiles,
@@ -81,14 +82,14 @@ internal object MutationReport {
         Files.createDirectories(output.toPath())
         val (jsonFile, htmlFile) = files(output)
         jsonFile.writeText(json.encodeToString(report) + "\n")
-        htmlFile.writeText(render(projectDir, targets, filters, diff))
+        htmlFile.writeText(render(projectDir, targets, filters, diff?.summary(targets.values, complete)))
     }
 
     private fun render(
         projectDir: File,
         targets: Map<String, TargetResult>,
         filters: Map<String, List<String>>,
-        diff: SourceDiff?,
+        diffSummary: String?,
     ): String {
         val verdicts = targets.mapValues { (_, target) ->
             when (target) {
@@ -116,7 +117,7 @@ internal object MutationReport {
                     filters.filterValues { it.isNotEmpty() }.forEach { (label, values) ->
                         p { +"$label: ${values.joinToString(", ")}" }
                     }
-                    diff?.let { p { +it.summary(targets.values) } }
+                    diffSummary?.let { p { +it } }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
                     targets.values.unmatchedIncludesWarning()?.let { p { +it } }
                     main {
