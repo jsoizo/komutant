@@ -74,6 +74,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "kover" to verdicts,
                 "serialization" to verdicts + listOf("KILLED", "KILLED"),
                 "excluded-tests" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE"),
+                "included-operators" to verdicts + "KILLED",
                 "excluded-operators" to emptyList(),
                 "fail-fast" to verdicts,
                 "fail-fast-overridden" to verdicts,
@@ -137,6 +138,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val excludedTests = if (scenario == "excluded-tests") listOf("integration.LimitsTest.checksBoundary") else null
             requireOutcome(report["excludedTests"] == excludedTests) {
                 "$scenario expected the excluded tests $excludedTests, got ${report["excludedTests"]}."
+            }
+            val includedOperators = if (scenario == "included-operators") listOf("boundary") else null
+            requireOutcome(report["includedOperators"] == includedOperators) {
+                "$scenario expected the included operators $includedOperators, got ${report["includedOperators"]}."
             }
             val jvm = targets["jvm"] as Map<*, *>
             val baseline = (jvm["baseline"] as Map<*, *>?).orEmpty()
