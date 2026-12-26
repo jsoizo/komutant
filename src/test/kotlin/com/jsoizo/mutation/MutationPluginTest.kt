@@ -20,6 +20,7 @@ class MutationPluginTest {
     fun findsJvmTargetsByPlatformInsteadOfName() {
         val project = multiplatformProject()
         project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            linuxArm64("arm")
             jvm("desktop")
             linuxX64("jvm")
         }

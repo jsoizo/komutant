@@ -81,8 +81,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "post-test-failure" to listOf("ERROR", "ERROR", "NO_COVERAGE"),
                 "kover" to verdicts,
                 "serialization" to verdicts + listOf("KILLED", "KILLED"),
-                "excluded-tests" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE"),
-                "included-operators" to verdicts + "KILLED",
+                "selected-tests-and-operators" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE", "KILLED"),
                 "excluded-operators" to emptyList(),
                 "file-patterns" to verdicts,
                 "fail-fast" to verdicts,
@@ -141,7 +140,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 when (scenario) {
                     "timeout" -> listOf("-Pmutation.timeoutSeconds=40")
                     "fail-fast-overridden" -> listOf("-Pmutation.failFast=false")
-                    "worker-settings" -> listOf("--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
+                    "worker-settings" -> listOf("--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
                     else -> emptyList()
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
             val exitCode = runFixture(":shared:testMutant", log, options)
@@ -151,7 +150,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             requireOutcome(report["schemaVersion"] == 1 && targets.keys == setOf("jvm")) {
                 "Unexpected report schema or targets in $reportFile."
             }
-            val excludedTests = if (scenario == "excluded-tests") listOf("integration.LimitsTest.checksBoundary") else null
+            val excludedTests = if (scenario == "selected-tests-and-operators") listOf("integration.LimitsTest.checksBoundary") else null
             requireOutcome(report["excludedTests"] == excludedTests) {
                 "$scenario expected the excluded tests $excludedTests, got ${report["excludedTests"]}."
             }
@@ -159,7 +158,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val expectedPatterns =
                 if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
             requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
-            val includedOperators = if (scenario == "included-operators") listOf("boundary") else null
+            val includedOperators = if (scenario == "selected-tests-and-operators") listOf("boundary") else null
             requireOutcome(report["includedOperators"] == includedOperators) {
                 "$scenario expected the included operators $includedOperators, got ${report["includedOperators"]}."
             }
@@ -207,6 +206,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 val failedTests = when (scenario) {
                     "test-process-crash" -> listOf(null)
                     "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
+                    "selected-tests-and-operators" -> listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
                     "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
                     "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
                     else -> listOf(listOf(detected))

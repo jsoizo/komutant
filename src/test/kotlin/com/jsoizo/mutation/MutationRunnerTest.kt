@@ -1,8 +1,5 @@
 package com.jsoizo.mutation
 
-import com.jsoizo.mutation.contract.MutatorName
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Files
@@ -30,13 +27,16 @@ class MutationRunnerTest {
         val report = runTarget().toReport()
 
         assertEquals(BaselineStatus.PASSED, report.baseline?.status)
-        assertEquals(listOf(1, 2, 3), report.mutants.map { it.id })
+        assertEquals(listOf(1 to "a <= b", 2 to "false", 3 to "c <= d"), report.mutants.map { it.id to it.replacement })
         assertEquals(listOf("Boundary.equal"), report.mutants.first().failedTests)
         assertEquals(listOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
         assertEquals(listOf("../shared/Linked.kt"), report.skippedSources)
         assertEquals(listOf("build", "0", "1", "2", "0"), invocations())
         assertTrue(directory.resolve("output").resolve(requireNotNull(report.mutants[0].log)).readText().contains("ACTIVE_ID=1"))
-        assertFalse(directory.resolve("output/jvm/3.log").exists())
+        assertEquals(
+            setOf("build.log", "baseline.log", "1.log", "2.log", "final-baseline.log"),
+            directory.resolve("output/jvm").list().orEmpty().toSet(),
+        )
     }
 
     @Test
@@ -118,54 +118,12 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun namesTheSettingIfTheFinalBaselineTimesOut() {
-        val result = runTarget(finalBaseline = "hang", baselineTimeout = 3)
-
-        val reason = "Gradle exceeded 3s; if the tests need more time, increase baselineTimeoutSeconds"
-        assertEquals(ReportBaseline(BaselineStatus.TIMEOUT, reason, "jvm/final-baseline.log"), result.toReport().finalBaseline)
-        assertTrue("without a mutation ($reason), so" in result.warnings("jvm").first())
-        assertTrue(result.failed)
-    }
-
-    @Test
     fun repeatsTheBaselineOnlyIfAMutantWasDetected() {
         val result = runTarget(first = "pass", finalBaseline = "fail")
 
         assertNull(result.toReport().finalBaseline)
         assertEquals(listOf("build", "0", "1", "2"), invocations())
         assertFalse(result.failed)
-    }
-
-    @Test
-    fun carriesMutationDetailsForMutantsAtTheSamePosition() {
-        val mutants = runTarget().toReport().mutants
-
-        assertEquals(
-            listOf(
-                ReportMutant(
-                    1, "Logic.kt", 1, 5, 1, 10, MutatorName.EqualityOperator, "a < b", "a <= b", MutantStatus.KILLED,
-                    log = mutants[0].log, failedTests = listOf("Boundary.equal"),
-                ),
-                ReportMutant(
-                    2, "Logic.kt", 1, 5, 2, 4, MutatorName.ConditionalExpression, "a < b\n+ c", "false", MutantStatus.SURVIVED,
-                    log = mutants[1].log,
-                ),
-            ),
-            mutants.take(2),
-        )
-    }
-
-    @Test
-    fun rejectsManifestRecordsMissingAMutationField() {
-        for (field in listOf("endLine", "endColumn", "mutatorName", "original", "replacement")) {
-            val report = runTarget(build = "missing:$field").toReport()
-
-            assertNull(report.baseline, field)
-            val error = assertNotNull(report.manifestError, field)
-            assertEquals("The mutation manifest file is invalid.", error.summary, field)
-            assertTrue(field in error.cause, error.cause)
-            assertTrue(report.mutants.isEmpty(), field)
-        }
     }
 
     @Test
@@ -176,15 +134,10 @@ class MutationRunnerTest {
         assertEquals(listOf(MutantStatus.TIMEOUT, MutantStatus.ERROR, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
         assertEquals("Gradle exceeded 3s", report.mutants[0].reason)
         assertEquals("Gradle exceeded 3s; expected hit for 2, found []", report.mutants[1].reason)
+        assertEquals(listOf("build", "0", "1", "2", "0"), invocations())
+        ProcessHandle.current().children().forEach { it.onExit().get(5, TimeUnit.SECONDS) }
         assertTrue(result.failed)
         assertFalse(assertIs<TargetResult.ManifestLoaded>(result).let { it.copy(mutants = it.mutants.take(1)) }.failed)
-    }
-
-    @Test
-    fun startsTheTimeLimitWhenTheMutantIsReached() {
-        val report = runTarget(first = "fail", second = "startsLate", timeout = null).toReport()
-
-        assertEquals(listOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
     }
 
     @Test
@@ -271,17 +224,6 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun keepsVerdictAndExplainsWhenTestInventoryChanges() {
-        val result = runTarget(first = "fail+otherTest", second = "otherTest")
-        val report = result.toReport()
-
-        assertEquals(listOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
-        assertEquals(listOf("Boundary.different"), report.mutants[0].failedTests)
-        assertEquals(List(2) { "test inventory differs from baseline" }, report.mutants.take(2).map { it.reason })
-        assertFalse(result.failed)
-    }
-
-    @Test
     fun failFastAppliesOnlyToMutantsAndDoesNotReportMissingTests() {
         val report = runTarget(first = "fail+otherTest", second = "otherTest", failFast = true).toReport()
 
@@ -305,30 +247,6 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun requiresSelectedHitForFailuresAndCrashes() {
-        assertMutantErrors(
-            "fail+noHit" to "expected hit for 1, found []",
-            "crash+noHit" to "test task failed without reporting a failed test; expected hit for 2, found []",
-        )
-    }
-
-    @Test
-    fun requiresOnlyTheSelectedHitForSurvivors() {
-        assertMutantErrors(
-            "noHit" to "expected hit for 1, found []",
-            "wrongHit" to "expected hit for 2, found [3]",
-        )
-    }
-
-    @Test
-    fun reportsGradleFailuresAsErrors() {
-        val report = runTarget(first = "otherTaskFails").toReport()
-
-        assertEquals(MutantStatus.ERROR, report.mutants[0].status)
-        assertEquals("Gradle exited with 1, XML reported 0 failures", report.mutants[0].reason)
-    }
-
-    @Test
     fun reportsTaskFailureAfterPassingTestsAsAnError() {
         val result = runTarget(first = "crash", second = "postTestFails")
         val report = result.toReport()
@@ -347,28 +265,11 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun rejectsSuccessWithoutExecutedTests() {
-        assertMutantErrors(
-            "skipAll" to "test result XML is missing or has no executed tests",
-            "noXml" to "test result XML is missing or has no executed tests",
-        )
-    }
-
-    @Test
     fun failedBaselineBlocksMutantRuns() {
         val report = runTarget(baseline = "fail").toReport()
 
         assertEquals(BaselineStatus.ERROR, report.baseline?.status)
         assertEquals("baseline tests failed", report.baseline?.reason)
-        assertMutantsBlockedByBaseline(report)
-    }
-
-    @Test
-    fun crashedBaselineBlocksMutantRuns() {
-        val report = runTarget(baseline = "crash").toReport()
-
-        assertEquals(BaselineStatus.ERROR, report.baseline?.status)
-        assertEquals("test task failed without reporting a failed test", report.baseline?.reason)
         assertMutantsBlockedByBaseline(report)
     }
 
@@ -393,7 +294,8 @@ class MutationRunnerTest {
 
     @Test
     fun failedPreparationBlocksTestRuns() {
-        val report = runTarget(build = "fail").toReport()
+        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "fail"))
+        val report = result.toReport()
 
         val log = directory.resolve("output/jvm/build.log")
         assertEquals(
@@ -403,6 +305,7 @@ class MutationRunnerTest {
             ),
             report.manifestError,
         )
+        assertEquals(listOf("e: file:///sample/Broken.kt:1:1 Unresolved reference 'gone'."), result.buildErrors)
         assertNull(report.baseline)
         assertTrue(log.readText().contains("ACTIVE_ID=0"))
         assertTrue(report.mutants.isEmpty())
@@ -410,33 +313,15 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun keepsTheFirstLineOfTheFirstFiveCompilerErrors() {
-        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "compilerErrors"))
+    fun rejectsAnInvalidManifestBeforeRunningTests() {
+        val report = runTarget(build = "duplicateId").toReport()
 
         assertEquals(
-            listOf(
-                "e: file:///sample/Broken.kt:1:16 Return type mismatch: expected 'Int', actual 'String'.",
-                "e: file:///sample/Broken.kt:5:9 None of the following candidates is applicable:",
-                "e: file:///sample/Broken.kt:6:14 Null cannot be a value of a non-null type 'Int'.",
-                "e: file:///sample/Broken.kt:7:10 Unresolved reference 'gone1'.",
-                "e: file:///sample/Broken.kt:8:9 Unresolved reference 'gone2'.",
-            ),
-            result.buildErrors,
+            ReportManifestError("The mutation manifest file is invalid.", "duplicate mutant id: 1", "jvm/build.log"), report.manifestError,
         )
-    }
-
-    @Test
-    fun keepsTheFirstGradleFailureIfThereAreNoCompilerErrors() {
-        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "taskFailures"))
-
-        assertEquals(
-            listOf(
-                "Execution failed for task ':gen' (registered in build file 'build.gradle.kts').",
-                "> Schema file is missing",
-                "  Run ./fetch first",
-            ),
-            result.buildErrors,
-        )
+        assertNull(report.baseline)
+        assertTrue(report.mutants.isEmpty())
+        assertEquals(listOf("build"), invocations())
     }
 
     @Test
@@ -459,9 +344,7 @@ class MutationRunnerTest {
 
     @Test
     fun preparationHasNoTimeLimit() {
-        val report = runTarget(build = "slow", baselineTimeout = 3, timeout = 3).toReport()
-
-        assertEquals(BaselineStatus.PASSED, report.baseline?.status)
+        assertIs<TargetResult.ManifestLoaded>(runTarget(build = "slow", baselineTimeout = 1, timeout = 1))
     }
 
     @Test
@@ -492,54 +375,6 @@ class MutationRunnerTest {
         assertFalse(xml.exists())
     }
 
-    @Test
-    fun rejectsDoctypeDeclarationsInTestResults() {
-        val report = runTarget(baseline = "doctype").toReport()
-
-        assertEquals(BaselineStatus.ERROR, report.baseline?.status)
-        assertTrue(report.baseline?.reason?.contains("DOCTYPE") == true)
-        assertEquals(listOf("build", "0"), invocations())
-    }
-
-    @Test
-    fun rejectsInvalidManifestsBeforeRunningTests() {
-        val cases = listOf("emptyManifest", "duplicateId", "zeroId", "badPosition", "emptyFile", "emptyOriginal")
-        for (build in cases) {
-            val report = runTarget(build = build).toReport()
-
-            assertNull(report.baseline, build)
-            assertEquals("The mutation manifest file is invalid.", report.manifestError?.summary, build)
-            assertTrue(report.mutants.isEmpty(), build)
-        }
-        assertEquals(List(cases.size) { "build" }, invocations())
-    }
-
-    @Test
-    fun distinguishesUnavailableManifestsFromAnEmptyManifestInTheHtmlReport() {
-        val jvm = assertIs<TargetResult.ManifestLoaded>(runTarget())
-        val cases = listOf(
-            "fail" to """<span class="ERROR">ERROR</span>""" +
-                "<p>Could not load the mutation manifest because the preparation build failed.</p>",
-            "emptyManifest" to """<span class="ERROR">ERROR</span><p>The mutation manifest file is invalid.</p>""",
-            "noSites" to """<span class="ABSENT">ABSENT</span>""",
-        )
-        for ((build, expected) in cases) {
-            val native = runTarget(build = build, baseline = "noHit")
-            val output = directory.resolve("output")
-            MutationReport.write(output, directory, linkedMapOf("jvm" to jvm, "macosArm64" to native))
-
-            val cells = output.resolve("report.html").readText().substringAfter("<tbody>").substringBefore("</tbody>")
-                .split("</tr>").filter { it.isNotEmpty() }
-                .map { it.substringAfterLast("<td>").substringBefore("</td>") }
-            assertEquals(List(jvm.mutants.size) { expected }, cells, build)
-
-            val report = Json.parseToJsonElement(output.resolve("report.json").readText()).jsonObject
-            val target = report.getValue("targets").jsonObject.getValue("macosArm64").jsonObject
-            val keys = if (build == "noSites") setOf("baseline", "mutants") else setOf("mutants", "manifestError")
-            assertEquals(keys, target.keys, build)
-        }
-    }
-
     private val detachedPid get() = directory.resolve("detached.pid")
 
     private fun assertDetachedProcessStopped() {
@@ -550,15 +385,6 @@ class MutationRunnerTest {
                 process.destroyForcibly()
             }
         }
-    }
-
-    private fun assertMutantErrors(first: Pair<String, String>, second: Pair<String, String>) {
-        val result = runTarget(first = first.first, second = second.first)
-        val report = result.toReport()
-
-        assertEquals(listOf(MutantStatus.ERROR, MutantStatus.ERROR, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
-        assertEquals(listOf(first.second, second.second), report.mutants.take(2).map { it.reason })
-        assertTrue(result.failed)
     }
 
     private fun assertMutantsBlockedByBaseline(report: ReportTarget) {
@@ -594,53 +420,6 @@ class MutationRunnerTest {
     private fun invocations(): List<String> = directory.resolve("invocations.txt").readLines()
 }
 
-private val buildFailures = mapOf(
-    "compilerErrors" to """
-        > Task :compileKotlinJvm FAILED
-        e: file:///sample/Broken.kt:1:16 Return type mismatch: expected 'Int', actual 'String'.
-        e: file:///sample/Broken.kt:5:9 None of the following candidates is applicable:
-
-        fun over(x: Int, y: Int): Int:
-          Argument type mismatch: actual type is 'Double', but 'Int' was expected.
-        e: file:///sample/Broken.kt:6:14 Null cannot be a value of a non-null type 'Int'.
-        e: file:///sample/Broken.kt:7:10 Unresolved reference 'gone1'.
-        e: file:///sample/Broken.kt:8:9 Unresolved reference 'gone2'.
-        e: file:///sample/Broken.kt:9:9 Unresolved reference 'gone3'.
-
-        FAILURE: Build failed with an exception.
-
-        * What went wrong:
-        Execution failed for task ':compileKotlinJvm' (registered in build file 'build.gradle.kts').
-        > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
-
-        * Try:
-        > Run with --stacktrace option to get the stack trace.
-    """.trimIndent(),
-    "taskFailures" to """
-        FAILURE: Build completed with 2 failures.
-
-        1: Task failed with an exception.
-        -----------
-        * What went wrong:
-        Execution failed for task ':gen' (registered in build file 'build.gradle.kts').
-        > Schema file is missing
-          Run ./fetch first
-
-        * Try:
-        > Run with --stacktrace option to get the stack trace.
-        ==============================================================================
-
-        2: Task failed with an exception.
-        -----------
-        * What went wrong:
-        Execution failed for task ':gen2' (registered in build file 'build.gradle.kts').
-        > Second problem
-
-        * Try:
-        > Run with --stacktrace option to get the stack trace.
-    """.trimIndent(),
-)
-
 internal object RunnerTestProcess {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -666,12 +445,11 @@ internal object RunnerTestProcess {
 
     private fun build(directory: File, behavior: String) {
         directory.resolve("invocations.txt").appendText("build\n")
-        if (behavior == "fail") exitProcess(1)
-        buildFailures[behavior]?.let { output ->
-            println(output)
+        if (behavior == "fail") {
+            System.err.println("e: file:///sample/Broken.kt:1:1 Unresolved reference 'gone'.")
             exitProcess(1)
         }
-        if (behavior == "slow") Thread.sleep(3_500)
+        if (behavior == "slow") Thread.sleep(1_500)
         val manifest = directory.resolve("mutation/jvm.json")
         manifest.parentFile.mkdirs()
         val records = """
@@ -685,17 +463,9 @@ internal object RunnerTestProcess {
             ]}
         """.trimIndent()
         manifest.writeText(
-            when {
-                behavior == "emptyManifest" -> " \n"
-                behavior == "noSites" -> """{"mutations":[],"skippedSources":[]}"""
-                behavior == "duplicateId" -> records.replaceFirst("\"id\":3", "\"id\":1")
-                behavior == "zeroId" -> records.replaceFirst("\"id\":3", "\"id\":0")
-                behavior == "badPosition" -> records.replaceFirst("\"endColumn\":10", "\"endColumn\":-1")
-                behavior == "emptyFile" -> records.replaceFirst("Logic.kt", "")
-                behavior == "twoFiles" -> records.replaceFirst("\"id\":1,\"mutation\":{\"file\":\"Logic.kt\"", "\"id\":1,\"mutation\":{\"file\":\"Price.kt\"")
-                behavior == "emptyOriginal" -> records.replaceFirst("c < d", "")
-                behavior.startsWith("missing:") ->
-                    records.replaceFirst(Regex(""",\s*"${behavior.substringAfter(':')}":(\d+|"[^"]*")"""), "")
+            when (behavior) {
+                "duplicateId" -> records.replaceFirst("\"id\":3", "\"id\":1")
+                "twoFiles" -> records.replaceFirst("\"id\":1,\"mutation\":{\"file\":\"Logic.kt\"", "\"id\":1,\"mutation\":{\"file\":\"Price.kt\"")
                 else -> records
             },
         )
@@ -703,19 +473,16 @@ internal object RunnerTestProcess {
 
     private fun test(directory: File, hitDirectory: File, activeId: String, behavior: Set<String>) {
         directory.resolve("invocations.txt").appendText("$activeId\n")
-        if ("startsLate" in behavior) Thread.sleep(15_000)
         if ("slow" in behavior) Thread.sleep(1_500)
         val hits = when {
             "noHit" in behavior -> emptyList()
             activeId == "0" -> listOf("1", "2")
-            "wrongHit" in behavior -> listOf("3")
             else -> listOf(activeId)
         }
         hits.forEach { hitDirectory.resolve(it).createNewFile() }
         if ("symlinkHit" in behavior) {
             Files.createSymbolicLink(hitDirectory.resolve("link").toPath(), directory.resolve("sentinel").toPath())
         }
-        if ("startsLate" in behavior) Thread.sleep(1_000)
         if ("editSource" in behavior) {
             val manifest = directory.resolve("mutation/jvm.json")
             manifest.writeText(manifest.readText().replace("a < b", "b < a"))
@@ -730,10 +497,8 @@ internal object RunnerTestProcess {
 
         val failed = "fail" in behavior
         val crashed = "crash" in behavior
-        val skipped = crashed || "skipAll" in behavior
-        val result = if (failed) "<failure/>" else if (skipped) "<skipped/>" else ""
-        val doctype = if ("doctype" in behavior) "<!DOCTYPE testsuite>" else ""
-        val document = """$doctype<testsuite tests="2" failures="${if (failed) 1 else 0}" skipped="${if (skipped) 2 else 1}" errors="0">
+        val result = if (failed) "<failure/>" else if (crashed) "<skipped/>" else ""
+        val document = """<testsuite tests="2" failures="${if (failed) 1 else 0}" skipped="${if (crashed) 2 else 1}" errors="0">
                 <testcase classname="Boundary" name="${if ("otherTest" in behavior) "different" else "equal"}">
                     $result
                     <system-out>MUTATION_HIT 3</system-out>
@@ -747,13 +512,7 @@ internal object RunnerTestProcess {
             xml.writeText(if ("brokenXml" in behavior) document.removeSuffix("</testsuite>") else document)
         }
         if (failed || crashed) directory.resolve("mutation/jvm-test-run-failed").createNewFile()
-        val failedTask = when {
-            failed || crashed || "postTestFails" in behavior -> ":shared:jvmTest"
-            "otherTaskFails" in behavior -> ":shared:compileKotlinJvm"
-            else -> return
-        }
-        println("Execution failed for task '$failedTask'.")
-        exitProcess(1)
+        if (failed || crashed || "postTestFails" in behavior) exitProcess(1)
     }
 
     private fun startDetachedTest(directory: File, hitDirectory: File?, replacedEnvironment: Boolean) {

@@ -35,7 +35,7 @@ class MutationReportTest {
                 BaselineResult.Passed("jvm/baseline.log", tests, setOf(1)),
                 listOf(
                     MutantResult(
-                        2, Mutation(source.name, 2, 15, 2, 20, MutatorName.EqualityOperator, "e < f", "e <= f"),
+                        2, Mutation(source.name, 2, 15, 3, 20, MutatorName.EqualityOperator, "e < f", "e <= f"),
                         MutationVerdict.NoCoverage,
                     ),
                     MutantResult(
@@ -85,7 +85,7 @@ class MutationReportTest {
                 "jvm": {
                   "baseline": {"status": "PASSED", "log": "jvm/baseline.log"},
                   "mutants": [
-                    {"id": 2, "file": "Logic.kt", "line": 2, "column": 15, "endLine": 2, "endColumn": 20,
+                    {"id": 2, "file": "Logic.kt", "line": 2, "column": 15, "endLine": 3, "endColumn": 20,
                      "mutatorName": "EqualityOperator", "original": "e < f", "replacement": "e <= f", "status": "NO_COVERAGE"},
                     {"id": 1, "file": "Logic.kt", "line": 1, "column": 14, "endLine": 1, "endColumn": 19,
                      "mutatorName": "EqualityOperator", "original": "a < b", "replacement": "a <= b", "status": "KILLED", "log": "jvm/1.log",
@@ -109,6 +109,8 @@ class MutationReportTest {
         assertTrue(report.endsWith("\n"))
 
         val html = File(output, "report.html").readText()
+        assertTrue(html.startsWith("<!doctype html>"))
+        assertTrue("""<meta charset="utf-8">""" in html)
         assertTrue(html.contains("<th>Source</th><th>jvm</th><th>native&lt;&amp;&gt;</th>"))
         assertTrue(
             "<p>Included files: **/&lt;domain&gt;/**, a/</p><p>Excluded files: **/generated/**</p>" +
@@ -194,6 +196,49 @@ class MutationReportTest {
             """,
         )
         assertEquals(expected, report.jsonObject.getValue("targets").jsonObject.getValue("jvm").jsonObject["finalBaseline"])
+    }
+
+    @Test
+    fun namesTheSettingIfTheFinalBaselineTimesOut() {
+        val target = manifestLoaded(
+            BaselineResult.Passed("jvm/baseline.log", tests, setOf(1)), emptyList(),
+            finalBaseline = BaselineResult.Timeout("jvm/final-baseline.log", 3),
+        )
+
+        val reason = "Gradle exceeded 3s; if the tests need more time, increase baselineTimeoutSeconds"
+        assertEquals(ReportBaseline(BaselineStatus.TIMEOUT, reason, "jvm/final-baseline.log"), target.toReport().finalBaseline)
+        assertTrue("without a mutation ($reason), so" in target.warnings("jvm").single())
+        assertTrue(target.failed)
+    }
+
+    @Test
+    fun distinguishesAnUnavailableManifestFromAnEmptyOne() {
+        val baseline = BaselineResult.Passed("baseline.log", tests, emptySet())
+        val mutant = MutantResult(
+            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutationVerdict.NoCoverage,
+        )
+        val targets = mapOf(
+            "jvm" to manifestLoaded(baseline, listOf(mutant)),
+            "unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+            "empty" to manifestLoaded(baseline, emptyList()),
+        )
+
+        MutationReport.write(directory, directory, targets)
+
+        assertTrue(
+            """<td><span class="ERROR">ERROR</span><p>No manifest.</p></td><td><span class="ABSENT">ABSENT</span></td></tr>""" in
+                File(directory, "report.html").readText(),
+        )
+        val report = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject.getValue("targets").jsonObject
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {"mutants": [], "manifestError": {"summary": "No manifest.", "cause": "Gradle exited with 1", "log": "unavailable/build.log"}}
+                """,
+            ),
+            report["unavailable"],
+        )
+        assertEquals(setOf("baseline", "mutants"), report.getValue("empty").jsonObject.keys)
     }
 
     @Test
