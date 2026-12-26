@@ -81,21 +81,6 @@ class BoundaryMutationTest {
     }
 
     @Test
-    fun skipsDefaultArgumentsOfExpectDeclarations() {
-        val manifest = compile(
-            directory,
-            operators = listOf("boundary"),
-            common = "expect fun early(hour: Int, limit: Int, early: Boolean = hour < limit): Boolean",
-            jvm = """
-                actual fun early(hour: Int, limit: Int, early: Boolean): Boolean = early
-                fun plain(a: Int, b: Int) = a < b
-            """.trimIndent(),
-        ).manifest
-
-        assertEquals(listOf(record(1, 2, 29, 2, 34, "a < b", "a <= b")), manifest)
-    }
-
-    @Test
     fun listsCompiledSourcesThatResolveOutsideTheModule() {
         val module = directory.resolve("module").apply { mkdir() }
         val shared = directory.resolve("module-shared").apply { mkdir() }

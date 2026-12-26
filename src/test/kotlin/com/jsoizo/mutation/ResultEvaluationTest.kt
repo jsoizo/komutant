@@ -22,6 +22,26 @@ class ResultEvaluationTest {
     }
 
     @Test
+    fun runsWithoutExecutedTestsAreErrors() {
+        val skipped = mapOf(TestCase("Boundary", "equal", skipped = true) to 1)
+        for (results in listOf(TestResults(skipped, emptyList()), TestResults(emptyMap(), emptyList()))) {
+            assertEquals(
+                TestExecution.Error(log, Reason.NoExecutedTests),
+                evaluateCompletedTestRun(0, results, testRunFailed = false, setOf(1), log),
+            )
+        }
+    }
+
+    @Test
+    fun crashedTestRunFailsTheBaseline() {
+        val run = TestExecution.Failed(baseline.log, setOf(1), emptyMap(), KillCause.TestTaskFailure)
+
+        assertEquals(
+            BaselineResult.Error(Reason.TestTaskFailed, baseline.log), evaluateBaseline(run, setOf(1), mutationsUnchanged = true),
+        )
+    }
+
+    @Test
     fun passingBaselineRequiresAnUnchangedManifestContainingEveryRecordedHit() {
         val run = TestExecution.Passed(baseline.log, baseline.hits, baseline.tests)
 
@@ -68,6 +88,21 @@ class ResultEvaluationTest {
             MutationVerdict.Error(listOf(Reason.UnexpectedHits(1, setOf(2, 3))), log, failures),
             evaluateMutant(run.copy(hits = setOf(3, 2)), baseline, 1, mutationsUnchanged = true, failFast = false),
         )
+    }
+
+    @Test
+    fun onlyTheSelectedHitMakesAVerdictValid() {
+        val runs = mapOf(
+            TestExecution.Passed(log, emptySet(), tests) to emptyList(),
+            TestExecution.Passed(log, setOf(3), tests) to emptyList(),
+            TestExecution.Failed(log, emptySet(), tests, KillCause.TestTaskFailure) to listOf(Reason.TestTaskFailed),
+        )
+        for ((run, reasons) in runs) {
+            assertEquals(
+                MutationVerdict.Error(reasons + Reason.UnexpectedHits(1, run.hits), log),
+                evaluateMutant(run, baseline, 1, mutationsUnchanged = true, failFast = false),
+            )
+        }
     }
 
     @Test

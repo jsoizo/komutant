@@ -4,6 +4,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -53,6 +54,15 @@ class TestResultsTest {
                 TestResultFiles.Invalid("mismatched suite counts in TEST-A.xml"), readTestResults(directory, failFast = false), name,
             )
         }
+    }
+
+    @Test
+    fun rejectsDoctypeDeclarations() {
+        directory.resolve("TEST-A.xml").writeText(
+            """<!DOCTYPE testsuite><testsuite tests="1"><testcase classname="A" name="a"/></testsuite>""",
+        )
+
+        assertContains(assertIs<TestResultFiles.Invalid>(readTestResults(directory, failFast = false)).message, "DOCTYPE")
     }
 
     @Test
