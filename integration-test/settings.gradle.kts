@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "mutation-integration"
-include(":shared", ":other")
+include(":shared", ":server", ":other")

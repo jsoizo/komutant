@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class RunOptionsTest {
-    private val desktop = MutationTarget("desktop", MutationRuntime.JVM)
-    private val host = MutationTarget("host", MutationRuntime.MACOS_ARM64)
+    private val desktop = MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")
+    private val host = MutationTarget("host", MutationRuntime.MACOS_ARM64, "hostTest")
 
     @Test
     fun readsTheOptionsAndFallsBackToTheBuildScript() {

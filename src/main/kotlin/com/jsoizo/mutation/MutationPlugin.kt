@@ -42,22 +42,26 @@ class MutationPlugin : Plugin<Project> {
         // A value added after the compile or test task was configured would be ignored
         listOf(extension.excludedTests, extension.excludedOperators, extension.excludedCalls).forEach { it.finalizeValueOnRead() }
         extension.failFast.convention(false)
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-            val worker = project.findProperty(WORKER_PROPERTY)
-            if (worker == project.path) project.afterEvaluate { configureWorker(project, extension) }
-            // Runs of different modules build shared dependencies in the same directories
-            val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
-                it.maxParallelUsages.set(1)
-            }
-            project.tasks.register("testMutant") { task ->
-                task.group = "verification"
-                task.description = "Run mutation testing on the supported targets (JVM and macOS Arm64)."
-                task.notCompatibleWithConfigurationCache("Starts separate Gradle test builds")
-                task.usesService(slot)
-                // Build scripts can refer to this task, so worker builds need it too
-                task.enabled = worker == null
-                task.doLast { runMutations(project, extension) }
-            }
+        for (kotlinPlugin in listOf("org.jetbrains.kotlin.multiplatform", "org.jetbrains.kotlin.jvm")) {
+            project.pluginManager.withPlugin(kotlinPlugin) { registerTestMutant(project, extension) }
+        }
+    }
+
+    private fun registerTestMutant(project: Project, extension: MutationExtension) {
+        val worker = project.findProperty(WORKER_PROPERTY)
+        if (worker == project.path) project.afterEvaluate { configureWorker(project, extension) }
+        // Runs of different modules build shared dependencies in the same directories
+        val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
+            it.maxParallelUsages.set(1)
+        }
+        project.tasks.register("testMutant") { task ->
+            task.group = "verification"
+            task.description = "Run mutation testing on the supported targets (JVM and macOS Arm64)."
+            task.notCompatibleWithConfigurationCache("Starts separate Gradle test builds")
+            task.usesService(slot)
+            // Build scripts can refer to this task, so worker builds need it too
+            task.enabled = worker == null
+            task.doLast { runMutations(project, extension) }
         }
     }
 

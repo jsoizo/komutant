@@ -22,7 +22,7 @@ class MutationPluginTest {
             linuxX64("jvm")
         }
 
-        assertEquals(listOf(MutationTarget("desktop", MutationRuntime.JVM)), mutationTargets(project))
+        assertEquals(listOf(MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")), mutationTargets(project))
     }
 
     @Test
@@ -33,10 +33,20 @@ class MutationPluginTest {
         }
     }
 
-    private fun multiplatformProject(worker: String? = null): Project =
+    @Test
+    fun usesTheStandardTestTaskOfAKotlinJvmModule() {
+        val project = project("org.jetbrains.kotlin.jvm")
+
+        assertTrue(project.tasks.getByName("testMutant").enabled)
+        assertEquals(listOf(MutationTarget("jvm", MutationRuntime.JVM, "test")), mutationTargets(project))
+    }
+
+    private fun multiplatformProject(worker: String? = null): Project = project("org.jetbrains.kotlin.multiplatform", worker)
+
+    private fun project(kotlinPlugin: String, worker: String? = null): Project =
         ProjectBuilder.builder().withProjectDir(directory).build().also { project ->
             worker?.let { project.extensions.extraProperties.set(WORKER_PROPERTY, it) }
-            project.pluginManager.apply("org.jetbrains.kotlin.multiplatform")
+            project.pluginManager.apply(kotlinPlugin)
             project.pluginManager.apply(MutationPlugin::class.java)
         }
 }
