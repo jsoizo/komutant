@@ -1,13 +1,18 @@
 import groovy.json.JsonSlurper
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
 
 abstract class CheckGradleIntegration : DefaultTask() {
     @get:Inject
     abstract val execOperations: ExecOperations
+
+    @get:Inject
+    abstract val fileOperations: FileSystemOperations
 }
 
 fun withSentinel(fixture: File, work: File, verify: (Process) -> Unit) {
@@ -44,6 +49,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
     dependsOn("publishLocalPlugins")
 
     val fixture = file("integration-test")
+    val repositories = listOf("repo", "compiler-repo").map { layout.buildDirectory.dir(it).get().asFile }
+    val versionCatalogs = file("gradle")
+    val diffFixture = layout.buildDirectory.dir("diff-fixture").get().asFile
     val executable = requireNotNull(gradle.gradleHomeDir).resolve("bin/gradle")
     val offline = gradle.startParameter.isOffline
     val kotlinVersion = providers.gradleProperty("sample.kotlinVersion")
@@ -90,16 +98,23 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         val output = fixture.resolve("shared/build/mutation")
         val reportFile = output.resolve("report.json")
 
-        fun runFixture(task: String, log: File, options: List<String>): Int = log.outputStream().use { childOutput ->
+        fun runFixture(
+            task: String,
+            log: File,
+            options: List<String>,
+            project: File = fixture,
+            extraEnvironment: Map<String, String> = emptyMap(),
+        ): Int = log.outputStream().use { childOutput ->
             execOperations.exec {
                 commandLine(
-                    executable, "-p", fixture, task, "--console=plain",
+                    executable, "-p", project, task, "--console=plain",
                     "-Pintegration.projectValue=project value", "-Dintegration.systemValue=system value",
                 )
                 args(options)
                 if (offline) args("--offline")
                 kotlinVersion.orNull?.let { args("-Psample.kotlinVersion=$it") }
                 environment("MUTATION_FIXTURE_VALUE", "environment value")
+                environment(extraEnvironment)
                 standardOutput = childOutput
                 errorOutput = childOutput
                 isIgnoreExitValue = true
@@ -250,6 +265,85 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
+        fun verifyDiffBase() {
+            // The diff of the original fixture would depend on the checkout of the developer
+            val project = diffFixture.resolve("integration-test")
+            // Unlike File.deleteRecursively, this does not follow the links below
+            fileOperations.delete { delete(diffFixture) }
+            fileOperations.copy {
+                from(fixture) { exclude("**/build/", "**/.gradle/", "**/.kotlin/") }
+                into(project)
+            }
+            val linkedBuild = diffFixture.resolve("build").apply { mkdirs() }
+            repositories.forEach { Files.createSymbolicLink(linkedBuild.resolve(it.name).toPath(), it.toPath()) }
+            Files.createSymbolicLink(diffFixture.resolve("gradle").toPath(), versionCatalogs.toPath())
+
+            fun git(vararg arguments: String): String {
+                val settings = listOf(
+                    "user.name=Fixture", "user.email=fixture@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null",
+                )
+                val result = ByteArrayOutputStream()
+                execOperations.exec {
+                    workingDir = project
+                    commandLine(listOf("git") + settings.flatMap { listOf("-c", it) } + arguments)
+                    // In a Git hook, these can point to the repository of this build
+                    setEnvironment(getEnvironment() - setOf("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"))
+                    standardOutput = result
+                }
+                return result.toString().trim()
+            }
+            project.resolve(".gitignore").writeText("build/\n.gradle/\n.kotlin/\n")
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-q", "-m", "Fixture")
+            git("branch", "base")
+            val mergeBase = git("rev-parse", "HEAD")
+
+            val diffOutput = project.resolve("shared/build/mutation")
+            fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, String>?) {
+                val log = fixture.resolve("build/diff-$case.log")
+                val exitCode = runFixture(
+                    ":shared:testMutant", log,
+                    listOf("-Pmutation.targets=jvm", "-Pmutation.diffBase=base", "-Pintegration.scenario=serialization"),
+                    // As in a Git hook of a linked worktree
+                    project, mapOf("GIT_DIR" to project.resolve(".git").path),
+                )
+                fun requireOutcome(condition: Boolean, mismatch: () -> String) {
+                    check(condition) { "diff-$case: ${mismatch()}\n" + log.readLines().takeLast(30).joinToString("\n") }
+                }
+                val diffReport = diffOutput.resolve("report.json")
+                requireOutcome(exitCode == 0 && diffReport.isFile) { "Expected Gradle exit 0 and a report, got exit $exitCode." }
+                val report = JsonSlurper().parse(diffReport) as Map<*, *>
+                val expectedDiff = mapOf("base" to "base", "mergeBase" to mergeBase)
+                requireOutcome(report["diff"] == expectedDiff) { "Expected the diff $expectedDiff, got ${report["diff"]}." }
+                requireOutcome(log.readLines().any { it.startsWith(summary) }) { "Expected a log line that starts with: $summary" }
+                val actual = (report["targets"] as Map<*, *>).mapValues { (_, target) ->
+                    val fields = target as Map<*, *>
+                    val statuses = (fields["mutants"] as List<*>).map { it as Map<*, *> }
+                        .associate { (it["original"] to it["file"]) to it["status"] }
+                    (fields["baseline"] as Map<*, *>)["status"] to statuses
+                }
+                val expected = if (expectedStatuses == null) emptyMap() else mapOf("jvm" to ("PASSED" to expectedStatuses))
+                requireOutcome(actual == expected) { "Expected $expected, got $actual. See $diffReport." }
+            }
+
+            verifyDiff("no-change", "No mutation was selected, because no Kotlin source file", expectedStatuses = null)
+            check(!diffOutput.resolve("jvm").exists() && !diffOutput.resolve("work").exists()) {
+                "Expected no worker build without a changed file. See $diffOutput."
+            }
+
+            val order = "src/serialization/kotlin/Order.kt"
+            project.resolve("shared/$order").appendText("// Changed\n")
+            verifyDiff(
+                "changed-source", "Selected only the mutations in Kotlin source files",
+                mapOf(("quantity > 0" to order) to "KILLED", ("require(quantity > 0)" to order) to "KILLED"),
+            )
+            git("checkout", "-q", ".")
+
+            project.resolve("shared/src/jvmTest/kotlin/LimitsTest.kt").appendText("// Changed\n")
+            verifyDiff("changed-test", "No mutation was selected, because the Kotlin source files", emptyMap())
+        }
+
         for ((scenario, expectedStatuses) in scenarios) {
             if (scenario == "timeout") {
                 withSentinel(fixture, output.resolve("work")) { process ->
@@ -267,6 +361,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyCompileError()
         logger.lifecycle("Passed Gradle integration case compile-error.")
+
+        verifyDiffBase()
+        logger.lifecycle("Passed Gradle integration case diff-base.")
 
         val log = fixture.resolve("build/invalid-option.log")
         val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))

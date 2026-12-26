@@ -65,6 +65,7 @@ class MutationReportTest {
             excludedCalls = listOf("log.*"),
             includedFiles = listOf("**/<domain>/**", "a/"),
             excludedFiles = listOf("**/generated/**"),
+            diff = SourceDiff("origin/<main>", "1a2b3c", setOf("Logic.kt")),
         )
 
         val report = File(output, "report.json").readText()
@@ -78,6 +79,7 @@ class MutationReportTest {
               "excludedCalls": ["log.*"],
               "includedFiles": ["**/<domain>/**", "a/"],
               "excludedFiles": ["**/generated/**"],
+              "diff": {"base": "origin/<main>", "mergeBase": "1a2b3c"},
               "targets": {
                 "jvm": {
                   "baseline": {"status": "PASSED", "log": "jvm/baseline.log"},
@@ -110,7 +112,9 @@ class MutationReportTest {
         assertTrue(
             "<p>Included files: **/&lt;domain&gt;/**, a/</p><p>Excluded files: **/generated/**</p>" +
                 "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included operators: boundary, elvis</p>" +
-                "<p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" in html,
+                "<p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" +
+                "<p>Selected only the mutations in Kotlin source files added or modified since 1a2b3c, " +
+                "the merge base with origin/&lt;main&gt;.</p>" in html,
         )
         assertTrue("<p>native&lt;&amp;&gt; skipped sources outside the module directory: ../shared/&lt;Linked&gt;.kt</p>" in html)
         assertTrue(html.contains("jvm baseline: PASSED · native&lt;&amp;&gt; baseline: PASSED"))
@@ -206,6 +210,43 @@ class MutationReportTest {
         assertEquals(listOf("**/b/**"), warnings(unmatched("**/a/**", "**/b/**"), unmatched("**/b/**")))
         assertEquals(emptyList(), warnings(unmatched("**/a/**"), unmatched()))
         assertEquals(emptyList(), warnings(unmatched("**/a/**"), unavailable))
+    }
+
+    @Test
+    fun explainsWhyADiffSelectedNoMutation() {
+        val noMutants = manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList())
+        val mutant = MutantResult(
+            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutationVerdict.NoCoverage,
+        )
+        val unavailable = TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
+        fun summary(files: Set<String>, vararg targets: TargetResult): String =
+            SourceDiff("main", "1a2b3c", files).summary(targets.toList())
+        val range = "since 1a2b3c, the merge base with main"
+
+        assertEquals(
+            "No mutation was selected, because no Kotlin source file of this module was added or modified $range.", summary(emptySet()),
+        )
+        val files = setOf("Logic.kt")
+        assertEquals(
+            "No mutation was selected, because the Kotlin source files added or modified $range, have no mutations to run.",
+            summary(files, noMutants, noMutants),
+        )
+        val selected = "Selected only the mutations in Kotlin source files added or modified $range."
+        assertEquals(selected, summary(files, noMutants, noMutants.copy(mutants = listOf(mutant))))
+        assertEquals(selected, summary(files, noMutants, unavailable))
+    }
+
+    @Test
+    fun writesAReportWithoutTargetsIfNoFileChanged() {
+        val diff = SourceDiff("main", "1a2b3c", emptySet())
+
+        MutationReport.write(directory, directory, emptyMap(), diff = diff)
+
+        assertEquals(
+            Json.parseToJsonElement("""{"schemaVersion": 1, "diff": {"base": "main", "mergeBase": "1a2b3c"}, "targets": {}}"""),
+            Json.parseToJsonElement(File(directory, "report.json").readText()),
+        )
+        assertTrue("<p>${diff.summary(emptyList())}</p>" in File(directory, "report.html").readText())
     }
 
     @Test

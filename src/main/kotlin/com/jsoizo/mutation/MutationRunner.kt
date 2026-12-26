@@ -28,6 +28,8 @@ internal class MutationRunner(
     private val baselineTimeoutSeconds: Int,
     private val fixedMutantTimeoutSeconds: Int?,
     private val failFast: Boolean,
+    /** Only mutants in these files run, or all of them if `null`. */
+    private val changedFiles: Set<String>?,
 ) {
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
@@ -51,7 +53,8 @@ internal class MutationRunner(
 
         val (baseline, baselineDuration) = measureTimedValue { runBaseline("baseline") }
         val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
-        val mutants = mutations.map { (id, mutation) ->
+        val selected = mutations.filterValues { changedFiles == null || it.file in changedFiles }
+        val mutants = selected.map { (id, mutation) ->
             val verdict = when {
                 baseline !is BaselineResult.Passed -> MutationVerdict.Error(listOf(Reason.BaselineDidNotPass))
                 id !in baseline.hits -> MutationVerdict.NoCoverage

@@ -94,6 +94,29 @@ mutation {
 
 The report lists the patterns. `testMutant` warns about an `include` pattern that matches no file in any target. There is no warning for an `exclude` pattern that matches nothing.
 
+### Mutate only changed files
+
+To test only the changes of a branch, for example in a pull request, pass the branch that it will be merged into:
+
+```sh
+./gradlew testMutant -Pmutation.diffBase=origin/main
+```
+
+- Only mutations in Kotlin files added or modified since the merge base of `HEAD` and `origin/main` run. Uncommitted changes and untracked files count, but files that Git ignores and files in submodules of the module do not. A renamed file counts as added.
+- Every mutation of a changed file runs, not only those in changed lines. The `include` and `exclude` patterns still apply.
+- If no Kotlin file of the module changed, the task succeeds without compiling or running the tests. If the changed files have no mutations, only the baseline runs, and the task fails if it does not pass. In both cases, the log and `report.html` say that no mutation was selected.
+- Changes to only tests or build scripts run no mutations. For example, a pull request that only removes an assertion is not detected.
+
+The task needs the Git history back to the merge base, and fails if it is missing. In GitHub Actions, get the whole history:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+```
+
+The report names the base and the merge base.
+
 ### Exclude slow tests
 
 The tests run once per covered mutation, so a few slow tests can take most of the time. To leave them out of mutation testing, list them in `build.gradle.kts`:
@@ -193,7 +216,7 @@ To set a fixed limit for every mutation, pass `-Pmutation.timeoutSeconds=<second
 
 ### JSON report
 
-`report.json` contains a top-level `schemaVersion` (`1`), a `targets` object, and the values of `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls` if there are any. Each target has a `baseline` result and a `mutants` array. If the list of mutations could not be loaded, `manifestError` replaces `baseline`. `finalBaseline` is the result of the run without mutations at the end, if there was one. `skippedSources` lists sources outside the module directory. Each mutant has these fields:
+`report.json` contains a top-level `schemaVersion` (`1`), a `targets` object, and the values of `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls` if there are any. With [`-Pmutation.diffBase`](#mutate-only-changed-files), `diff` contains the `base` that you passed and the commit hash of the `mergeBase`, and `targets` is empty if no Kotlin file changed. Each target has a `baseline` result and a `mutants` array. If the list of mutations could not be loaded, `manifestError` replaces `baseline`. `finalBaseline` is the result of the run without mutations at the end, if there was one. `skippedSources` lists sources outside the module directory. Each mutant has these fields:
 
 | Field | Meaning |
 | --- | --- |

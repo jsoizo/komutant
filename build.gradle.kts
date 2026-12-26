@@ -118,7 +118,8 @@ tasks.register<Exec>("testMutant") {
     commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", "sample", "testMutant")
     if (gradle.startParameter.isOffline) args("--offline")
     listOf(
-        "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "sample.kotlinVersion",
+        "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "mutation.diffBase",
+        "sample.kotlinVersion",
     ).forEach { key ->
         providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
     }

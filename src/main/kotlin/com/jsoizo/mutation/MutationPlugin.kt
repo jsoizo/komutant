@@ -75,6 +75,28 @@ class MutationPlugin : Plugin<Project> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
         val options = runOptions(project, extension)
+        val diff = options.diffBase?.let { sourceDiff(project, it) }
+        fun writeReport(targets: Map<String, TargetResult>) = MutationReport.write(
+            output,
+            project.projectDir,
+            targets,
+            excludedTests = extension.excludedTests.get().sorted(),
+            includedOperators = extension.includedOperators.get().sorted().map { it.id },
+            excludedOperators = extension.excludedOperators.get().sorted().map { it.id },
+            excludedCalls = extension.excludedCalls.get().sorted(),
+            includedFiles = extension.includedFiles.get().sorted(),
+            excludedFiles = extension.excludedFiles.get().sorted(),
+            diff = diff,
+        )
+        fun logSummary(targets: Collection<TargetResult>) {
+            diff?.let { project.logger.lifecycle(it.summary(targets)) }
+            project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
+        }
+        if (diff != null && diff.files.isEmpty()) {
+            writeReport(emptyMap())
+            logSummary(emptyList())
+            return
+        }
         // A worker build would report a missing repository only in its log
         compilerPlugin(project).files
         val daemon = with(project.providers) { systemProperty("org.gradle.daemon").orElse(gradleProperty("org.gradle.daemon")) }.orNull
@@ -90,6 +112,7 @@ class MutationPlugin : Plugin<Project> {
                 target, output.resolve("work"), output, invocation.commandFor(mutationTarget),
                 project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
                 options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
+                diff?.files,
             ).run()
             project.logger.lifecycle(result.headline(target))
             when (result) {
@@ -104,21 +127,11 @@ class MutationPlugin : Plugin<Project> {
             result.warnings(target).forEach(project.logger::warn)
             val targets = finished + (target to result)
             // Written after every target, so that an error in a later target does not lose the results
-            MutationReport.write(
-                output,
-                project.projectDir,
-                targets,
-                excludedTests = extension.excludedTests.get().sorted(),
-                includedOperators = extension.includedOperators.get().sorted().map { it.id },
-                excludedOperators = extension.excludedOperators.get().sorted().map { it.id },
-                excludedCalls = extension.excludedCalls.get().sorted(),
-                includedFiles = extension.includedFiles.get().sorted(),
-                excludedFiles = extension.excludedFiles.get().sorted(),
-            )
+            writeReport(targets)
             targets
         }
         results.values.unmatchedIncludesWarning()?.let(project.logger::warn)
-        project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
+        logSummary(results.values)
         if (results.values.any { it.failed }) {
             throw GradleException("Mutation testing failed. See $output/report.json")
         }
