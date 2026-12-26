@@ -1,6 +1,6 @@
 # Mutation specification
 
-This document describes which mutants Kotlin Mutation creates, what each one does at run time, and how the tests decide its status. It is for users who want to know why their code did or did not get a mutant. It covers the current implementation only. For setup and the report format, see the [README](../README.md).
+This document describes the mutants Kotlin Mutation creates, their runtime behavior, and how tests determine their status. It covers the current implementation. For setup and report formats, see the [README](../README.md).
 
 - [Operators at a glance](#operators-at-a-glance)
 - [Mutants](#mutants)

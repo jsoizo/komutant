@@ -2,7 +2,7 @@
 
 Resolve `com.jsoizo:kotlin-mutation-compiler-<Kotlin major.minor>:<release>` from Maven Central. For a local build, run `./gradlew publishLocalPlugins` and resolve it from `build/compiler-repo`. For example, Kotlin 2.4.21 selects the `kotlin-mutation-compiler-2.4` artifact.
 
-Extract the following Kotlin sources from the JAR into a directory under the build directory. Compile both sources with the code you want to instrument, in the same target compilation.
+Extract these Kotlin sources from the JAR into the build directory. Compile both with the code you want to instrument, in the same target compilation.
 
 | Target | Entries under `com/jsoizo/mutation/runtime/` |
 | --- | --- |

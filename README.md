@@ -35,13 +35,13 @@ Run the sample with JDK 25. JVM-only runs also work with JDK 17. The `macosArm64
 
 To run only the JVM target, pass `-Pmutation.targets=jvm`.
 
-When the task finishes, open `sample/build/mutation/report.html`.
+Open `sample/build/mutation/report.html` when the task finishes.
 
 On macOS Arm64, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`sample/src/macosArm64Test/kotlin/CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and run `./gradlew testMutant` again. The `macosArm64` result for `fitsCarryOn` changes from `SURVIVED` to `KILLED`.
 
 ## Use the plugin in your project
 
-The plugin is not published to a remote repository; build and install it to `mavenLocal()` from source. It supports stable releases of the Kotlin lines below and rejects other Kotlin versions. Other build tools can [use the compiler plugin directly](docs/compiler-plugin.md).
+The plugin is not published to a remote repository. Build and install it to `mavenLocal()` from source. It supports stable releases of the Kotlin lines below and rejects other versions. Other build tools can [use the compiler plugin directly](docs/compiler-plugin.md).
 
 | Kotlin line | Tested Kotlin / Gradle versions |
 | --- | --- |
@@ -96,7 +96,7 @@ The report lists the patterns. `testMutant` warns about an `include` pattern tha
 
 ### Mutate only changed files
 
-To test only the changes of a branch, for example in a pull request, pass the branch that it will be merged into:
+To test changed files, pass the target branch:
 
 ```sh
 ./gradlew testMutant -Pmutation.diffBase=origin/main
@@ -119,7 +119,7 @@ The report names the base and the merge base.
 
 ### Exclude slow tests
 
-The tests run once per covered mutation, so a few slow tests can take most of the time. To leave them out of mutation testing, list them in `build.gradle.kts`:
+To exclude slow tests from mutation testing, list them in `build.gradle.kts`:
 
 ```kotlin
 mutation {
@@ -162,7 +162,7 @@ The report lists these settings. There is no warning for a name in `excludedCall
 
 ### Stop at the first failed test
 
-One failed test is enough to detect a mutation. To skip the rest of the tests after that, turn on `failFast` in `build.gradle.kts`:
+To stop after the first failed test, enable `failFast` in `build.gradle.kts`:
 
 ```kotlin
 mutation {

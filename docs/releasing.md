@@ -3,7 +3,7 @@
 1. Set the release number in `gradle/libs.versions.toml`.
 2. Publish a GitHub release with that exact tag, for example `0.1.0`.
 
-The [release workflow](../.github/workflows/release.yml) runs CI, including the macOS Arm64 jobs, and checks both local publications. It then publishes the signed compiler plugins to Maven Central. After they are available there, it publishes the Gradle plugin to the Plugin Portal.
+The [release workflow](../.github/workflows/release.yml) runs CI, including the macOS Arm64 jobs, and checks both local publications. It then publishes the signed compiler plugins to Maven Central. Once they are available, it publishes the Gradle plugin to the Plugin Portal.
 
 If the Plugin Portal job fails after the Maven Central job succeeds, rerun the failed job from the same workflow run.
 
