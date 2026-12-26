@@ -78,6 +78,22 @@ Every pair is tested on the JVM. Kotlin 2.3.21, 2.4.21, and 2.5.0 are also teste
 4. Add `mavenLocal()` to the project's dependency repositories so that `testMutant` can find the compiler plugin.
 5. Run `./gradlew testMutant` for a single-module project, or `./gradlew :shared:testMutant` for a `shared` subproject. Open `build/mutation/report.html` in that module, or read `build/mutation/report.json` for machine-readable output.
 
+### Choose source files
+
+By default, every Kotlin source file of the module gets mutations. To mutate only some of them, list patterns in `build.gradle.kts`:
+
+```kotlin
+mutation {
+    include("**/domain/**")
+    exclude("**/generated/**")
+}
+```
+
+- With `include`, only matching files get mutations. `exclude` leaves out files even if an `include` pattern matches them. You can use either one alone.
+- The patterns work as in Gradle's [`include` and `exclude`](https://docs.gradle.org/current/userguide/working_with_files.html#sec:filtering_files), are case-sensitive, and apply to all targets. They match the path relative to the module directory, such as `src/commonMain/kotlin/domain/Price.kt`, not the package name.
+
+The report lists the patterns. `testMutant` warns about an `include` pattern that matches no file in any target. There is no warning for an `exclude` pattern that matches nothing.
+
 ### Exclude slow tests
 
 The tests run once per covered mutation, so a few slow tests can take most of the time. To leave them out of mutation testing, list them in `build.gradle.kts`:
@@ -177,7 +193,7 @@ To set a fixed limit for every mutation, pass `-Pmutation.timeoutSeconds=<second
 
 ### JSON report
 
-`report.json` contains a top-level `schemaVersion` (`1`), a `targets` object, and the values of `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls` if there are any. Each target has a `baseline` result and a `mutants` array. If the list of mutations could not be loaded, `manifestError` replaces `baseline`. `finalBaseline` is the result of the run without mutations at the end, if there was one. `skippedSources` lists sources outside the module directory. Each mutant has these fields:
+`report.json` contains a top-level `schemaVersion` (`1`), a `targets` object, and the values of `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls` if there are any. Each target has a `baseline` result and a `mutants` array. If the list of mutations could not be loaded, `manifestError` replaces `baseline`. `finalBaseline` is the result of the run without mutations at the end, if there was one. `skippedSources` lists sources outside the module directory. Each mutant has these fields:
 
 | Field | Meaning |
 | --- | --- |

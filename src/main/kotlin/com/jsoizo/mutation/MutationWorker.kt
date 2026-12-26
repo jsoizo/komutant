@@ -69,7 +69,9 @@ private fun Project.configureMutationCompilation(
             CompilerOption.BUILD_ROOT.arguments(buildRoot.absolutePath) +
             extension.includedOperators.get().sorted().flatMap { CompilerOption.OPERATOR.arguments(it.id) } +
             extension.excludedOperators.get().flatMap { CompilerOption.EXCLUDED_OPERATOR.arguments(it.id) } +
-            extension.excludedCalls.get().flatMap(CompilerOption.EXCLUDED_CALL::arguments)
+            extension.excludedCalls.get().flatMap(CompilerOption.EXCLUDED_CALL::arguments) +
+            extension.includedFiles.get().flatMap(CompilerOption.INCLUDED_FILE::arguments) +
+            extension.excludedFiles.get().flatMap(CompilerOption.EXCLUDED_FILE::arguments)
         task.compilerOptions.freeCompilerArgs.addAll(arguments)
     }
     // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and

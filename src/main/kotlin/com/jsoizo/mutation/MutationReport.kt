@@ -55,16 +55,26 @@ internal object MutationReport {
         includedOperators: List<String> = emptyList(),
         excludedOperators: List<String> = emptyList(),
         excludedCalls: List<String> = emptyList(),
+        includedFiles: List<String> = emptyList(),
+        excludedFiles: List<String> = emptyList(),
     ) {
         val filters = mapOf(
+            "Included files" to includedFiles,
+            "Excluded files" to excludedFiles,
             "Excluded tests" to excludedTests,
             "Included operators" to includedOperators,
             "Excluded operators" to excludedOperators,
             "Excluded calls" to excludedCalls,
         )
         val report = Report(
-            schemaVersion = 1, excludedTests, includedOperators, excludedOperators, excludedCalls,
-            targets.mapValues { (_, target) -> target.toReport() },
+            schemaVersion = 1,
+            excludedTests = excludedTests,
+            includedOperators = includedOperators,
+            excludedOperators = excludedOperators,
+            excludedCalls = excludedCalls,
+            includedFiles = includedFiles,
+            excludedFiles = excludedFiles,
+            targets = targets.mapValues { (_, target) -> target.toReport() },
         )
         Files.createDirectories(output.toPath())
         val (jsonFile, htmlFile) = files(output)
@@ -100,6 +110,7 @@ internal object MutationReport {
                         p { +"$label: ${values.joinToString(", ")}" }
                     }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
+                    targets.values.unmatchedIncludesWarning()?.let { p { +it } }
                     main {
                         table {
                             thead {

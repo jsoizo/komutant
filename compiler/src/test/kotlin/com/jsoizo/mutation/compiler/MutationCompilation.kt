@@ -31,6 +31,7 @@ internal val testedStdlib = System.getProperty("testedStdlib")
 internal class CompiledProgram(
     val manifest: List<JsonObject>,
     val skippedSources: List<String>,
+    val unmatchedIncludes: List<String>,
     val classes: File,
 ) {
     fun run(mutationId: Int?): ProgramRun {
@@ -59,6 +60,8 @@ internal fun compile(
     operators: List<String> = emptyList(),
     excludedOperators: List<String> = emptyList(),
     excludedCalls: List<String> = emptyList(),
+    includedFiles: List<String> = emptyList(),
+    excludedFiles: List<String> = emptyList(),
     sourceRoot: File = directory,
     extraSources: List<File> = emptyList(),
     classpath: List<File> = emptyList(),
@@ -87,6 +90,8 @@ internal fun compile(
             operators.flatMap(CompilerOption.OPERATOR::arguments),
             excludedOperators.flatMap(CompilerOption.EXCLUDED_OPERATOR::arguments),
             excludedCalls.flatMap(CompilerOption.EXCLUDED_CALL::arguments),
+            includedFiles.flatMap(CompilerOption.INCLUDED_FILE::arguments),
+            excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments),
         ).flatten().toTypedArray(),
         "-d", classes.path,
         *sources.map { (_, file) -> file.path }.toTypedArray(),
@@ -99,6 +104,7 @@ internal fun compile(
             JsonObject(mapOf("id" to fields.getValue("id")) + fields.getValue("mutation").jsonObject)
         },
         skippedSources = content.getValue("skippedSources").jsonArray.map { it.jsonPrimitive.content },
+        unmatchedIncludes = content["unmatchedIncludes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content },
         classes = classes,
     )
 }

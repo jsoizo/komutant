@@ -4,7 +4,11 @@ import kotlinx.serialization.Serializable
 
 /** The list of mutations that the compiler plugin writes for the Gradle plugin. */
 @Serializable
-data class MutationManifest(val mutations: List<ManifestEntry>, val skippedSources: List<String>) {
+data class MutationManifest(
+    val mutations: List<ManifestEntry>,
+    val skippedSources: List<String>,
+    val unmatchedIncludes: List<String> = emptyList(),
+) {
     init {
         val ids = mutableSetOf<Int>()
         for ((id, mutation) in mutations) {

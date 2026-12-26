@@ -14,6 +14,8 @@ internal data class Report(
     val includedOperators: List<String> = emptyList(),
     val excludedOperators: List<String> = emptyList(),
     val excludedCalls: List<String> = emptyList(),
+    val includedFiles: List<String> = emptyList(),
+    val excludedFiles: List<String> = emptyList(),
     val targets: Map<String, ReportTarget>,
 )
 
@@ -137,6 +139,16 @@ internal fun TargetResult.warnings(name: String): List<String> = when (this) {
         "$name skipped sources outside the module directory: ${skippedSources.joinToString(", ")}".takeIf { skippedSources.isNotEmpty() },
     )
 }
+
+/** A message about includes that matched no file in any target. A target without a manifest may have matched them. */
+internal fun Collection<TargetResult>.unmatchedIncludesWarning(): String? =
+    map { target ->
+        when (target) {
+            is TargetResult.ManifestUnavailable -> emptySet()
+            is TargetResult.ManifestLoaded -> target.unmatchedIncludes.toSet()
+        }
+    }.reduce(Set<String>::intersect).takeIf { it.isNotEmpty() }
+        ?.let { "No source file matches these include patterns: ${it.joinToString(", ")}" }
 
 internal fun Throwable.reportMessage(): String =
     message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName.ifEmpty { javaClass.name }

@@ -76,6 +76,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "excluded-tests" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE"),
                 "included-operators" to verdicts + "KILLED",
                 "excluded-operators" to emptyList(),
+                "file-patterns" to verdicts,
                 "fail-fast" to verdicts,
                 "fail-fast-overridden" to verdicts,
                 "timeout" to listOf("TIMEOUT", "SURVIVED", "NO_COVERAGE"),
@@ -139,6 +140,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             requireOutcome(report["excludedTests"] == excludedTests) {
                 "$scenario expected the excluded tests $excludedTests, got ${report["excludedTests"]}."
             }
+            val filePatterns = listOf(report["includedFiles"], report["excludedFiles"])
+            val expectedPatterns =
+                if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
+            requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
             val includedOperators = if (scenario == "included-operators") listOf("boundary") else null
             requireOutcome(report["includedOperators"] == includedOperators) {
                 "$scenario expected the included operators $includedOperators, got ${report["includedOperators"]}."
@@ -201,6 +206,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             if (expectedLog.isNotEmpty()) {
                 val workerLog = output.resolve(mutants.single { it["original"] == expressions.first().first }["log"] as String).readText()
                 requireOutcome(expectedLog.all { it in workerLog }) { "$scenario expected $expectedLog in the worker log, got:\n$workerLog" }
+            }
+            val unmatchedIncludes = log.readLines().filter { it.startsWith("No source file matches these include patterns: ") }
+                .map { it.substringAfter(": ") }
+            requireOutcome(unmatchedIncludes == if (scenario == "file-patterns") listOf("**/missing/**") else emptyList<String>()) {
+                "$scenario logged unexpected unmatched includes: $unmatchedIncludes."
             }
             val expectedExit = if ("ERROR" in expectedStatuses) 1 else 0
             requireOutcome(exitCode == expectedExit) {

@@ -20,8 +20,9 @@ class MutationReportTest {
         baseline: BaselineResult,
         mutants: List<MutantResult>,
         skippedSources: List<String> = emptyList(),
+        unmatchedIncludes: List<String> = emptyList(),
         finalBaseline: BaselineResult? = null,
-    ) = TargetResult.ManifestLoaded(baseline, mutants, skippedSources, finalBaseline)
+    ) = TargetResult.ManifestLoaded(baseline, mutants, skippedSources, unmatchedIncludes, finalBaseline)
 
     @Test
     fun writesReportWithOptionalJsonFieldsAndRowsGroupedByMutation() {
@@ -62,6 +63,8 @@ class MutationReportTest {
             includedOperators = listOf("boundary", "elvis"),
             excludedOperators = listOf("elvis", "range"),
             excludedCalls = listOf("log.*"),
+            includedFiles = listOf("**/<domain>/**", "a/"),
+            excludedFiles = listOf("**/generated/**"),
         )
 
         val report = File(output, "report.json").readText()
@@ -73,6 +76,8 @@ class MutationReportTest {
               "includedOperators": ["boundary", "elvis"],
               "excludedOperators": ["elvis", "range"],
               "excludedCalls": ["log.*"],
+              "includedFiles": ["**/<domain>/**", "a/"],
+              "excludedFiles": ["**/generated/**"],
               "targets": {
                 "jvm": {
                   "baseline": {"status": "PASSED", "log": "jvm/baseline.log"},
@@ -103,7 +108,8 @@ class MutationReportTest {
         val html = File(output, "report.html").readText()
         assertTrue(html.contains("<th>Source</th><th>jvm</th><th>native&lt;&amp;&gt;</th>"))
         assertTrue(
-            "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included operators: boundary, elvis</p>" +
+            "<p>Included files: **/&lt;domain&gt;/**, a/</p><p>Excluded files: **/generated/**</p>" +
+                "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included operators: boundary, elvis</p>" +
                 "<p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" in html,
         )
         assertTrue("<p>native&lt;&amp;&gt; skipped sources outside the module directory: ../shared/&lt;Linked&gt;.kt</p>" in html)
@@ -183,6 +189,23 @@ class MutationReportTest {
             """,
         )
         assertEquals(expected, report.jsonObject.getValue("targets").jsonObject.getValue("jvm").jsonObject["finalBaseline"])
+    }
+
+    @Test
+    fun warnsAboutIncludesThatNoTargetMatched() {
+        fun warnings(vararg targets: TargetResult): List<String> {
+            MutationReport.write(directory, directory, targets.withIndex().associate { (index, target) -> "target$index" to target })
+            val html = File(directory, "report.html").readText()
+            return Regex("<p>No source file matches these include patterns: (.*?)</p>").findAll(html).map { it.groupValues[1] }.toList()
+        }
+        fun unmatched(vararg includes: String) =
+            manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList(), unmatchedIncludes = includes.toList())
+        val unavailable = TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
+
+        assertEquals(listOf("**/a/**, **/b/**"), warnings(unmatched("**/a/**", "**/b/**")))
+        assertEquals(listOf("**/b/**"), warnings(unmatched("**/a/**", "**/b/**"), unmatched("**/b/**")))
+        assertEquals(emptyList(), warnings(unmatched("**/a/**"), unmatched()))
+        assertEquals(emptyList(), warnings(unmatched("**/a/**"), unavailable))
     }
 
     @Test

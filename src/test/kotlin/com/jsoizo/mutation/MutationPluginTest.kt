@@ -28,6 +28,18 @@ class MutationPluginTest {
     }
 
     @Test
+    fun collectsSourceFilePatterns() {
+        val extension = multiplatformProject().extensions.getByType(MutationExtension::class.java)
+
+        extension.include("**/domain/**", "**/rules/**")
+        extension.include("**/Price.kt")
+        extension.exclude("**/generated/**")
+
+        assertEquals(setOf("**/domain/**", "**/rules/**", "**/Price.kt"), extension.includedFiles.get())
+        assertEquals(setOf("**/generated/**"), extension.excludedFiles.get())
+    }
+
+    @Test
     fun registersTheTaskInWorkerBuildsWithoutRunningIt() {
         assertTrue(multiplatformProject().tasks.getByName("testMutant").enabled)
         for (worker in listOf(":", ":other")) {

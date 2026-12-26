@@ -65,7 +65,7 @@ internal class MutationRunner(
         // A test that leaves files or other state behind can make every later run fail, whatever the mutant
         val detected = mutants.any { it.verdict is MutationVerdict.Killed || it.verdict is MutationVerdict.Timeout }
         val finalBaseline = if (detected) runBaseline("final-baseline") else null
-        return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, finalBaseline)
+        return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
     }
 
     private fun mutationsUnchanged(manifest: MutationManifest): Boolean = when (val file = readManifest(files.manifest)) {

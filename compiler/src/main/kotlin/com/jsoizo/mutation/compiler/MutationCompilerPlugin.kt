@@ -21,6 +21,8 @@ internal val buildRootPath = CompilerConfigurationKey.create<File>("Kotlin Mutat
 internal val selectedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Kotlin Mutation operators")
 internal val excludedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Kotlin Mutation excluded operators")
 internal val excludedCallPatterns = CompilerConfigurationKey.create<List<String>>("Kotlin Mutation excluded calls")
+internal val includedFilePatterns = CompilerConfigurationKey.create<List<String>>("Kotlin Mutation included files")
+internal val excludedFilePatterns = CompilerConfigurationKey.create<List<String>>("Kotlin Mutation excluded files")
 
 class MutationCommandLineProcessor : CommandLineProcessor {
     private val options = CompilerOption.entries.associateBy {
@@ -29,7 +31,10 @@ class MutationCommandLineProcessor : CommandLineProcessor {
     override val pluginId = COMPILER_PLUGIN_ID
     override val pluginOptions = options.keys
 
-    override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) {
+    override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) =
+        process(options.getValue(option as CliOption), CompilerOption.unescape(value), configuration)
+
+    private fun process(option: CompilerOption, value: String, configuration: CompilerConfiguration) {
         fun path(): File = File(value).also {
             if (!it.isAbsolute) throw CliOptionProcessingException("Kotlin Mutation ${option.optionName} path must be absolute: $value")
         }
@@ -37,13 +42,15 @@ class MutationCommandLineProcessor : CommandLineProcessor {
         fun operator(): MutationOperator = MutationOperator.entries.find { it.id == value }
             ?: throw CliOptionProcessingException("Unknown Kotlin Mutation operator: $value")
 
-        when (options.getValue(option as CliOption)) {
+        when (option) {
             CompilerOption.MANIFEST -> configuration.put(manifestPath, path())
             CompilerOption.SOURCE_ROOT -> configuration.put(sourceRootPath, path())
             CompilerOption.BUILD_ROOT -> configuration.put(buildRootPath, path())
             CompilerOption.OPERATOR -> configuration.add(selectedOperators, operator())
             CompilerOption.EXCLUDED_OPERATOR -> configuration.add(excludedOperators, operator())
             CompilerOption.EXCLUDED_CALL -> configuration.add(excludedCallPatterns, value)
+            CompilerOption.INCLUDED_FILE -> configuration.add(includedFilePatterns, value)
+            CompilerOption.EXCLUDED_FILE -> configuration.add(excludedFilePatterns, value)
         }
     }
 }
@@ -60,6 +67,7 @@ class MutationCompilerPluginRegistrar : CompilerPluginRegistrar() {
             configuration.getNotNull(buildRootPath),
             (operators - configuration.getList(excludedOperators).toSet()).map { it.finder },
             excludedCalls = configuration.getList(excludedCallPatterns),
+            sourceFilter = SourceFilter(configuration.getList(includedFilePatterns), configuration.getList(excludedFilePatterns)),
         )
         IrGenerationExtension.registerExtension(extension)
     }
