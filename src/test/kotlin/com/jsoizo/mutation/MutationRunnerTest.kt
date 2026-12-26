@@ -42,14 +42,14 @@ class MutationRunnerTest {
     @Test
     fun rejectsLinkedLogDirectoryBeforePreparation() {
         val outside = directory.resolve("outside").apply { mkdirs() }
-        val log = outside.resolve("build.log").apply { writeText("keep") }
+        val log = outside.resolve("build.log").apply { writeText("e: keep") }
         val output = directory.resolve("output").apply { mkdirs() }
         Files.createSymbolicLink(output.resolve("jvm").toPath(), outside.toPath())
 
         val result = runTarget()
 
-        assertEquals("keep", log.readText())
-        assertIs<TargetResult.ManifestUnavailable>(result)
+        assertEquals("e: keep", log.readText())
+        assertEquals(emptyList(), assertIs<TargetResult.ManifestUnavailable>(result).buildErrors)
         assertFalse(directory.resolve("invocations.txt").exists())
     }
 
@@ -387,6 +387,36 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun keepsTheFirstLineOfTheFirstFiveCompilerErrors() {
+        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "compilerErrors"))
+
+        assertEquals(
+            listOf(
+                "e: file:///sample/Broken.kt:1:16 Return type mismatch: expected 'Int', actual 'String'.",
+                "e: file:///sample/Broken.kt:5:9 None of the following candidates is applicable:",
+                "e: file:///sample/Broken.kt:6:14 Null cannot be a value of a non-null type 'Int'.",
+                "e: file:///sample/Broken.kt:7:10 Unresolved reference 'gone1'.",
+                "e: file:///sample/Broken.kt:8:9 Unresolved reference 'gone2'.",
+            ),
+            result.buildErrors,
+        )
+    }
+
+    @Test
+    fun keepsTheFirstGradleFailureIfThereAreNoCompilerErrors() {
+        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "taskFailures"))
+
+        assertEquals(
+            listOf(
+                "Execution failed for task ':gen' (registered in build file 'build.gradle.kts').",
+                "> Schema file is missing",
+                "  Run ./fetch first",
+            ),
+            result.buildErrors,
+        )
+    }
+
+    @Test
     fun removesStaleManifestWhenPreparationCannotStart() {
         val manifest = directory.resolve("mutation/jvm.json")
         manifest.parentFile.mkdirs()
@@ -539,6 +569,53 @@ class MutationRunnerTest {
     private fun invocations(): List<String> = directory.resolve("invocations.txt").readLines()
 }
 
+private val buildFailures = mapOf(
+    "compilerErrors" to """
+        > Task :compileKotlinJvm FAILED
+        e: file:///sample/Broken.kt:1:16 Return type mismatch: expected 'Int', actual 'String'.
+        e: file:///sample/Broken.kt:5:9 None of the following candidates is applicable:
+
+        fun over(x: Int, y: Int): Int:
+          Argument type mismatch: actual type is 'Double', but 'Int' was expected.
+        e: file:///sample/Broken.kt:6:14 Null cannot be a value of a non-null type 'Int'.
+        e: file:///sample/Broken.kt:7:10 Unresolved reference 'gone1'.
+        e: file:///sample/Broken.kt:8:9 Unresolved reference 'gone2'.
+        e: file:///sample/Broken.kt:9:9 Unresolved reference 'gone3'.
+
+        FAILURE: Build failed with an exception.
+
+        * What went wrong:
+        Execution failed for task ':compileKotlinJvm' (registered in build file 'build.gradle.kts').
+        > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+
+        * Try:
+        > Run with --stacktrace option to get the stack trace.
+    """.trimIndent(),
+    "taskFailures" to """
+        FAILURE: Build completed with 2 failures.
+
+        1: Task failed with an exception.
+        -----------
+        * What went wrong:
+        Execution failed for task ':gen' (registered in build file 'build.gradle.kts').
+        > Schema file is missing
+          Run ./fetch first
+
+        * Try:
+        > Run with --stacktrace option to get the stack trace.
+        ==============================================================================
+
+        2: Task failed with an exception.
+        -----------
+        * What went wrong:
+        Execution failed for task ':gen2' (registered in build file 'build.gradle.kts').
+        > Second problem
+
+        * Try:
+        > Run with --stacktrace option to get the stack trace.
+    """.trimIndent(),
+)
+
 internal object RunnerTestProcess {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -565,6 +642,10 @@ internal object RunnerTestProcess {
     private fun build(directory: File, behavior: String) {
         directory.resolve("invocations.txt").appendText("build\n")
         if (behavior == "fail") exitProcess(1)
+        buildFailures[behavior]?.let { output ->
+            println(output)
+            exitProcess(1)
+        }
         if (behavior == "slow") Thread.sleep(3_500)
         val manifest = directory.resolve("mutation/jvm.json")
         manifest.parentFile.mkdirs()
