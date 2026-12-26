@@ -40,7 +40,7 @@ fun withSentinel(fixture: File, work: File, verify: (Process) -> Unit) {
 
 tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
     group = "verification"
-    description = "Run the published mutation plugin in a multi-project KMP fixture."
+    description = "Run the published mutation plugin in a multi-project fixture with KMP and Kotlin/JVM modules."
     dependsOn("publishLocalPlugins")
 
     val fixture = file("integration-test")
@@ -89,10 +89,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         val output = fixture.resolve("shared/build/mutation")
         val reportFile = output.resolve("report.json")
 
-        fun runFixture(log: File, options: List<String>): Int = log.outputStream().use { childOutput ->
+        fun runFixture(task: String, log: File, options: List<String>): Int = log.outputStream().use { childOutput ->
             execOperations.exec {
                 commandLine(
-                    executable, "-p", fixture, ":shared:testMutant", "--console=plain",
+                    executable, "-p", fixture, task, "--console=plain",
                     "-Pintegration.projectValue=project value", "-Dintegration.systemValue=system value",
                 )
                 args(options)
@@ -128,7 +128,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "worker-settings" -> listOf("--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
                     else -> emptyList()
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
-            val exitCode = runFixture(log, options)
+            val exitCode = runFixture(":shared:testMutant", log, options)
             requireOutcome(reportFile.isFile) { "$scenario did not produce a report." }
             val report = JsonSlurper().parse(reportFile) as Map<*, *>
             val targets = report["targets"] as Map<*, *>
@@ -213,6 +213,22 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
+        fun verifyJvmModule() {
+            val jvmReportFile = fixture.resolve("server/build/mutation/report.json")
+            Files.deleteIfExists(jvmReportFile.toPath())
+            val log = fixture.resolve("build/kotlin-jvm.log")
+            val exitCode = runFixture(":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-x", "test"))
+            check(exitCode == 0 && jvmReportFile.isFile) {
+                "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" + log.readLines().takeLast(30).joinToString("\n")
+            }
+            val targets = (JsonSlurper().parse(jvmReportFile) as Map<*, *>)["targets"] as Map<*, *>
+            val actual = targets.mapValues { (_, target) ->
+                ((target as Map<*, *>)["mutants"] as List<*>).map { it as Map<*, *> }.map { it["original"] to it["status"] }
+            }
+            val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(verdicts))
+            check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
+        }
+
         for ((scenario, expectedStatuses) in scenarios) {
             if (scenario == "timeout") {
                 withSentinel(fixture, output.resolve("work")) { process ->
@@ -225,8 +241,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             logger.lifecycle("Passed Gradle integration case $scenario.")
         }
 
+        verifyJvmModule()
+        logger.lifecycle("Passed Gradle integration case kotlin-jvm.")
+
         val log = fixture.resolve("build/invalid-option.log")
-        val exitCode = runFixture(log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))
+        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))
         check(exitCode == 1 && "Invalid value for -Pmutation.targets: js" in log.readText() && !reportFile.exists()) {
             "Expected an invalid option to fail and to remove the earlier report. See $log."
         }

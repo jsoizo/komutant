@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     id("com.gradle.plugin-publish") version "2.2.1"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "com.jsoizo"
@@ -26,8 +27,8 @@ gradlePlugin {
             id = libs.plugins.mutation.get().pluginId
             implementationClass = "com.jsoizo.mutation.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
-            displayName = "Kotlin Multiplatform mutation testing"
-            description = "Run mutation testing for Kotlin Multiplatform projects on JVM and macOS Arm64."
+            displayName = "Kotlin mutation testing"
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM and macOS Arm64."
             compatibility {
                 features {
                     configurationCache = false
@@ -59,7 +60,6 @@ publishing {
     }
 }
 
-// Published inside the plugin jar, because nothing else uses it
 val bundled = configurations.create("bundled") {
     isTransitive = false
     isCanBeConsumed = false
@@ -67,11 +67,13 @@ val bundled = configurations.create("bundled") {
 }
 configurations.compileOnly { extendsFrom(bundled) }
 configurations.testImplementation { extendsFrom(bundled) }
+// Shadow publishes only the dependencies of its own configuration by default
+configurations.shadowRuntimeElements { extendsFrom(configurations.implementation.get()) }
 
 dependencies {
     bundled(project(":contract"))
+    bundled(libs.kotlinx.html)
     compileOnly(libs.kotlin.gradle.plugin)
-    implementation(libs.kotlinx.html)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlin.gradle.plugin)
     testImplementation(libs.kotlin.test)
@@ -80,9 +82,13 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
 }
 
-tasks.jar {
+tasks.shadowJar {
+    archiveClassifier.set("")
+    configurations.set(listOf(bundled))
     from("LICENSE") { into("META-INF") }
-    from({ bundled.map(::zipTree) }) { exclude("META-INF/**") }
+    // Gradle would mix the classes with those of another version that a plugin of the user's build brings
+    relocate("kotlinx.html", "com.jsoizo.mutation.shaded.html")
+    minimize()
 }
 java.withSourcesJar()
 tasks.named<Jar>("sourcesJar") { from(project(":contract").file("src/main/kotlin")) }

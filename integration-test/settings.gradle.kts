@@ -6,6 +6,12 @@ pluginManagement {
     }
 }
 
+// An old version for every project, as if another plugin of the build used it
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("org.jetbrains.kotlinx:kotlinx-html-jvm:0.7.5") }
+}
+
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
@@ -16,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "mutation-integration"
-include(":shared", ":other")
+include(":shared", ":server", ":other")

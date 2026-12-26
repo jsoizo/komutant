@@ -43,7 +43,7 @@ class GradleInvocationTest {
         val invocation = GradleInvocation(gradleHome, shared, output, daemonEnabled = true)
 
         val command = assertIs<GradleCommand.Tooling>(
-            invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM)),
+            invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")),
         )
 
         assertEquals(gradleHome, command.gradleHome)
@@ -85,7 +85,7 @@ class GradleInvocationTest {
         }
 
         val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), daemonEnabled = false)
-        val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("jvm", MutationRuntime.JVM)))
+        val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("jvm", MutationRuntime.JVM, "jvmTest")))
 
         assertEquals(
             listOf(":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
@@ -101,10 +101,10 @@ class GradleInvocationTest {
         val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/mutation"), daemonEnabled = true)
 
         val native = assertIs<GradleCommand.Cli>(
-            invocation.commandFor(MutationTarget("host", MutationRuntime.MACOS_ARM64)),
+            invocation.commandFor(MutationTarget("host", MutationRuntime.MACOS_ARM64, "hostTest")),
         ).command
         val jvm = assertIs<GradleCommand.Tooling>(
-            invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM)),
+            invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")),
         ).arguments
 
         assertEquals(gradleHome.resolve("bin/gradle").absolutePath, native.first())
@@ -124,6 +124,6 @@ class GradleInvocationTest {
         val root = ProjectBuilder.builder().build()
         val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), daemonEnabled = false)
 
-        assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM)))
+        assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")))
     }
 }
