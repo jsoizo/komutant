@@ -42,6 +42,7 @@ class MutationPlugin : Plugin<Project> {
         // A value added after the compile or test task was configured would be ignored
         listOf(extension.excludedTests, extension.excludedOperators, extension.excludedCalls).forEach { it.finalizeValueOnRead() }
         extension.failFast.convention(false)
+        extension.baselineTimeoutSeconds.convention(900)
         for (kotlinPlugin in listOf("org.jetbrains.kotlin.multiplatform", "org.jetbrains.kotlin.jvm")) {
             project.pluginManager.withPlugin(kotlinPlugin) { registerTestMutant(project, extension) }
         }
@@ -85,7 +86,7 @@ class MutationPlugin : Plugin<Project> {
             val result = MutationRunner(
                 target, output.resolve("work"), output, invocation.commandFor(mutationTarget),
                 project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
-                options.timeoutSeconds, options.failFast,
+                options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
             ).run()
             project.logger.lifecycle(result.headline(target))
             if (result is TargetResult.ManifestLoaded) {

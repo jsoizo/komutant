@@ -27,4 +27,10 @@ interface MutationExtension {
      * The baseline always runs every test. Off by default. `-Pmutation.failFast` overrides this value.
      */
     val failFast: Property<Boolean>
+
+    /**
+     * Time limit in seconds for each run without a mutation: the baseline at the start and the one at the end.
+     * The default is 900. `-Pmutation.baselineTimeoutSeconds` overrides this value.
+     */
+    val baselineTimeoutSeconds: Property<Int>
 }

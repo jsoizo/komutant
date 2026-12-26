@@ -148,11 +148,21 @@ For each target, the plugin compiles and links the tests, runs them once without
 | Gradle run | Default time limit |
 | --- | --- |
 | Compile and link (including Kotlin/Native toolchain download) | None |
-| Baseline, at the start and at the end | 180 seconds |
+| Baseline, at the start and at the end | 900 seconds |
 | Each mutation, after the tests reached it | 3 × baseline duration + 10 seconds |
 | Each mutation, until the tests reach it | 180 seconds, or the limit above if that is longer |
 
-To set a fixed limit for the baseline and every mutation, pass `-Pmutation.timeoutSeconds=<seconds>` (for example, `-Pmutation.timeoutSeconds=300`). A run for a mutation gets this limit twice: until it reaches the mutation, and again after that. If slow tests end in `TIMEOUT`, or in `ERROR` with the reason `Gradle exceeded …`, increase this limit.
+If the baseline ends in `TIMEOUT` because the tests need more time, increase its limit in `build.gradle.kts`:
+
+```kotlin
+mutation {
+    baselineTimeoutSeconds = 1800
+}
+```
+
+To override this setting for one run, pass `-Pmutation.baselineTimeoutSeconds=<seconds>`. It does not change the limits for mutations.
+
+To set a fixed limit for every mutation, pass `-Pmutation.timeoutSeconds=<seconds>` (for example, `-Pmutation.timeoutSeconds=300`). It does not change the limit for the baseline. A run for a mutation gets this limit twice: until it reaches the mutation, and again after that. If slow tests make mutations end in `TIMEOUT`, or in `ERROR` with the reason `Gradle exceeded …`, set a limit that is long enough for them.
 
 ### JSON report
 

@@ -95,6 +95,16 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun namesTheSettingIfTheFinalBaselineTimesOut() {
+        val result = runTarget(finalBaseline = "hang", baselineTimeout = 3)
+
+        val reason = "Gradle exceeded 3s; if the tests need more time, increase baselineTimeoutSeconds"
+        assertEquals(ReportBaseline(BaselineStatus.TIMEOUT, reason, "jvm/final-baseline.log"), result.toReport().finalBaseline)
+        assertTrue("without a mutation ($reason), so" in result.warnings("jvm").first())
+        assertTrue(result.failed)
+    }
+
+    @Test
     fun repeatsTheBaselineOnlyIfAMutantWasDetected() {
         val result = runTarget(first = "pass", finalBaseline = "fail")
 
@@ -341,11 +351,21 @@ class MutationRunnerTest {
 
     @Test
     fun timedOutBaselineBlocksMutantRuns() {
-        val report = runTarget(baseline = "hang", timeout = 1).toReport()
+        val result = runTarget(baseline = "hang", baselineTimeout = 1)
+        val report = result.toReport()
 
+        val reason = "Gradle exceeded 1s; if the tests need more time, increase baselineTimeoutSeconds"
         assertEquals(BaselineStatus.TIMEOUT, report.baseline?.status)
-        assertEquals("Gradle exceeded 1s", report.baseline?.reason)
+        assertEquals(reason, report.baseline?.reason)
+        assertEquals("jvm baseline: TIMEOUT ($reason)", result.headline("jvm"))
         assertMutantsBlockedByBaseline(report)
+    }
+
+    @Test
+    fun timeLimitForMutantsDoesNotLimitTheBaseline() {
+        val report = runTarget(baseline = "slow+noHit", timeout = 1).toReport()
+
+        assertEquals(BaselineStatus.PASSED, report.baseline?.status)
     }
 
     @Test
@@ -374,7 +394,8 @@ class MutationRunnerTest {
         val report = MutationRunner(
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(listOf(directory.resolve("missing-gradle").path)),
-            ":shared:buildMutationTests", ":shared:jvmTest", null, failFast = false,
+            ":shared:buildMutationTests", ":shared:jvmTest",
+            baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false,
         ).run().toReport()
 
         assertNull(report.baseline)
@@ -385,16 +406,17 @@ class MutationRunnerTest {
 
     @Test
     fun preparationHasNoTimeLimit() {
-        val report = runTarget(build = "slow", timeout = 3).toReport()
+        val report = runTarget(build = "slow", baselineTimeout = 3, timeout = 3).toReport()
 
         assertEquals(BaselineStatus.PASSED, report.baseline?.status)
     }
 
     @Test
-    fun derivesMutantTimeoutFromBaselineDuration() {
-        assertEquals(10, mutantTimeoutSeconds(Duration.ZERO))
-        assertEquals(40, mutantTimeoutSeconds(10.seconds))
-        assertEquals(14, mutantTimeoutSeconds(1_100.milliseconds))
+    fun derivesMutantTimeLimitFromBaselineDurationUnlessItIsFixed() {
+        assertEquals(TimeLimit(180, 10), mutantTimeLimit(null, Duration.ZERO))
+        assertEquals(TimeLimit(180, 14), mutantTimeLimit(null, 1_100.milliseconds))
+        assertEquals(TimeLimit(310, 310), mutantTimeLimit(null, 100.seconds))
+        assertEquals(TimeLimit(60, 60), mutantTimeLimit(60, 100.seconds))
     }
 
     @Test
@@ -497,6 +519,7 @@ class MutationRunnerTest {
         first: String = "fail",
         second: String = "pass",
         finalBaseline: String = "pass",
+        baselineTimeout: Int = 10,
         timeout: Int? = 10,
         failFast: Boolean = false,
     ): TargetResult {
@@ -509,7 +532,7 @@ class MutationRunnerTest {
         )
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
-            GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", timeout, failFast,
+            GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
         ).run()
     }
 
@@ -574,6 +597,7 @@ internal object RunnerTestProcess {
     private fun test(directory: File, hitDirectory: File, activeId: String, behavior: Set<String>) {
         directory.resolve("invocations.txt").appendText("$activeId\n")
         if ("startsLate" in behavior) Thread.sleep(15_000)
+        if ("slow" in behavior) Thread.sleep(1_500)
         val hits = when {
             "noHit" in behavior -> emptyList()
             activeId == "0" -> listOf("1", "2")
