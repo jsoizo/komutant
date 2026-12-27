@@ -56,6 +56,24 @@ The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair
 4. Add `mavenLocal()` to dependency repositories so `testMutant` can resolve the compiler plugin.
 5. Run `./gradlew testMutant`. For a `shared` subproject, run `./gradlew :shared:testMutant`. Find `report.html` and `report.json` in the module's `build/mutation/` directory.
 
+### Preview a run
+
+See how many mutants would run in each file before you start a long run:
+
+```sh
+./gradlew planMutant
+```
+
+```text
+jvm: 142 mutants to run, 18 without coverage
+  61 (43%)  src/commonMain/kotlin/domain/Price.kt
+  48 (34%)  src/commonMain/kotlin/log/Formatter.kt
+  33 (23%)  src/commonMain/kotlin/domain/Order.kt
+```
+
+- The task builds the mutants and runs the baseline, but tests no mutants. It accepts the same options as `testMutant` and leaves the last report unchanged.
+- Each mutant runs the same tests, so the counts show the relative cost of each file. Mutants that time out take much longer.
+
 ### Choose source files
 
 By default, the plugin looks for mutations in the target's `main` compilation. Filter source files in `build.gradle.kts`:
@@ -192,7 +210,7 @@ Set `-Pmutation.timeoutSeconds=<seconds>` to give each mutation phase the same f
 
 - JVM and macOS Arm64 targets only.
 - Unix hosts only.
-- Run `testMutant` once at a time per checkout. Avoid editing the module during a run. The plugin may miss changes that leave mutation sites unchanged, such as edits to tests.
+- Run only one `testMutant` or `planMutant` at a time per checkout. Avoid editing the module during a run. The plugin may miss changes that leave mutation sites unchanged, such as edits to tests.
 
 ## License
 

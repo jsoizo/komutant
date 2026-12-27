@@ -1,6 +1,8 @@
 package com.jsoizo.mutation
 
+import com.jsoizo.mutation.contract.ManifestEntry
 import com.jsoizo.mutation.contract.Mutation
+import com.jsoizo.mutation.contract.MutationManifest
 import com.jsoizo.mutation.contract.MutatorName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -10,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class MutationReportTest {
     @TempDir
@@ -306,6 +309,44 @@ class MutationReportTest {
             Json.parseToJsonElement(File(directory, "report.json").readText()),
         )
         assertTrue("<p>${diff.summary(emptyList())}</p>" in File(directory, "report.html").readText())
+    }
+
+    @Test
+    fun describesAPlanByFile() {
+        fun mutations(file: String, count: Int) =
+            List(count) { Mutation(file, it + 1, 1, it + 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b") }
+        fun plan(
+            covered: List<Mutation>,
+            uncovered: List<Mutation> = emptyList(),
+            baseline: BaselineResult = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet()),
+        ): List<String> {
+            val entries = (covered + uncovered).mapIndexed { index, mutation -> ManifestEntry(index + 1, mutation) }
+            return TargetPlan.ManifestLoaded(
+                MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null,
+            ).describe("jvm")
+        }
+
+        assertEquals(
+            listOf(
+                "jvm: 125 mutants to run, 3 without coverage",
+                "  115 (92%)  Price.kt",
+                "    5  (4%)  Audit.kt",
+                "    5  (4%)  Order.kt",
+            ),
+            plan(
+                mutations("Order.kt", 5) + mutations("Price.kt", 115) + mutations("Audit.kt", 5),
+                uncovered = mutations("Order.kt", 1) + mutations("Unused.kt", 2),
+            ),
+        )
+        assertEquals(listOf("jvm: 1 mutant to run, 0 without coverage", "  1 (100%)  Price.kt"), plan(mutations("Price.kt", 1)))
+        assertEquals(listOf("jvm: 0 mutants to run, 2 without coverage"), plan(emptyList(), uncovered = mutations("Unused.kt", 2)))
+        assertEquals(
+            listOf("jvm baseline: ERROR (baseline tests failed)"),
+            plan(
+                mutations("Price.kt", 1),
+                baseline = BaselineResult.Error(Reason.BaselineTestsFailed(listOf("Boundary.equal")), "baseline.log"),
+            ),
+        )
     }
 
     @Test

@@ -265,6 +265,52 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
+        fun verifyPlan() {
+            fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
+                .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
+
+            val before = lastRun()
+            check(before.keys.containsAll(listOf("report.json", "report.html", "jvm/build.log", "jvm/baseline.log"))) {
+                "Expected the previous mutation report and logs in $output."
+            }
+
+            val planLogs = output.resolve("plan")
+            fileOperations.delete { delete(planLogs) }
+            Files.createSymbolicLink(planLogs.toPath(), output.toPath())
+            try {
+                val log = fixture.resolve("build/plan-symbolic-link.log")
+                val exitCode = runFixture(
+                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=verdicts"),
+                )
+                check(lastRun() == before) { "plan with a symbolic link changed the last report or its logs. See $output." }
+                check(exitCode == 1 && "Cannot write plan logs through a symbolic link" in log.readText()) {
+                    "Expected plan to refuse a symbolic link with Gradle exit 1, got exit $exitCode. See $log."
+                }
+            } finally {
+                Files.deleteIfExists(planLogs.toPath())
+            }
+
+            for ((scenario, expectedExit, expectedLines) in listOf(
+                Triple(
+                    "verdicts", 0,
+                    listOf("jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt"),
+                ),
+                Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
+                Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
+            )) {
+                val log = fixture.resolve("build/plan-$scenario.log")
+                val exitCode = runFixture(
+                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=$scenario"),
+                )
+                val console = log.readLines()
+                check(exitCode == expectedExit && console.containsAll(expectedLines)) {
+                    "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
+                        console.takeLast(30).joinToString("\n")
+                }
+                check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
+            }
+        }
+
         fun verifyDiffBase() {
             val project = diffFixture.resolve("integration-test")
             // Unlike File.deleteRecursively, this does not follow the links below
@@ -352,6 +398,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 verifyScenario(scenario, expectedStatuses)
             }
             logger.lifecycle("Passed Gradle integration case $scenario.")
+            if (scenario == "verdicts" || scenario == "cross-target") {
+                verifyPlan()
+                logger.lifecycle("Passed Gradle integration case plan.")
+            }
         }
 
         verifyJvmModule()

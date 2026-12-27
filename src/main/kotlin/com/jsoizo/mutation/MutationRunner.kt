@@ -33,30 +33,31 @@ internal class MutationRunner(
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
 
-    fun run(): TargetResult {
+    fun plan(): TargetPlan {
         Files.deleteIfExists(files.manifest.toPath())
         val log = logDirectory.resolve("build.log")
         prepare(log)?.let { return it }
         return when (val file = readManifest(files.manifest)) {
             is ManifestFile.Invalid -> TargetResult.ManifestUnavailable(file.summary, file.cause, reportPath(log))
-            is ManifestFile.Valid -> runMutants(file.manifest)
+            is ManifestFile.Valid -> {
+                val (baseline, duration) = measureTimedValue { runBaseline(file.manifest, "baseline") }
+                TargetPlan.ManifestLoaded(file.manifest, baseline, duration, changedFiles)
+            }
         }
     }
 
-    private fun runMutants(manifest: MutationManifest): TargetResult.ManifestLoaded {
-        val mutations = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
-        fun runBaseline(logName: String): BaselineResult {
-            val run = runTests(NO_MUTANT, logName, TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds), failFast = false)
-            return evaluateBaseline(run, mutations.keys, mutationsUnchanged(manifest))
-        }
+    fun run(): TargetResult = when (val plan = plan()) {
+        is TargetResult.ManifestUnavailable -> plan
+        is TargetPlan.ManifestLoaded -> runMutants(plan)
+    }
 
-        val (baseline, baselineDuration) = measureTimedValue { runBaseline("baseline") }
+    private fun runMutants(plan: TargetPlan.ManifestLoaded): TargetResult.ManifestLoaded {
+        val (manifest, baseline, baselineDuration) = plan
         val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
-        val selected = mutations.filterValues { changedFiles == null || it.file in changedFiles }
-        val mutants = selected.map { (id, mutation) ->
+        val mutants = plan.mutations.map { (id, mutation) ->
             val verdict = when {
                 baseline !is BaselineResult.Passed -> MutationVerdict.Error(listOf(Reason.BaselineDidNotPass))
-                id !in baseline.hits -> MutationVerdict.NoCoverage
+                id !in plan.mutationsToRun -> MutationVerdict.NoCoverage
                 else -> {
                     val run = runTests(id, "$id", mutantLimit, failFast)
                     evaluateMutant(run, baseline, id, mutationsUnchanged(manifest), failFast)
@@ -65,8 +66,13 @@ internal class MutationRunner(
             MutantResult(id, mutation, verdict)
         }
         val detected = mutants.any { it.verdict is MutationVerdict.Killed || it.verdict is MutationVerdict.Timeout }
-        val finalBaseline = if (detected) runBaseline("final-baseline") else null
+        val finalBaseline = if (detected) runBaseline(manifest, "final-baseline") else null
         return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
+    }
+
+    private fun runBaseline(manifest: MutationManifest, logName: String): BaselineResult {
+        val run = runTests(NO_MUTANT, logName, TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds), failFast = false)
+        return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutationsUnchanged(manifest))
     }
 
     private fun mutationsUnchanged(manifest: MutationManifest): Boolean = when (val file = readManifest(files.manifest)) {
