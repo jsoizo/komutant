@@ -12,6 +12,8 @@ internal enum class MutantStatus { KILLED, SURVIVED, NO_COVERAGE, ERROR, TIMEOUT
 @Serializable
 internal data class Report(
     val schemaVersion: Int,
+    val complete: Boolean,
+    val requestedTargets: List<String>,
     val excludedTests: List<String> = emptyList(),
     val includedOperators: List<String> = emptyList(),
     val excludedOperators: List<String> = emptyList(),

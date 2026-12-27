@@ -50,10 +50,11 @@ internal object MutationReport {
         output: File,
         projectDir: File,
         targets: Map<String, TargetResult>,
+        requestedTargets: List<String>,
         filters: MutationFilters = MutationFilters(),
         diff: SourceDiff? = null,
-        complete: Boolean = true,
     ) {
+        val missingTargets = if (diff?.files?.isEmpty() == true) emptyList() else requestedTargets - targets.keys
         val filterLabels = mapOf(
             "Included files" to filters.includedFiles,
             "Excluded files" to filters.excludedFiles,
@@ -64,6 +65,8 @@ internal object MutationReport {
         )
         val report = Report(
             schemaVersion = 1,
+            complete = missingTargets.isEmpty(),
+            requestedTargets = requestedTargets,
             excludedTests = filters.excludedTests,
             includedOperators = filters.includedOperators,
             excludedOperators = filters.excludedOperators,
@@ -76,7 +79,7 @@ internal object MutationReport {
         Files.createDirectories(output.toPath())
         val (jsonFile, htmlFile) = files(output)
         jsonFile.writeText(json.encodeToString(report) + "\n")
-        htmlFile.writeText(render(projectDir, targets, filterLabels, diff?.summary(targets.values, complete)))
+        htmlFile.writeText(render(projectDir, targets, filterLabels, diff?.summary(targets.values, report.complete), missingTargets))
     }
 
     private fun render(
@@ -84,6 +87,7 @@ internal object MutationReport {
         targets: Map<String, TargetResult>,
         filters: Map<String, List<String>>,
         diffSummary: String?,
+        missingTargets: List<String>,
     ): String {
         val verdicts = targets.mapValues { (_, target) ->
             when (target) {
@@ -105,6 +109,9 @@ internal object MutationReport {
                 }
                 body {
                     h1 { +"Kotlin mutation report" }
+                    if (missingTargets.isNotEmpty()) {
+                        p { +"Incomplete run. Missing results for ${missingTargets.joinToString(", ")}." }
+                    }
                     p {
                         +targets.entries.joinToString(" · ") { (name, target) -> target.headline(name) }
                     }
@@ -113,7 +120,9 @@ internal object MutationReport {
                     }
                     diffSummary?.let { p { +it } }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
-                    targets.values.unmatchedIncludesWarning()?.let { p { +it } }
+                    if (missingTargets.isEmpty()) {
+                        targets.values.unmatchedIncludesWarning()?.let { p { +it } }
+                    }
                     main {
                         table {
                             thead {
