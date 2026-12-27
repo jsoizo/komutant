@@ -1,6 +1,7 @@
 package com.jsoizo.mutation
 
 import org.gradle.api.GradleException
+import org.gradle.api.logging.Logging
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -41,7 +42,12 @@ internal fun <T> runGradle(
         }
         return consume(run, files)
     } finally {
-        directory.deleteRecursively()
+        try {
+            directory.deleteRecursively()
+        } catch (error: IOException) {
+            // A late process can still write here, but no later run reads this directory
+            Logging.getLogger("com.jsoizo.mutation").warn("Could not delete $directory. ${error.message}")
+        }
     }
 }
 

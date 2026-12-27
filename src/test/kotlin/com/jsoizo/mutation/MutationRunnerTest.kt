@@ -436,6 +436,15 @@ class MutationRunnerTest {
         assertEquals(BaselineStatus.PASSED, report.finalBaseline?.status)
     }
 
+    @Test
+    fun keepsVerdictsWhenInvocationFilesCannotBeDeleted() {
+        val report = runTarget(first = "fail+undeletable", second = "hang+undeletable", timeout = 3).toReport()
+
+        assertEquals(MutantStatus.KILLED, report.mutants[0].status)
+        assertEquals(MutantStatus.TIMEOUT, report.mutants[1].status)
+        assertEquals(BaselineStatus.PASSED, report.finalBaseline?.status)
+    }
+
     private val detachedPid get() = directory.resolve("detached.pid")
 
     private fun assertDetachedProcessStopped() {
@@ -571,6 +580,11 @@ internal object RunnerTestProcess {
         if ("daemon" in behavior) {
             startDetachedTest(directory, hitDirectory = null, replacedEnvironment = false)
             File("${hitDirectory.path}.pid").writeText(directory.resolve("detached.pid").readText())
+        }
+        if ("undeletable" in behavior) {
+            val locked = invocation.resolve("locked")
+            locked.resolve("file").apply { parentFile.mkdir() }.createNewFile()
+            check(locked.setWritable(false))
         }
         if ("hang" in behavior) Thread.sleep(30_000)
 
