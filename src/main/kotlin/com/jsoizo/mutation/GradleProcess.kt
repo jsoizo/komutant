@@ -60,16 +60,17 @@ internal fun runGradle(
     }
 }
 
-internal fun completedBuild(exitCode: Int, hits: Path): GradleRun.Completed {
-    val names = Files.newDirectoryStream(hits).use { paths -> paths.map { it.fileName.toString() } }
-    val ids = names.map { it.toIntOrNull() ?: throw IOException("Unexpected file in the hits directory: $it") }.toSet()
-    return GradleRun.Completed(exitCode, ids)
+internal fun readHitIds(hits: Path): Set<Int> = Files.newDirectoryStream(hits).use { paths ->
+    paths.map { path ->
+        val name = path.fileName.toString()
+        name.toIntOrNull() ?: throw IOException("Unexpected file in the hits directory: $name")
+    }.toSet()
 }
 
 private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun = try {
-    val timedOut = deadline?.await { process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS) }
-    if (timedOut != null) terminate(process, hits, log)
-    timedOut ?: completedBuild(process.waitFor(), hits)
+    deadline?.await(onTimeout = { terminate(process, hits, log) }) {
+        process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+    } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
 } catch (interrupted: InterruptedException) {
     try {
         terminate(process, hits, log)

@@ -10,7 +10,7 @@ import kotlin.time.TimeSource
 internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterwards: Int)
 
 internal class GradleDeadline(private val limit: TimeLimit, private val hits: Path, private val activeId: Int) {
-    fun await(isFinished: (Duration) -> Boolean): GradleRun.TimedOut? {
+    fun await(onTimeout: () -> Unit, isFinished: (Duration) -> Boolean): GradleRun.TimedOut? {
         val hit = hits.resolve("$activeId")
         val start = TimeSource.Monotonic.markNow()
         var reached: TimeSource.Monotonic.ValueTimeMark? = null
@@ -18,7 +18,11 @@ internal class GradleDeadline(private val limit: TimeLimit, private val hits: Pa
             if (reached == null && Files.exists(hit)) reached = TimeSource.Monotonic.markNow()
             val seconds = if (reached == null) limit.secondsToReachMutant else limit.secondsAfterwards
             if ((reached ?: start).elapsedNow() > seconds.seconds) {
-                return GradleRun.TimedOut(seconds, if (reached == null) emptySet() else setOf(activeId))
+                try {
+                    return GradleRun.TimedOut(seconds, readHitIds(hits))
+                } finally {
+                    onTimeout()
+                }
             }
         }
         return null
