@@ -60,6 +60,19 @@ class TestTimesTest {
         assertEquals(emptyList(), readTestTimes(directory.resolve("times.json")))
     }
 
+    @Test
+    fun ignoresIncompleteOrUnreadableTimes() {
+        val file = directory.resolve("times.json")
+        file.writeText("[{")
+        assertEquals(emptyList(), readTestTimes(file))
+        assertEquals(emptyList(), readTestTimes(directory))
+    }
+
+    @Test
+    fun aFailedWriteDoesNotFailTheTestTask() {
+        TestTimeRecorder(directory).afterSuite(root, Result(0))
+    }
+
     private fun record(tests: List<Pair<TestDescriptor, TestResult>>): List<TestTime> {
         val file = directory.resolve("mutation/times.json")
         val recorder = TestTimeRecorder(file)

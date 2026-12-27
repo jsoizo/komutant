@@ -1,18 +1,25 @@
 package com.jsoizo.mutation
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestResult
 import java.io.File
+import java.io.IOException
 
 /** [test] is a pattern for [MutationExtension.excludedTests]. */
 @Serializable
 internal data class TestTime(val test: String, val milliseconds: Long)
 
-internal fun readTestTimes(file: File): List<TestTime> =
-    if (file.exists()) Json.decodeFromString(file.readText()) else emptyList()
+internal fun readTestTimes(file: File): List<TestTime> = try {
+    Json.decodeFromString(file.readText())
+} catch (_: IOException) {
+    emptyList()
+} catch (_: SerializationException) {
+    emptyList()
+}
 
 internal class TestTimeRecorder(private val file: File) : TestListener {
     private val times = mutableMapOf<String, Long>()
@@ -28,8 +35,12 @@ internal class TestTimeRecorder(private val file: File) : TestListener {
 
     override fun afterSuite(suite: TestDescriptor, result: TestResult) {
         if (suite.parent != null) return
-        file.parentFile.mkdirs()
-        file.writeText(Json.encodeToString(times.map { (test, milliseconds) -> TestTime(test, milliseconds) }))
+        try {
+            file.parentFile.mkdirs()
+            file.writeText(Json.encodeToString(times.map { (test, milliseconds) -> TestTime(test, milliseconds) }))
+        } catch (_: IOException) {
+            return
+        }
     }
 }
 

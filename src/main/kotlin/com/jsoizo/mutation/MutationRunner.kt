@@ -4,6 +4,7 @@ import com.jsoizo.mutation.contract.MutationManifest
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -33,21 +34,27 @@ internal class MutationRunner(
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
 
-    fun plan(): TargetPlan {
+    fun plan(): TargetPlan = preparePlan(recordTimes = true)
+
+    private fun preparePlan(recordTimes: Boolean): TargetPlan {
         Files.deleteIfExists(files.manifest.toPath())
         val log = logDirectory.resolve("build.log")
         prepare(log)?.let { return it }
         return when (val file = readManifest(files.manifest)) {
             is ManifestFile.Invalid -> TargetResult.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> {
-                val (baseline, duration) = measureTimedValue { runBaseline(file.manifest, "baseline") }
-                val testTimes = if (baseline is BaselineResult.Passed) readTestTimes(files.testTimes) else emptyList()
+                val collectTimes = recordTimes && clearTestTimes()
+                val (baseline, duration) = measureTimedValue { runBaseline(file.manifest, "baseline", collectTimes) }
+                val testTimes = if (collectTimes && baseline is BaselineResult.Passed) readTestTimes(files.testTimes) else emptyList()
                 TargetPlan.ManifestLoaded(file.manifest, baseline, duration, changedFiles, testTimes)
             }
         }
     }
 
-    fun run(): TargetResult = when (val plan = plan()) {
+    private fun clearTestTimes(): Boolean =
+        files.testTimes.delete() || Files.notExists(files.testTimes.toPath(), NOFOLLOW_LINKS)
+
+    fun run(): TargetResult = when (val plan = preparePlan(recordTimes = false)) {
         is TargetResult.ManifestUnavailable -> plan
         is TargetPlan.ManifestLoaded -> runMutants(plan)
     }
@@ -71,8 +78,9 @@ internal class MutationRunner(
         return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
     }
 
-    private fun runBaseline(manifest: MutationManifest, logName: String): BaselineResult {
-        val run = runTests(NO_MUTANT, logName, TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds), failFast = false)
+    private fun runBaseline(manifest: MutationManifest, logName: String, recordTimes: Boolean = false): BaselineResult {
+        val limit = TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds)
+        val run = runTests(NO_MUTANT, logName, limit, failFast = false, recordTimes = recordTimes)
         return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutationsUnchanged(manifest))
     }
 
@@ -98,14 +106,15 @@ internal class MutationRunner(
         }
     }
 
-    private fun runTests(activeId: Int, logName: String, limit: TimeLimit, failFast: Boolean): TestExecution {
+    private fun runTests(
+        activeId: Int, logName: String, limit: TimeLimit, failFast: Boolean, recordTimes: Boolean = false,
+    ): TestExecution {
         val log = logDirectory.resolve("$logName.log")
         // Passed even if false, because the child build also reads gradle.properties
-        val arguments = listOf(testTaskPath, "--rerun", "-P$FAIL_FAST_PROPERTY=$failFast")
+        val arguments = listOf(testTaskPath, "--rerun", "-P$FAIL_FAST_PROPERTY=$failFast", "-P$RECORD_TIMES_PROPERTY=$recordTimes")
         return try {
             deleteTestResults(files.testResults.toPath())
             Files.deleteIfExists(files.testRunFailure.toPath())
-            Files.deleteIfExists(files.testTimes.toPath())
             when (val run = runGradle(gradleCommand, arguments, log, activeId, limit)) {
                 is GradleRun.TimedOut -> TestExecution.Timeout(reportPath(log), run.hits, run.seconds)
                 is GradleRun.Completed -> when (val file = readTestResults(files.testResults.toPath(), failFast)) {
