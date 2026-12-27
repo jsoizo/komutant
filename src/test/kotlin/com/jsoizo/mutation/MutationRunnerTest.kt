@@ -26,6 +26,7 @@ class MutationRunnerTest {
     fun runsOnlyCoveredMutantsAndKeepsTheirLogs() {
         val report = runTarget().toReport()
 
+        assertFalse(directory.resolve("mutation/jvm-test-times.json").exists())
         assertEquals(BaselineStatus.PASSED, report.baseline?.status)
         assertEquals(listOf(1 to "a <= b", 2 to "false", 3 to "c <= d"), report.mutants.map { it.id to it.replacement })
         assertEquals(listOf("Boundary.equal"), report.mutants.first().failedTests)
@@ -58,9 +59,23 @@ class MutationRunnerTest {
 
             val plan = assertIs<TargetPlan.ManifestLoaded>(runner.plan())
 
+            assertEquals(listOf(TestTime("Boundary.equal", 42)), plan.testTimes)
             assertEquals(covered, plan.mutationsToRun.keys.toList())
             assertEquals(listOf("build", "0"), invocations())
         }
+    }
+
+    @Test
+    fun plansCoveredMutantsEvenWhenTheTimingPathCannotBeCleared() {
+        val path = directory.resolve("mutation/jvm-test-times.json")
+        path.mkdirs()
+        path.resolve("keep").writeText("unrelated")
+
+        val plan = assertIs<TargetPlan.ManifestLoaded>(runner(listOf("ok", "pass", "fail", "pass", "pass")).plan())
+
+        assertEquals(listOf(1, 2), plan.mutationsToRun.keys.toList())
+        assertEquals(emptyList(), plan.testTimes)
+        assertEquals("unrelated", path.resolve("keep").readText())
     }
 
     @Test
@@ -458,6 +473,9 @@ internal object RunnerTestProcess {
         val gradleArgs = args.drop(6)
         val activeId = gradleArgs.single { it.startsWith("-P$ACTIVE_ID_PROPERTY=") }.substringAfter('=')
         val hitDirectory = File(gradleArgs.single { it.startsWith("-P$HITS_PROPERTY=") }.substringAfter('='))
+        if ("-P$RECORD_TIMES_PROPERTY=true" in gradleArgs) {
+            directory.resolve("mutation/jvm-test-times.json").writeText("""[{"test":"Boundary.equal","milliseconds":42}]""")
+        }
         println("ACTIVE_ID=$activeId")
         gradleArgs.singleOrNull { it.startsWith("-P$FAIL_FAST_PROPERTY=") }?.let { println("FAIL_FAST=${it.substringAfter('=')}") }
         when (val tasks = gradleArgs.filterNot { it.startsWith("-P") }) {

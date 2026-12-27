@@ -293,7 +293,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             for ((scenario, expectedExit, expectedLines) in listOf(
                 Triple(
                     "verdicts", 0,
-                    listOf("jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt"),
+                    listOf(
+                        "jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt",
+                        "jvm: slowest tests in the baseline",
+                    ),
                 ),
                 Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
                 Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
@@ -306,6 +309,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 check(exitCode == expectedExit && console.containsAll(expectedLines)) {
                     "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
                         console.takeLast(30).joinToString("\n")
+                }
+                if (scenario == "verdicts") {
+                    val slowTest = Regex(""" +\d+\.\d{3}s  integration\.LimitsTest\.checksBoundary""")
+                    check(console.any(slowTest::matches)) { "Expected plan to show the time of LimitsTest.checksBoundary. See $log." }
                 }
                 check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
             }
