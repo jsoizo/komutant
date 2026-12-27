@@ -36,7 +36,8 @@ if (scenario == "selected-tests-and-operators") {
 if (scenario == "excluded-operators") mutation { excludedOperators.set(MutationOperator.entries) }
 if (scenario == "file-patterns") {
     mutation {
-        include("**/kotlin/**", "**/missing/**")
+        val sourcePattern = if (providers.gradleProperty("mutation.targets").orNull == "jvm") "**/kotlin/**" else "**/generated/**"
+        include(sourcePattern, "**/missing/**")
         exclude("**/serialization/**")
     }
 }
