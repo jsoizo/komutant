@@ -63,6 +63,7 @@ class MutationReportTest {
             output,
             directory,
             targets,
+            requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.<Slow>Test", "A.b"),
                 includedOperators = listOf("boundary", "elvis"),
@@ -79,6 +80,8 @@ class MutationReportTest {
             """
             {
               "schemaVersion": 1,
+              "complete": true,
+              "requestedTargets": ["jvm", "native<&>"],
               "excludedTests": ["*.<Slow>Test", "A.b"],
               "includedOperators": ["boundary", "elvis"],
               "excludedOperators": ["elvis", "range"],
@@ -167,7 +170,7 @@ class MutationReportTest {
             ),
         )
 
-        MutationReport.write(directory, directory, targets)
+        MutationReport.write(directory, directory, targets, targets.keys.toList())
 
         val html = File(directory, "report.html").readText()
         fun row(
@@ -192,7 +195,7 @@ class MutationReportTest {
             BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "jvm/final-baseline.log")
         val target = manifestLoaded(BaselineResult.Passed("jvm/baseline.log", tests, setOf(1)), emptyList(), finalBaseline = finalBaseline)
 
-        MutationReport.write(directory, directory, mapOf("jvm" to target))
+        MutationReport.write(directory, directory, mapOf("jvm" to target), listOf("jvm"))
 
         assertTrue("<p>jvm did not pass its final run without a mutation (baseline tests failed)" in File(directory, "report.html").readText())
         val report = Json.parseToJsonElement(File(directory, "report.json").readText())
@@ -229,29 +232,32 @@ class MutationReportTest {
             "empty" to manifestLoaded(baseline, emptyList()),
         )
 
-        MutationReport.write(directory, directory, targets)
+        MutationReport.write(directory, directory, targets, targets.keys.toList())
 
         assertTrue(
             """<td><span class="ERROR">ERROR</span><p>No manifest.</p></td><td><span class="ABSENT">ABSENT</span></td></tr>""" in
                 File(directory, "report.html").readText(),
         )
-        val report = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject.getValue("targets").jsonObject
+        val report = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject
+        assertEquals(Json.parseToJsonElement("true"), report["complete"])
+        val targetReports = report.getValue("targets").jsonObject
         assertEquals(
             Json.parseToJsonElement(
                 """
                 {"mutants": [], "manifestError": {"summary": "No manifest.", "cause": "Gradle exited with 1", "log": "unavailable/build.log"}}
                 """,
             ),
-            report["unavailable"],
+            targetReports["unavailable"],
         )
-        assertEquals(listOf("mutants", "manifestError"), report.getValue("unavailable").jsonObject.keys.toList())
-        assertEquals(listOf("baseline", "mutants"), report.getValue("empty").jsonObject.keys.toList())
+        assertEquals(listOf("mutants", "manifestError"), targetReports.getValue("unavailable").jsonObject.keys.toList())
+        assertEquals(listOf("baseline", "mutants"), targetReports.getValue("empty").jsonObject.keys.toList())
     }
 
     @Test
     fun warnsAboutIncludesThatNoTargetMatched() {
         fun warnings(vararg targets: TargetResult): List<String> {
-            MutationReport.write(directory, directory, targets.withIndex().associate { (index, target) -> "target$index" to target })
+            val results = targets.withIndex().associate { (index, target) -> "target$index" to target }
+            MutationReport.write(directory, directory, results, results.keys.toList())
             val html = File(directory, "report.html").readText()
             return Regex("<p>No source file matches these include patterns: (.*?)</p>").findAll(html).map { it.groupValues[1] }.toList()
         }
@@ -290,29 +296,69 @@ class MutationReportTest {
     }
 
     @Test
+    fun distinguishesAnInterruptedRunFromACompletedJvmOnlyRun() {
+        val target = manifestLoaded(
+            BaselineResult.Passed("jvm/baseline.log", tests, emptySet()),
+            emptyList(),
+            unmatchedIncludes = listOf("**/Native.kt"),
+        )
+        val targets = mapOf("jvm" to target)
+        val filters = MutationFilters(includedFiles = listOf("**/Native.kt"))
+
+        MutationReport.write(directory, directory, targets, listOf("jvm", "macosArm64"), filters)
+
+        val partial = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject
+        val partialHtml = File(directory, "report.html").readText()
+
+        MutationReport.write(directory, directory, targets, listOf("jvm"), filters)
+
+        val completed = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject
+        val completedHtml = File(directory, "report.html").readText()
+
+        assertEquals(completed.getValue("targets"), partial.getValue("targets"))
+        assertEquals(Json.parseToJsonElement("false"), partial["complete"])
+        assertEquals(Json.parseToJsonElement("""["jvm", "macosArm64"]"""), partial["requestedTargets"])
+        assertEquals(Json.parseToJsonElement("true"), completed["complete"])
+        assertEquals(Json.parseToJsonElement("""["jvm"]"""), completed["requestedTargets"])
+        assertTrue("Incomplete run. Missing results for macosArm64." in partialHtml)
+        assertFalse("Incomplete run" in completedHtml)
+        assertFalse("No source file matches" in partialHtml)
+        assertTrue("No source file matches these include patterns: **/Native.kt" in completedHtml)
+    }
+
+    @Test
     fun doesNotSayThatNothingWasSelectedBeforeEveryTargetFinished() {
         val noMutants = manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList())
-        fun saysNothingWasSelected(complete: Boolean): Boolean {
+        fun saysNothingWasSelected(requestedTargets: List<String>): Boolean {
             val diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt"))
-            MutationReport.write(directory, directory, mapOf("jvm" to noMutants), diff = diff, complete = complete)
+            MutationReport.write(directory, directory, mapOf("jvm" to noMutants), requestedTargets, diff = diff)
             return "No mutation was selected" in File(directory, "report.html").readText()
         }
 
-        assertFalse(saysNothingWasSelected(complete = false))
-        assertTrue(saysNothingWasSelected(complete = true))
+        assertFalse(saysNothingWasSelected(listOf("jvm", "macosArm64")))
+        assertTrue(saysNothingWasSelected(listOf("jvm")))
     }
 
     @Test
     fun writesAReportWithoutTargetsIfNoFileChanged() {
         val diff = SourceDiff("main", "1a2b3c", emptySet())
 
-        MutationReport.write(directory, directory, emptyMap(), diff = diff)
+        MutationReport.write(directory, directory, emptyMap(), listOf("jvm", "macosArm64"), diff = diff)
 
         assertEquals(
-            Json.parseToJsonElement("""{"schemaVersion": 1, "diff": {"base": "main", "mergeBase": "1a2b3c"}, "targets": {}}"""),
+            Json.parseToJsonElement(
+                """
+                {
+                  "schemaVersion": 1, "complete": true, "requestedTargets": ["jvm", "macosArm64"],
+                  "diff": {"base": "main", "mergeBase": "1a2b3c"}, "targets": {}
+                }
+                """,
+            ),
             Json.parseToJsonElement(File(directory, "report.json").readText()),
         )
-        assertTrue("<p>${diff.summary(emptyList())}</p>" in File(directory, "report.html").readText())
+        val html = File(directory, "report.html").readText()
+        assertTrue("<p>${diff.summary(emptyList())}</p>" in html)
+        assertFalse("Incomplete run" in html)
     }
 
     @Test
@@ -392,7 +438,7 @@ class MutationReportTest {
             ),
         )
 
-        MutationReport.write(directory, projectDir, targets)
+        MutationReport.write(directory, projectDir, targets, targets.keys.toList())
 
         val html = File(directory, "report.html").readText()
         assertTrue(html.contains("<small>../Outside.kt:1:1</small><code>Source unavailable</code>"))

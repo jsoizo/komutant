@@ -43,6 +43,7 @@ class ReportSchemaTest {
     private data class Field(val type: String, val required: Boolean)
 
     private fun SerialDescriptor.jsonType(): String = when (kind) {
+        PrimitiveKind.BOOLEAN -> "boolean"
         PrimitiveKind.INT -> "integer"
         PrimitiveKind.STRING, SerialKind.ENUM -> "string"
         StructureKind.LIST -> "array"
@@ -81,7 +82,7 @@ class ReportSchemaTest {
         } + ("unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", log))
 
         MutationReport.write(
-            directory, directory, targets,
+            directory, directory, targets, requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.SlowTest"),
                 includedOperators = listOf("boundary"),
@@ -106,12 +107,13 @@ class ReportSchemaTest {
             "manifestError" to ReportManifestError.serializer().descriptor,
             "mutant" to ReportMutant.serializer().descriptor,
         )
-        val written = descriptors.mapValues { (_, descriptor) ->
+        val written = descriptors.mapValues { (definition, descriptor) ->
             descriptor.elementNames.withIndex().associate { (index, name) ->
                 val field = descriptor.getElementDescriptor(index)
                 val required = !descriptor.isElementOptional(index)
                 assertFalse(required && field.isNullable, "$name would be written as null")
-                name to Field(field.jsonType(), required)
+                val optionalInV1 = definition == "report" && name in setOf("complete", "requestedTargets")
+                name to Field(field.jsonType(), required && !optionalInV1)
             }
         }
         val described = definitions.mapValues { (_, definition) ->

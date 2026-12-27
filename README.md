@@ -183,6 +183,8 @@ mutation {
 
 Each row in `report.html` shows one mutation's location, operator, replacement, and status per target. Mutations at the same position get separate rows.
 
+The report updates as each target finishes. If the run stops early, the HTML report marks the saved results as incomplete and lists the targets without results.
+
 | Status | Meaning |
 | --- | --- |
 | `KILLED` | At least one test failed, or the test process crashed after reaching the mutation. The report lists the recorded failures or gives a reason if it recorded none. |
@@ -228,7 +230,8 @@ https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.
 `schemaVersion` increases if a field is removed or renamed, if its type or whether it is required changes, or if a required field or a `status` is added. New optional fields and new `mutatorName` values do not increase it, so tools should ignore fields and accept mutator names that they do not know.
 
 - The top level contains `schemaVersion` set to `1` and a `targets` object keyed by target name. It also records any configured `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls`.
-- In [diff mode](#mutate-only-changed-files), `diff.base` holds the supplied ref and `diff.mergeBase` holds the merge base commit hash. If no Kotlin file changed in the module, `targets` is empty.
+- `requestedTargets` lists the selected runnable target names in execution order. `complete` is `true` if every selected target has a result, including targets that failed. Older reports can omit both fields.
+- In [diff mode](#mutate-only-changed-files), `diff.base` holds the supplied ref and `diff.mergeBase` holds the merge base commit hash. If no Kotlin source file changed in the module, `targets` is empty and `complete` is `true`.
 - Each target contains a `mutants` array and either a `baseline` result or `manifestError`. When present, `finalBaseline` records the last run without mutations, and `skippedSources` lists sources outside the module directory.
 
 | Mutant field | Meaning |

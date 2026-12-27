@@ -91,8 +91,8 @@ class MutationPlugin : Plugin<Project> {
                     }
                 }
             },
-            save = { targets, filters, diff, complete ->
-                MutationReport.write(output, project.projectDir, targets, filters, diff, complete)
+            save = { targets, requestedTargets, filters, diff ->
+                MutationReport.write(output, project.projectDir, targets, requestedTargets, filters, diff)
             },
         )
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
@@ -128,7 +128,7 @@ class MutationPlugin : Plugin<Project> {
         logs: File,
         evaluate: (MutationRunner) -> T,
         describe: (target: String, T) -> List<String>,
-        save: (targets: Map<String, T>, MutationFilters, SourceDiff?, complete: Boolean) -> Unit = { _, _, _, _ -> },
+        save: (targets: Map<String, T>, requestedTargets: List<String>, MutationFilters, SourceDiff?) -> Unit = { _, _, _, _ -> },
     ): Collection<T> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
@@ -137,9 +137,10 @@ class MutationPlugin : Plugin<Project> {
         if (options.skippedPlatforms.isNotEmpty()) {
             project.logger.warn("Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}")
         }
+        val requestedTargets = options.targets.map { it.name }
         val diff = options.diffBase?.let { sourceDiff(project, it) }
         if (diff != null && diff.files.isEmpty()) {
-            save(emptyMap(), filters, diff, true)
+            save(emptyMap(), requestedTargets, filters, diff)
             project.logger.lifecycle(diff.summary(emptyList()))
             return emptyList()
         }
@@ -165,7 +166,7 @@ class MutationPlugin : Plugin<Project> {
             describe(target, outcome).forEach { project.logger.lifecycle(it) }
             outcome.warnings(target).forEach(project.logger::warn)
             val targets = finished + (target to outcome)
-            save(targets, filters, diff, targets.size == options.targets.size)
+            save(targets, requestedTargets, filters, diff)
             targets
         }
         outcomes.values.unmatchedIncludesWarning()?.let(project.logger::warn)

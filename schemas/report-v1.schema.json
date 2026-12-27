@@ -10,6 +10,15 @@
       "type": "integer",
       "const": 1
     },
+    "complete": {
+      "description": "True if every requested target has a result, or if diff mode skipped the run because no Kotlin source file changed. Failed targets count as results. Older reports can omit this field.",
+      "type": "boolean"
+    },
+    "requestedTargets": {
+      "description": "Names of the runnable targets selected for this run, in execution order. Older reports can omit this field.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "excludedTests": {
       "description": "The excludedTests option. Omitted if empty.",
       "type": "array",
@@ -45,7 +54,7 @@
       "$ref": "#/$defs/diff"
     },
     "targets": {
-      "description": "Results by target name, such as jvm. Empty if mutation.diffBase was set and no Kotlin file changed.",
+      "description": "Results recorded so far by target name, such as jvm. Empty if mutation.diffBase was set and no Kotlin file changed.",
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/target" }
     }
