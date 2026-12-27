@@ -37,7 +37,7 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
 }
 
-val runtimeResources = "com/jsoizo/mutation/runtime"
+val runtimeResources = "com/jsoizo/komutant/runtime"
 
 publishing.repositories.maven {
     name = "compiler"
@@ -55,7 +55,7 @@ mavenPublishing {
 
 fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
     val suffix = line.replace(".", "")
-    val module = "kotlin-mutation-compiler-$line"
+    val module = "komutant-compiler-$line"
     val sources = tasks.register<Jar>("sourcesJarKotlin$suffix") {
         archiveBaseName.set(module)
         archiveClassifier.set("sources")
@@ -72,9 +72,9 @@ fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
         artifact(sources)
         artifact(docs)
         pom {
-            name.set("Kotlin Mutation compiler plugin for Kotlin $line")
+            name.set("Komutant compiler plugin for Kotlin $line")
             description.set("Kotlin compiler plugin that instruments Kotlin code for mutation testing.")
-            url.set("https://github.com/jsoizo/kotlin-mutation")
+            url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {
                     name.set("MIT License")
@@ -89,9 +89,9 @@ fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
                 }
             }
             scm {
-                url.set("https://github.com/jsoizo/kotlin-mutation")
-                connection.set("scm:git:https://github.com/jsoizo/kotlin-mutation.git")
-                developerConnection.set("scm:git:ssh://git@github.com/jsoizo/kotlin-mutation.git")
+                url.set("https://github.com/jsoizo/komutant")
+                connection.set("scm:git:https://github.com/jsoizo/komutant.git")
+                developerConnection.set("scm:git:ssh://git@github.com/jsoizo/komutant.git")
             }
         }
     }

@@ -1,4 +1,4 @@
-import com.jsoizo.mutation.MutationPlatform
+import com.jsoizo.komutant.MutationPlatform
 
 plugins {
     // Before the Android and Kotlin plugins, to check that the order does not matter
@@ -23,7 +23,7 @@ kotlin {
     }
 }
 
-mutation {
+komutant {
     enableAndroidHostTests.set(true)
     platforms.add(MutationPlatform.ANDROID)
 }

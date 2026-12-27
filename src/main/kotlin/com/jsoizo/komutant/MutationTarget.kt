@@ -1,0 +1,103 @@
+package com.jsoizo.komutant
+
+import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
+import org.gradle.kotlin.dsl.withGroovyBuilder
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.konan.target.KonanTarget
+
+internal const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
+private const val ANDROID_KMP_PLUGIN = "com.android.kotlin.multiplatform.library"
+
+/** The Android Gradle plugin always uses this name. */
+internal const val ANDROID_TARGET = "android"
+
+internal sealed interface MutationTarget {
+    val name: String
+    val platform: MutationPlatform
+    val testTask: String
+
+    /** Gradle arguments that only the worker build of this target needs. */
+    val workerArguments: List<String> get() = emptyList()
+
+    data class Jvm(override val name: String, override val testTask: String) : MutationTarget {
+        override val platform get() = MutationPlatform.JVM
+    }
+
+    data class Native(
+        override val name: String,
+        override val platform: MutationPlatform,
+        override val testTask: String,
+    ) : MutationTarget
+
+    data class Android(override val testTask: String, val createHostTest: Boolean) : MutationTarget {
+        override val name get() = ANDROID_TARGET
+        override val platform get() = MutationPlatform.ANDROID
+        override val workerArguments get() = if (createHostTest) listOf("-P$CREATE_HOST_TEST_PROPERTY") else emptyList()
+    }
+}
+
+internal fun configureAndroidHostTests(project: Project) {
+    // In this order, the inner action always runs after the one in which AGP creates its target
+    project.pluginManager.withPlugin(ANDROID_KMP_PLUGIN) {
+        project.pluginManager.withPlugin(KOTLIN_MULTIPLATFORM_PLUGIN) {
+            val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            // AGP may be on a subproject's classpath only, invisible to this plugin.
+            kotlin.targets.getByName(ANDROID_TARGET).withGroovyBuilder { "withHostTest"({ _: Any -> }) }
+        }
+    }
+}
+
+internal fun mutationTargets(project: Project): List<MutationTarget> =
+    kotlinTargets(project).keys.sortedWith(compareBy({ it.platform }, { it.name }))
+
+internal fun kotlinTargets(project: Project): Map<MutationTarget, KotlinTarget> =
+    when (val kotlin = project.extensions.getByType(KotlinProjectExtension::class.java)) {
+        is KotlinJvmProjectExtension -> mapOf(MutationTarget.Jvm("jvm", "test") to kotlin.target)
+        is KotlinMultiplatformExtension -> kotlin.multiplatformTargets(project)
+        else -> error("Unsupported Kotlin project in ${project.path}")
+    }
+
+/** Explains why [project] has an Android target that mutation testing cannot use. */
+internal fun missingAndroidTests(project: Project): String? =
+    "The Android target has no host tests. Set komutant.enableAndroidHostTests to true.".takeIf {
+        project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) &&
+            mutationTargets(project).none { it.platform == MutationPlatform.ANDROID }
+    }
+
+private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget? {
+    val tests = tasks.withType(Test::class.java).names
+    for (compilation in target.compilations.names - "main") {
+        val task = "testAndroid${compilation.replaceFirstChar(Char::uppercaseChar)}"
+        if (task in tests) return MutationTarget.Android(task, createHostTest = false)
+    }
+    if (!extensions.getByType(MutationExtension::class.java).enableAndroidHostTests.get()) return null
+    return MutationTarget.Android("testAndroidHostTest", createHostTest = true)
+}
+
+private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
+    val macArm = System.getProperty("os.name") == "Mac OS X" && System.getProperty("os.arch") == "aarch64"
+    for (target in targets) {
+        val mutationTarget = when {
+            target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
+            target is KotlinNativeTarget -> {
+                val platform = when (target.konanTarget) {
+                    KonanTarget.MACOS_ARM64 if macArm -> MutationPlatform.MACOS_ARM64
+                    KonanTarget.IOS_SIMULATOR_ARM64 if macArm -> MutationPlatform.IOS_SIMULATOR_ARM64
+                    else -> continue
+                }
+                MutationTarget.Native(target.name, platform, "${target.name}Test")
+            }
+            // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
+            target.name == ANDROID_TARGET && project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) ->
+                project.androidMutationTarget(target) ?: continue
+            else -> continue
+        }
+        put(mutationTarget, target)
+    }
+}

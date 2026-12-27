@@ -20,6 +20,6 @@ if (providers.gradleProperty("sample.existingHostTests").isPresent) {
     androidComponents.finalizeDsl { it.withHostTest {} }
 }
 
-mutation {
+komutant {
     enableAndroidHostTests.set(true)
 }

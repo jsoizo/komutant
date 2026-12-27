@@ -59,7 +59,7 @@ jobs:
             gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-
 
       - name: Run unit tests and check the JVM sample
-        run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pmutation.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
+        run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pkomutant.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
 
       # Android Gradle plugin 9.5 needs Gradle 9.6 or later
       - name: Check the Android sample
@@ -74,7 +74,7 @@ jobs:
         if: matrix.kotlin == '2.5.0' && matrix.java == 25
         working-directory: sample-android
         run: |
-          gradle check allTests planMutant -Pmutation.targets=android
+          gradle check allTests planMutant -Pkomutant.targets=android
           test -f build/test-results/jvmTest/TEST-sample.MessageTest.xml
           test ! -d build/test-results/testAndroidHostTest
           gradle planMutant -Psample.androidFirst
@@ -156,7 +156,7 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ matrix.kotlin }}
 
       - name: Check the JVM and macOS sample
-        run: gradle checkSample -Pmutation.targets=jvm,macosArm64 -Psample.kotlinVersion=${{ matrix.kotlin }}
+        run: gradle checkSample -Pkomutant.targets=jvm,macosArm64 -Psample.kotlinVersion=${{ matrix.kotlin }}
 
       - name: Check the iOS sample
         run: gradle checkIosSample -Psample.kotlinVersion=${{ matrix.kotlin }}

@@ -17,13 +17,13 @@ abstract class CheckGradleIntegration : DefaultTask() {
 }
 
 fun mutatedFiles(buildOutput: File): List<File> {
-    fun File.isMutated(): Boolean = "com/jsoizo/mutation/runtime" in readText(Charsets.ISO_8859_1)
+    fun File.isMutated(): Boolean = "com/jsoizo/komutant/runtime" in readText(Charsets.ISO_8859_1)
     fun File.hasMutatedEntry(): Boolean = ZipFile(this).use { archive ->
         archive.entries().asSequence().any { entry ->
-            "com/jsoizo/mutation/runtime" in archive.getInputStream(entry).readBytes().toString(Charsets.ISO_8859_1)
+            "com/jsoizo/komutant/runtime" in archive.getInputStream(entry).readBytes().toString(Charsets.ISO_8859_1)
         }
     }
-    return buildOutput.walk().onEnter { it != buildOutput.resolve("mutation") }
+    return buildOutput.walk().onEnter { it != buildOutput.resolve("komutant") }
         .filter { it.isFile && if (it.extension == "jar") it.hasMutatedEntry() else it.isMutated() }.toList()
 }
 
@@ -106,7 +106,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         } else {
             mapOf(requested to probes.getValue(requested))
         }
-        val output = fixture.resolve("shared/build/mutation")
+        val output = fixture.resolve("shared/build/komutant")
         val reportFile = output.resolve("report.json")
 
         fun runFixture(
@@ -148,11 +148,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
 
-            val targetOption = if (scenario in setOf("verdicts", "cross-target")) emptyList() else listOf("-Pmutation.targets=jvm")
+            val targetOption = if (scenario in setOf("verdicts", "cross-target")) emptyList() else listOf("-Pkomutant.targets=jvm")
             val options = targetOption + "-Pintegration.scenario=$scenario" +
                 when (scenario) {
-                    "timeout" -> listOf("-Pmutation.timeoutSeconds=40")
-                    "fail-fast-overridden" -> listOf("-Pmutation.failFast=false")
+                    "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
+                    "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
                     "worker-settings" -> listOf("--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
                     else -> emptyList()
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
@@ -256,7 +256,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         }
 
         fun verifyJvmModule() {
-            val jvmReportFile = fixture.resolve("server/build/mutation/report.json")
+            val jvmReportFile = fixture.resolve("server/build/komutant/report.json")
             Files.deleteIfExists(jvmReportFile.toPath())
             val log = fixture.resolve("build/kotlin-jvm.log")
             val exitCode = runFixture(":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-x", "test"))
@@ -274,7 +274,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         fun verifyCompileError() {
             val log = fixture.resolve("build/compile-error.log")
             val exitCode = runFixture(
-                ":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=compile-error"),
+                ":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=compile-error"),
             )
             val console = log.readLines()
             check(
@@ -290,7 +290,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         fun verifyDependentModule() {
             val log = fixture.resolve("build/dependent-module.log")
             fileOperations.delete { delete(fixture.resolve("support/build")) }
-            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=dependent-module"))
+            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=dependent-module"))
             val leaked = listOf("shared", "support").flatMap { mutatedFiles(fixture.resolve("$it/build")) }
             val killed = "jvm src/dependentModule/kotlin/Adults.kt:3:41 KILLED" in log.readLines()
             check(exitCode == 0 && killed && leaked.isEmpty()) {
@@ -301,7 +301,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         fun verifyFixedOutput() {
             val log = fixture.resolve("build/fixed-output.log")
-            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=fixed-output"))
+            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=fixed-output"))
             val classes = fixture.resolve("shared/build/fixed-classes")
             check(exitCode == 1 && ":shared:compileKotlinJvm would write mutated code to $classes" in log.readText() && !classes.exists()) {
                 "fixed-output expected Gradle exit 1 before the mutated code is written, got exit $exitCode.\n" +
@@ -324,7 +324,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             try {
                 val log = fixture.resolve("build/plan-symbolic-link.log")
                 val exitCode = runFixture(
-                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=verdicts"),
+                    ":shared:planMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=verdicts"),
                 )
                 check(lastRun() == before) { "plan with a symbolic link changed the last report or its logs. See $output." }
                 check(exitCode == 1 && "Cannot write plan logs through a symbolic link" in log.readText()) {
@@ -394,12 +394,12 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             git("branch", "base")
             val mergeBase = git("rev-parse", "HEAD")
 
-            val diffOutput = project.resolve("shared/build/mutation")
+            val diffOutput = project.resolve("shared/build/komutant")
             fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, String>?) {
                 val log = fixture.resolve("build/diff-$case.log")
                 val exitCode = runFixture(
                     ":shared:testMutant", log,
-                    listOf("-Pmutation.targets=jvm", "-Pmutation.diffBase=base", "-Pintegration.scenario=serialization"),
+                    listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization"),
                     project, mapOf("GIT_DIR" to project.resolve(".git").path),
                 )
                 fun requireOutcome(condition: Boolean, mismatch: () -> String) {
@@ -468,7 +468,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         logger.lifecycle("Passed Gradle integration case diff-base.")
 
         for ((option, expectSkippedPlatform) in listOf(
-            "-Pmutation.targets=jvm" to false,
+            "-Pkomutant.targets=jvm" to false,
             "-Pintegration.platforms=JVM,MACOS_ARM64" to true,
         )) {
             val platformLog = fixture.resolve("build/platform-options-$expectSkippedPlatform.log")
@@ -484,8 +484,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         logger.lifecycle("Passed Gradle integration case platform-options.")
 
         val log = fixture.resolve("build/invalid-option.log")
-        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))
-        check(exitCode == 1 && "Invalid value for -Pmutation.targets: js" in log.readText() && !reportFile.exists()) {
+        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=js", "-Pintegration.scenario=verdicts"))
+        check(exitCode == 1 && "Invalid value for -Pkomutant.targets: js" in log.readText() && !reportFile.exists()) {
             "Expected an invalid option to fail and to remove the earlier report. See $log."
         }
         logger.lifecycle("Passed Gradle integration case invalid-option.")

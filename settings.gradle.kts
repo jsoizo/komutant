@@ -1,2 +1,2 @@
-rootProject.name = "kotlin-mutation"
+rootProject.name = "komutant"
 include("contract", "compiler")
