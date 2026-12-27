@@ -4,7 +4,7 @@ fun either(a: Boolean, b: Boolean) = a /* || */ || b
 fun nested(a: Boolean, b: Boolean, c: Boolean, d: Boolean) = (a || b) && c && (b || !d)
 fun calls(l: List<Int>) = l.any { it > 0 || it < -5 } && (l).contains(0)
 fun loop(a: Int, b: Int): Int { var i = 0; while (i < a && i < b) i++; return i }
-// The comma of a `when` branch and the `if` of a guard are not logical operators
+
 fun comma(x: Int) = when (x) { 1, 2 -> true; else -> false }
 fun guard(x: Any, a: Boolean, b: Boolean) = when (x) { is String if a || b -> 1; else -> 2 }
 fun simpleGuard(x: Any, a: Boolean) = when (x) { is String if a -> 1; else -> 2 }

@@ -102,7 +102,6 @@ fun Jar.bundleDependencies() {
     from({ bundled.map(::zipTree) }) { exclude("META-INF/**") }
 }
 
-/** `-Psample.kotlinVersion` replaces [defaultVersion] if it belongs to the same line, such as 2.3.10 for 2.3.21. */
 fun testWithKotlin(
     defaultVersion: String,
     pluginJar: TaskProvider<Jar>,

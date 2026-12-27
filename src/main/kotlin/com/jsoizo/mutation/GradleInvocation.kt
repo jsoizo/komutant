@@ -42,7 +42,6 @@ internal class GradleInvocation(
     }
 
     fun commandFor(target: MutationTarget): GradleCommand {
-        // `build testMutant -x jvmTest` leaves out the normal test run, not mutation testing
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
         val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }

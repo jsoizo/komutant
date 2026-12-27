@@ -69,7 +69,6 @@ private fun IrSimpleFunction.receiverTypeFor(original: IrSimpleFunction): IrType
     parameters.singleOrNull { it.kind == IrParameterKind.ExtensionReceiver }
         ?.type?.substitute(makeTypeParameterSubstitutionMap(this, original))
 
-/** Returns whether code at [call], which can call the original function, can also call [changed]. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.canCall(changed: IrSimpleFunction, call: IrCall): Boolean {
     val original = call.symbol.owner

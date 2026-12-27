@@ -13,7 +13,6 @@ internal val copyArgumentOperator = MutantFinder(
     find = { expression -> (expression as? IrCall)?.let(::copyArgumentMutants).orEmpty() },
 )
 
-/** [range] is the text between the commas around the argument, including its name. */
 private class WrittenArgument(val index: Int, val name: String, val range: SourceRange, val isNamed: Boolean)
 
 private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
@@ -26,7 +25,6 @@ private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
     return arguments.map { omitted ->
         val kept = arguments.filter { it !== omitted }.map { argument ->
             val text = textOf(argument.range)
-            // Arguments after the omitted one would move to its position
             if (argument.isNamed || argument.range.start < omitted.range.start) text else " ${argument.name} = ${text.trimStart()}"
         }
         val written = if (omitted === arguments.first()) kept.joinToString(",").trimStart() else kept.joinToString(",")
@@ -39,13 +37,11 @@ private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
 private fun IrCall.copiesDataClass(): Boolean {
     val function = symbol.owner
     val copied = (function.parent as? IrClass)?.takeIf { it.isData } ?: return false
-    // Without an argument, the call could mean another `copy` of the class
     return function.name.asString() == "copy" && copied.functions.count { it.name == function.name } == 1 &&
         // A private `copy` of a library is missing in the class, so the only one can still be another function
         function.parameters.drop(1).all { it.defaultValue != null }
 }
 
-/** Returns the range between the parentheses of `copy(…)`. */
 private fun MutationContext.argumentListOf(call: IrCall, range: SourceRange): SourceRange? {
     if (source[range.end - 1] != ')') return null
     // The range of an implicit receiver can be the whole call

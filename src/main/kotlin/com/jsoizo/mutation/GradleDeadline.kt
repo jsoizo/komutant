@@ -7,11 +7,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Only a mutant that was reached can cause an endless run, and starting Gradle can take much longer than usual. */
 internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterwards: Int)
 
 internal class GradleDeadline(private val limit: TimeLimit, private val hits: Path, private val activeId: Int) {
-    /** Calls [isFinished], which waits for the given time, until it returns `true` or the time is over. */
     fun await(isFinished: (Duration) -> Boolean): GradleRun.TimedOut? {
         val hit = hits.resolve("$activeId")
         val start = TimeSource.Monotonic.markNow()

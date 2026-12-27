@@ -1,5 +1,5 @@
 // operators: boundary, logical-operand, call-removal, boolean-literal, arithmetic, increment
-// `condition` is left out because the condition below changes a price, also when it is replaced
+
 class Cart(val prices: IntArray, var visits: Int = 0) {
     fun total(limit: Int, log: MutableList<String>, verbose: Boolean = false): Int {
         var sum = 0

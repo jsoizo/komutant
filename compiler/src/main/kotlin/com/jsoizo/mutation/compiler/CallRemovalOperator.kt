@@ -82,7 +82,6 @@ private fun MutationContext.isExcluded(function: IrSimpleFunction): Boolean {
     return excludedCalls.any { pattern -> names.any(pattern::matches) }
 }
 
-/** Without `array[i++] = x`, a loop that needs `i++` could run forever. */
 private fun IrFunction.isArrayMember(): Boolean =
     dispatchReceiverParameter?.type?.run { isBoxedArray || isPrimitiveArray() || isUnsignedArray() } == true
 
@@ -130,7 +129,7 @@ private fun List<IrStatement>.after(child: IrElement): List<IrStatement> = dropW
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.leaveFunction(statements: List<IrStatement>): Boolean {
     if (statements.none { it.neverCompletes() }) return false
-    val elements = statements.flatMap { it.descendants() }.toSet()
+    val elements = statements.flatMap { it.selfAndDescendants() }.toSet()
     return elements.none { element ->
         when (element) {
             is IrBreakContinue -> element.loop !in elements
@@ -162,7 +161,7 @@ private fun IrCall.containsExit(): Boolean {
         }
 
         override fun visitExpression(expression: IrExpression) {
-            if (expression.type.isNothing() || expression is IrLoop && expression.isEndless()) {
+            if (expression.type.isNothing() || expression is IrLoop && expression.hasConstantTrueCondition()) {
                 found = true
             }
             super.visitExpression(expression)
@@ -171,7 +170,6 @@ private fun IrCall.containsExit(): Boolean {
     return found
 }
 
-/** Without `run { y = 1 }`, a later read of `val y: Int` would read a variable that has no value. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrCall.initializesOuterVariable(): Boolean {
     val declared = mutableSetOf<IrVariable>()

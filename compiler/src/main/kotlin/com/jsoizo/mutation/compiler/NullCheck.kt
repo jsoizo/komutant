@@ -20,12 +20,10 @@ internal fun MutationContext.blockOfNullCheck(expression: IrExpression, origin: 
     return block.takeIf { it.origin == origin && branches.branches.first() == branch && branch.condition == expression }
 }
 
-/** In `a?.b ?: c` and `a?.b?.c`, `null` instead of `a?.b` gives the same result as the mutant of the outer operator. */
 internal fun MutationContext.isLeftOfNullCheck(expression: IrExpression): Boolean {
     val block = (parentOf(expression) as? IrVariable)?.let(::parentOf) as? IrBlock
     return block?.origin == IrStatementOrigin.ELVIS || block?.origin == IrStatementOrigin.SAFE_CALL
 }
 
-/** Calls `select` only if `a` is not null, because the mutant changes nothing otherwise. */
 internal fun MutationBuilder.treatAsNull(nullCheck: IrExpression): IrExpression =
     ir.irIfThenElse(ir.context.irBuiltIns.booleanType, nullCheck, ir.irTrue(), select())

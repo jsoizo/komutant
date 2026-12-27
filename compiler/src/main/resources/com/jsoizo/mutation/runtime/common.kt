@@ -6,7 +6,6 @@ private const val NOT_RUNNING = -1
 private val activeId = environment("KOTLIN_MUTATION_ID")?.toInt() ?: NOT_RUNNING
 private val hitDirectory = environment("KOTLIN_MUTATION_HITS")
 
-// recordHit is too slow to call each time an expression runs
 private val recorded = BooleanArray(65_536)
 
 internal fun select(id: Int): Boolean {

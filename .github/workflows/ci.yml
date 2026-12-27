@@ -22,9 +22,6 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # Keep in sync with README.md. Compiler APIs change between x.y.10 and x.y.20, so test both.
-      # `compiler-test` must be the task for the same Kotlin line as `kotlin`.
-      # `:test` does not depend on `kotlin`, so it runs once for each pair of Gradle and JDK.
       matrix:
         include:
           - { kotlin: 2.3.10, gradle: 9.9.4, java: 25, compiler-test: testKotlin23 }
@@ -56,7 +53,6 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches
-          # Only the JDK 17 job runs the integration tests. With a shared key, the JDK 25 job saves first, without their dependencies.
           key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-${{ matrix.java }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ runner.arch }}-${{ matrix.gradle }}-${{ matrix.kotlin }}-${{ matrix.java }}-
@@ -97,13 +93,11 @@ jobs:
 
   macos:
     name: macOS Arm64 (Kotlin ${{ matrix.kotlin }}, Gradle ${{ matrix.gradle }})
-    # Pull requests and pushes skip this because macOS runners cost more than Linux runners.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     runs-on: macos-15
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # The JVM job already loads the same compiler plugin JARs on the older patch releases
       matrix:
         include:
           - { kotlin: 2.3.21, gradle: 9.3.0 }

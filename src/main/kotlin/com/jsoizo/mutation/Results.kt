@@ -54,7 +54,6 @@ internal sealed interface KillCause {
     data object TestTaskFailure : KillCause
 }
 
-/** Explains a result. [describe] returns the text for the reports. */
 internal sealed interface Reason {
     data object BaselineDidNotPass : Reason
     data object HitsMissingFromManifest : Reason
@@ -83,7 +82,6 @@ internal sealed interface TargetResult {
         override val failed get() = true
     }
 
-    /** [finalBaseline] is `null` if no mutant was detected, because only a detected mutant can be a false result. */
     data class ManifestLoaded(
         val baseline: BaselineResult,
         val mutants: List<MutantResult>,

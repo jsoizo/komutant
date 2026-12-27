@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
 
-/** Checks the lists of skipped changes in `src/test/examples`. See the README there. */
 @UsesTestPlugin
 class SkippedMutantsTest {
     @TempDir

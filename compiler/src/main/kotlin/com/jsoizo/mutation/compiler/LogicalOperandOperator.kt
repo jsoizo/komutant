@@ -29,7 +29,6 @@ private fun MutationContext.logicalOperandMutants(expression: IrWhen): List<Muta
         expression.leftOperand = if (expression.isAnd) or(operand, select()) else and(operand, not(select()))
         current
     }
-    // Dropping an operand of `&&` fixes it to `true`, and dropping one of `||` fixes it to `false`
     return listOfNotNull(
         keepLeft.takeUnless { breaksSmartCast(expression.rightOperand, outcome = expression.isAnd) },
         keepRight.takeUnless { breaksSmartCast(expression.leftOperand, outcome = expression.isAnd) },

@@ -32,6 +32,10 @@ internal fun compilerPlugin(project: Project): FileCollection {
     return project.configurations.detachedConfiguration(dependency).apply { isTransitive = false }
 }
 
+private fun resolveCompilerPluginBeforeWorkerBuild(project: Project) {
+    compilerPlugin(project).files
+}
+
 internal const val BUILD_TASK = "buildMutationTests"
 
 internal abstract class MutationRunSlot : BuildService<BuildServiceParameters.None>
@@ -39,7 +43,6 @@ internal abstract class MutationRunSlot : BuildService<BuildServiceParameters.No
 class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("mutation", MutationExtension::class.java)
-        // A value added after the compile or test task was configured would be ignored
         listOf(
             extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
@@ -54,7 +57,6 @@ class MutationPlugin : Plugin<Project> {
     private fun registerTestMutant(project: Project, extension: MutationExtension) {
         val worker = project.findProperty(WORKER_PROPERTY)
         if (worker == project.path) project.afterEvaluate { configureWorker(project, extension) }
-        // Runs of different modules build shared dependencies in the same directories
         val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
             it.maxParallelUsages.set(1)
         }
@@ -63,7 +65,6 @@ class MutationPlugin : Plugin<Project> {
             task.description = "Run mutation testing on the supported targets (JVM and macOS Arm64)."
             task.notCompatibleWithConfigurationCache("Starts separate Gradle test builds")
             task.usesService(slot)
-            // Build scripts can refer to this task, so worker builds need it too
             task.enabled = worker == null
             task.doLast { runMutations(project, extension) }
         }
@@ -98,8 +99,7 @@ class MutationPlugin : Plugin<Project> {
             logSummary(emptyList())
             return
         }
-        // A worker build would report a missing repository only in its log
-        compilerPlugin(project).files
+        resolveCompilerPluginBeforeWorkerBuild(project)
         val daemon = with(project.providers) { systemProperty("org.gradle.daemon").orElse(gradleProperty("org.gradle.daemon")) }.orNull
         val invocation = GradleInvocation(
             gradleHome = checkNotNull(project.gradle.gradleHomeDir),
@@ -127,7 +127,6 @@ class MutationPlugin : Plugin<Project> {
             }
             result.warnings(target).forEach(project.logger::warn)
             val targets = finished + (target to result)
-            // Written after every target, so that an error in a later target does not lose the results
             writeReport(targets, complete = targets.size == options.targets.size)
             targets
         }

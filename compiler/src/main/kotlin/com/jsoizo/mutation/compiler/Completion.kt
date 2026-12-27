@@ -16,12 +16,8 @@ import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
 
-/**
- * Whether the code after this element never runs, because the element always jumps, throws, or loops forever.
- * Some forms are not recognized, such as an endless loop inside `run { }`.
- */
 internal fun IrElement.neverCompletes(): Boolean = when (this) {
-    is IrLoop -> isEndless() && descendants().none { it is IrBreak && it.loop == this }
+    is IrLoop -> hasConstantTrueCondition() && selfAndDescendants().none { it is IrBreak && it.loop == this }
     is IrContainerExpression -> statements.any { it.neverCompletes() }
     is IrTypeOperatorCall -> argument.neverCompletes()
     is IrVariable -> initializer?.neverCompletes() == true
@@ -32,11 +28,9 @@ internal fun IrElement.neverCompletes(): Boolean = when (this) {
     else -> false
 }
 
-/** Such a loop can still end with a `break`. */
-internal fun IrLoop.isEndless(): Boolean = (condition as? IrConst)?.value == true
+internal fun IrLoop.hasConstantTrueCondition(): Boolean = (condition as? IrConst)?.value == true
 
-/** Returns this element and all elements inside it. */
-internal fun IrElement.descendants(): List<IrElement> = buildList {
+internal fun IrElement.selfAndDescendants(): List<IrElement> = buildList {
     acceptVoid(object : IrVisitorVoid() {
         override fun visitElement(element: IrElement) {
             add(element)

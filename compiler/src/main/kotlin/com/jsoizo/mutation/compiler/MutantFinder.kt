@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.lexer.KotlinLexer
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
 
-/** Finds the mutants of a [MutationOperator]. */
 internal class MutantFinder(
     val enabledByDefault: Boolean,
     val find: MutationContext.(IrExpression) -> List<Mutant>,
@@ -53,7 +52,6 @@ internal val MutationOperator.finder: MutantFinder
         MutationOperator.COPY_ARGUMENT -> copyArgumentOperator
     }
 
-/** [embed] receives the expression as already wrapped by the other mutants of the same expression. */
 internal class Mutant(
     val mutatorName: MutatorName,
     val range: SourceRange,
@@ -92,13 +90,11 @@ internal class MutationContext(
 
     fun textOf(range: SourceRange): String = source.substring(range.start, range.end)
 
-    /** Returns the text of [range] after replacing the first [token] in [searched] that is not inside a comment. */
     fun replaceToken(range: SourceRange, searched: SourceRange, token: String, replacement: String): String? {
         val found = findToken(searched, token) ?: return null
         return textOf(range.copy(end = found.start)) + replacement + textOf(range.copy(start = found.end))
     }
 
-    /** Returns the text of [searched] from the first code after the first [token] that is not inside a comment. */
     fun textAfterToken(searched: SourceRange, token: String): String? {
         val found = findToken(searched, token) ?: return null
         return source.codeOffsets(searched.copy(start = found.end))
@@ -106,7 +102,6 @@ internal class MutationContext(
             ?.let { textOf(searched.copy(start = it)) }
     }
 
-    /** Returns the range of the first [token] in [searched] that is not inside a comment, including its backticks. */
     fun findToken(searched: SourceRange, token: String): SourceRange? {
         if (searched.start >= searched.end) return null
         val lexer = KotlinLexer().apply { start(source, searched.start, searched.end) }
@@ -183,7 +178,6 @@ internal class MutationBuilder(
 ) {
     fun select(): IrExpression = ir.irCall(select).apply { arguments[0] = ir.irInt(id) }
 
-    /** Evaluates the arguments of [call] once, before every mutant of the expression, so that other calls can read them. */
     @OptIn(UnsafeDuringIrConstructionAPI::class)
     fun moveArgumentsToTemporaries(call: IrCall): List<IrVariable?> = call.arguments.mapIndexed { index, argument ->
         val parameter = call.symbol.owner.parameters[index]
@@ -200,25 +194,20 @@ internal class MutationBuilder(
         temporary.also { call.arguments[index] = ir.irGet(it) }
     }
 
-    /**
-     * Calls [changedFunction] with the arguments of [call] instead of evaluating [current] while the mutant is active.
-     * The argument at [omitted] is evaluated but not passed.
-     */
     fun callInstead(
         call: IrCall,
         changedFunction: IrSimpleFunctionSymbol,
         current: IrExpression,
-        omitted: Int? = null,
+        omittedParameterIndex: Int? = null,
     ): IrExpression {
         val operands = moveArgumentsToTemporaries(call)
         val changedCall = ir.irCall(changedFunction, call.type).apply {
-            operands.forEachIndexed { index, operand -> if (index != omitted) arguments[index] = operand?.let(ir::irGet) }
+            operands.forEachIndexed { index, operand -> if (index != omittedParameterIndex) arguments[index] = operand?.let(ir::irGet) }
             call.typeArguments.forEachIndexed { index, type -> typeArguments[index] = type }
         }
         return ir.irIfThenElse(call.type, select(), changedCall, current)
     }
 
-    /** Uses the argument of [call] at [index] instead of evaluating [current] while the mutant is active. */
     fun useInstead(call: IrCall, index: Int, current: IrExpression): IrExpression {
         val operand = checkNotNull(moveArgumentsToTemporaries(call)[index])
         return ir.irIfThenElse(call.type, select(), ir.irGet(operand).implicitCastIfNeededTo(call.type), current)

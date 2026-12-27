@@ -97,5 +97,4 @@ private fun testOperator(
     }
 }
 
-// The boundary mutant is embedded both after and before another mutant
 class SeveralMutantsRegistrar : TestOperatorsRegistrar(listOf(swapOperands, boundaryOperator, alwaysFalse))

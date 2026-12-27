@@ -1,58 +1,36 @@
 # Kotlin Mutation
 
-A Gradle plugin for mutation testing Kotlin Multiplatform (KMP) and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether `jvm` and `macosArm64` tests detect each mutation.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether `jvm` and `macosArm64` tests detect each mutation.
 
-## Mutations
+<a name="mutations"></a>
 
-| Code | Mutations |
-| --- | --- |
-| `<`, `<=`, `>`, `>=` | Switch whether the comparison includes its boundary (`<` ↔ `<=`, `>` ↔ `>=`) |
-| `if (c)` | Replace the condition with `false`, and also with `true` if an `else` or `else if` follows |
-| Branch of a `when` | Replace the branch condition with `false`. `1, 2 ->` counts as one condition |
-| `a && b`, `a \|\| b` | Keep only `a`, and keep only `b` |
-| `==`, `!=`, `===`, `!==`, `is`, `!is`, `in`, `!in`, `!x` | Negate, unless the expression is the condition of an `if` or `when`, or an operand of `&&` or `\|\|` |
-| `a ?: b` | Always use `b`; `a` is still evaluated |
-| `a?.b`, `a?.b()`, `a?.b = c` | Always return `null` without accessing `b`; `a` is still evaluated |
-| `a as? T` | Always return `null`; `a` is still evaluated |
-| Calls whose value is unused, such as `list.add(1)`, `list += 1`, `map[k] = v`, or `require(x > 0)` | Skip the call and its arguments; the report shows `Unit` as the replacement |
-| `true`, `false` | Flip the literal |
-| `+`, `-`, `*`, `/`, `%`, unary `-` | `+` ↔ `-`, `*` ↔ `/`, `%` → `*`, if the type has a matching operator; `-x` → `x` |
-| `++`, `--` | `++` ↔ `--`, both prefix and postfix, if the type has a matching operator |
-| `+=`, `-=`, `*=`, `/=`, `%=` | `+=` ↔ `-=`, `*=` ↔ `/=`, `%=` → `*=`, if the type has a matching operator |
-| `..`, `..<`, `until` | Switch whether the range includes its end (`..` ↔ `..<`, `until` → `..`) |
-| `break`, `continue` | Swap the two jumps (`break` ↔ `continue`), keeping the label |
-| `u.copy(name = n)` on a data class | Omit one argument, so the property keeps its old value; the argument is still evaluated |
-
-For the exact rules of each mutation and how its status is decided, see the [mutation specification](docs/mutations.md).
+See the [list of mutation operators](docs/mutations.md#operators-at-a-glance).
 
 ## Try the sample
 
-Run the sample with JDK 25. JVM-only runs also work with JDK 17. The `macosArm64` target requires an Apple Silicon Mac with Xcode Command Line Tools.
+Use JDK 25. For JVM-only runs, JDK 17 also works. The `macosArm64` target requires Apple Silicon and Xcode Command Line Tools.
 
 ```sh
 ./gradlew testMutant
 ```
 
-To run only the JVM target, pass `-Pmutation.targets=jvm`.
+For JVM only, run `./gradlew testMutant -Pmutation.targets=jvm`.
 
-When the task finishes, open `sample/build/mutation/report.html`.
-
-On macOS Arm64, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`sample/src/macosArm64Test/kotlin/CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and run `./gradlew testMutant` again. The `macosArm64` result for `fitsCarryOn` changes from `SURVIVED` to `KILLED`.
+Open `sample/build/mutation/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
 
 ## Use the plugin in your project
 
-The plugin is not published to a remote repository; build and install it to `mavenLocal()` from source. It supports stable releases of the Kotlin lines below and rejects other Kotlin versions. Other build tools can [use the compiler plugin directly](docs/compiler-plugin.md).
+Install this snapshot from source to `mavenLocal()`. For other build tools, see [how to use the compiler plugin directly](docs/compiler-plugin.md).
 
-| Kotlin line | Tested Kotlin / Gradle versions |
+| Tested Kotlin versions | Gradle version |
 | --- | --- |
-| 2.3 | 2.3.10 (Gradle 9.9.4), 2.3.21 (Gradle 9.3.0) |
-| 2.4 | 2.4.10 (Gradle 9.9.4), 2.4.21 (Gradle 9.9.4) |
-| 2.5 | 2.5.0 (Gradle 9.9.4) |
+| 2.3.10, 2.4.10, 2.4.21, 2.5.0 | 9.9.4 |
+| 2.3.21 | 9.3.0 |
 
-Every pair is tested on the JVM. Kotlin 2.3.21, 2.4.21, and 2.5.0 are also tested on macOS Arm64. Other patch releases in these lines are supported but not tested.
+The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair on the JVM and tests Kotlin 2.3.21, 2.4.21, and 2.5.0 on macOS Arm64.
 
 1. In this repository, run `./gradlew :publishToMavenLocal :compiler:publishToMavenLocal`.
-2. Add `mavenLocal()` to the plugin repositories in your project's `settings.gradle.kts`:
+2. Add `mavenLocal()` to `pluginManagement.repositories` in `settings.gradle.kts`:
 
    ```kotlin
    pluginManagement {
@@ -64,7 +42,7 @@ Every pair is tested on the JVM. Kotlin 2.3.21, 2.4.21, and 2.5.0 are also teste
    }
    ```
 
-3. Apply the plugin in the `build.gradle.kts` of your KMP or Kotlin/JVM module:
+3. Apply the plugin in the module's `build.gradle.kts`:
 
    ```kotlin
    plugins {
@@ -73,14 +51,14 @@ Every pair is tested on the JVM. Kotlin 2.3.21, 2.4.21, and 2.5.0 are also teste
    }
    ```
 
-   A Kotlin/JVM module has one target, `jvm`, and its tests are those of the standard `test` task.
+   Kotlin/JVM modules expose a single `jvm` target backed by the `test` task.
 
-4. Add `mavenLocal()` to the project's dependency repositories so that `testMutant` can find the compiler plugin.
-5. Run `./gradlew testMutant` for a single-module project, or `./gradlew :shared:testMutant` for a `shared` subproject. Open `build/mutation/report.html` in that module, or read `build/mutation/report.json` for machine-readable output.
+4. Add `mavenLocal()` to dependency repositories so `testMutant` can resolve the compiler plugin.
+5. Run `./gradlew testMutant`. For a `shared` subproject, run `./gradlew :shared:testMutant`. Find `report.html` and `report.json` in the module's `build/mutation/` directory.
 
 ### Choose source files
 
-By default, every Kotlin source file of the module gets mutations. To mutate only some of them, list patterns in `build.gradle.kts`:
+By default, the plugin looks for mutations in the target's `main` compilation. Filter source files in `build.gradle.kts`:
 
 ```kotlin
 mutation {
@@ -89,25 +67,24 @@ mutation {
 }
 ```
 
-- With `include`, only matching files get mutations. `exclude` leaves out files even if an `include` pattern matches them. You can use either one alone.
-- The patterns work as in Gradle's [`include` and `exclude`](https://docs.gradle.org/current/userguide/working_with_files.html#sec:filtering_files), are case-sensitive, and apply to all targets. They match the path relative to the module directory, such as `src/commonMain/kotlin/domain/Price.kt`, not the package name.
-
-The report lists the patterns. `testMutant` warns about an `include` pattern that matches no file in any target. There is no warning for an `exclude` pattern that matches nothing.
+- `include` restricts mutations to matching files. `exclude` takes precedence. Use either or both.
+- Patterns use Gradle's [`include` and `exclude` syntax](https://docs.gradle.org/current/userguide/working_with_files.html#sec:filtering_files). They are case-sensitive and apply to all targets. Use paths relative to the module directory, such as `src/commonMain/kotlin/domain/Price.kt`.
+- For file patterns, `testMutant` warns only about an `include` that matches no files in any target.
 
 ### Mutate only changed files
 
-To test only the changes of a branch, for example in a pull request, pass the branch that it will be merged into:
+Pass the branch you plan to merge into:
 
 ```sh
 ./gradlew testMutant -Pmutation.diffBase=origin/main
 ```
 
-- Only mutations in Kotlin files added or modified since the merge base of `HEAD` and `origin/main` run. Uncommitted changes and untracked files count, but files that Git ignores and files in submodules of the module do not. A renamed file counts as added.
-- Every mutation of a changed file runs, not only those in changed lines. The `include` and `exclude` patterns still apply.
-- If no Kotlin file of the module changed, the task succeeds without compiling or running the tests. If the changed files have no mutations, only the baseline runs, and the task fails if it does not pass. In both cases, the log and `report.html` say that no mutation was selected.
-- Changes to only tests or build scripts run no mutations. For example, a pull request that only removes an assertion is not detected.
+- The task selects added and modified Kotlin files since the merge base of `HEAD` and `origin/main`. It counts renames as additions and includes uncommitted and untracked files. It skips ignored files and submodules.
+- Selection applies to entire files. The `include` and `exclude` patterns still apply.
+- If no Kotlin files changed in the module, the task skips compilation and tests. If changed files contain no mutations, it runs only the baseline. The log and report show when no mutations were selected.
+- Changes limited to tests or build scripts do not select mutations.
 
-The task needs the Git history back to the merge base, and fails if it is missing. In GitHub Actions, get the whole history:
+Fails if Git history to the merge base is missing. In GitHub Actions, fetch full history:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -115,11 +92,7 @@ The task needs the Git history back to the merge base, and fails if it is missin
     fetch-depth: 0
 ```
 
-The report names the base and the merge base.
-
 ### Exclude slow tests
-
-The tests run once per covered mutation, so a few slow tests can take most of the time. To leave them out of mutation testing, list them in `build.gradle.kts`:
 
 ```kotlin
 mutation {
@@ -128,41 +101,30 @@ mutation {
 }
 ```
 
-The patterns work as in Gradle's [test filter](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering) and apply to all targets. Start each one with the package or `*.`, because Kotlin/Native does not match a class name alone. Tasks such as `jvmTest` or `test` still run these tests. A mutation that only an excluded test detects becomes `SURVIVED` or `NO_COVERAGE`. The report lists the patterns.
+Patterns follow Gradle's [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering) and apply to all targets. Start each with a package name or `*.` so Kotlin/Native can match it. Ordinary test tasks still run excluded tests. Mutations detected only by excluded tests become `SURVIVED` or `NO_COVERAGE`.
 
 ### Select operators and exclude calls
 
-The plugin uses every [mutation operator](docs/mutations.md#operators-at-a-glance) by default. To use only some of them, list them in `includedOperators`:
+Use the `mutation` block to select operators or keep calls from being skipped:
 
 ```kotlin
 import com.jsoizo.mutation.MutationOperator
 
 mutation {
     includedOperators.add(MutationOperator.BOUNDARY)
-}
-```
-
-To leave out some operators instead, list them in `excludedOperators`. To keep the calls of some functions from being skipped, list the functions in `excludedCalls`:
-
-```kotlin
-import com.jsoizo.mutation.MutationOperator
-
-mutation {
     excludedOperators.add(MutationOperator.BOOLEAN_LITERAL)
     excludedCalls.add("com.example.Logger.debug")
     excludedCalls.add("com.example.metrics.*")
 }
 ```
 
-- The operator settings apply to all targets. An empty `includedOperators` selects every operator. An operator in both settings is left out.
-- `excludedCalls` takes qualified function names. `*` matches any text, including dots. The name of a class or interface function also matches the functions that override it. For an extension function, use the package name, such as `kotlin.collections.sort`. For a function of a companion object, include the object, such as `com.example.Service.Companion.audit`. A type alias does not match. For example, use `java.lang.StringBuilder` instead of `kotlin.text.StringBuilder` on the JVM.
-- `excludedCalls` affects only the mutation that skips the whole call. The arguments still get mutations.
-
-The report lists these settings. There is no warning for a name in `excludedCalls` that matches no function.
+- The settings apply to all targets. Leave `includedOperators` empty to select every operator. `excludedOperators` removes operators from that selection.
+- `excludedCalls` takes qualified function names. `*` matches any text, including dots. Listing a class or interface method also matches its overrides. Include the package for extension functions, such as `kotlin.collections.sort`, and the object name for companion methods, such as `com.example.Service.Companion.audit`. Use the underlying type name for aliases, such as `java.lang.StringBuilder` on the JVM.
+- `excludedCalls` prevents only skipping the call; arguments are still mutated. Unmatched patterns do not warn.
 
 ### Stop at the first failed test
 
-One failed test is enough to detect a mutation. To skip the rest of the tests after that, turn on `failFast` in `build.gradle.kts`:
+Enable `failFast` in `build.gradle.kts`. For one run, pass `-Pmutation.failFast=true` or `-Pmutation.failFast=false`:
 
 ```kotlin
 mutation {
@@ -170,39 +132,37 @@ mutation {
 }
 ```
 
-To override this setting for one run, pass `-Pmutation.failFast=true` or `-Pmutation.failFast=false`.
-
-The setting is off by default because the report then does not list every test that detects a mutation. The baseline still runs all tests. A mutation can change from `TIMEOUT` to `KILLED` if a test fails before another test hangs.
+`failFast` is off by default so the report can list every failing test. The baseline ignores this setting. With `failFast` on, a failed test can kill a mutation before a later test hangs.
 
 ## Read the results
 
-Each row in `report.html` represents one mutation, showing its location, source line, mutation operator, change (`original → replacement`), and status per target. Distinct mutations at the same position appear on separate rows.
+Each row in `report.html` shows one mutation's location, operator, replacement, and status per target. Mutations at the same position get separate rows.
 
 | Status | Meaning |
 | --- | --- |
-| `KILLED` | At least one test failed, or the test process crashed after reaching the mutation. Lists failing tests, or a reason if no failing test was recorded. With [`failFast`](#stop-at-the-first-failed-test), the list is incomplete. |
-| `SURVIVED` | All tests passed with the mutation active. Notes when the test set differs from the baseline. |
-| `NO_COVERAGE` | The baseline run never reached a state where the mutation could change the result. For example, replacing a condition with `false` has no coverage if the condition was never true, and `a ?: b` and `a?.b` have none if `a` was always `null`. |
-| `ABSENT` | This target's manifest does not contain this mutation. |
-| `ERROR` | The baseline did not pass, Gradle failed (for example, in a `doLast` action after the tests passed), the mutation sites changed during the run, or the manifest, hit markers, or test XML were missing, invalid, or inconsistent. See logs in `build/mutation/<target>/`. |
-| `TIMEOUT` | The run reached the mutation and exceeded the time limit (for example, an infinite loop). Counts as detected. If the baseline exceeds its time limit, its status is `TIMEOUT` and the task fails. |
+| `KILLED` | At least one test failed, or the test process crashed after reaching the mutation. The report lists the recorded failures or gives a reason if it recorded none. |
+| `SURVIVED` | All tests passed. Notes if the test set differs from the baseline. |
+| `NO_COVERAGE` | Baseline never reached a state where the mutation could change behavior. See [Reached mutants](docs/mutations.md#reached-mutants). |
+| `ABSENT` | Not in this target's manifest. |
+| `ERROR` | The baseline failed, Gradle failed outside the tests, mutation sites changed, or run data was missing, invalid, or inconsistent. See `build/mutation/<target>/` for logs. |
+| `TIMEOUT` | The run reached the mutation and exceeded the time limit, which counts as detection. A baseline timeout fails the task. |
 
-If the baseline does not pass or any mutation ends in `ERROR`, the task fails. `SURVIVED` and `TIMEOUT` mutations do not fail the build.
+The task fails if either baseline fails or any mutation ends in `ERROR`. See [status precedence](docs/mutations.md#status).
 
-If any mutation was detected, the plugin runs the tests without mutations once more at the end. If they no longer pass, the task fails and the report shows a warning, because `KILLED` and `TIMEOUT` can then be wrong. The usual cause is a test that leaves files behind that make the next run fail.
+After detecting any mutation, the plugin reruns tests without mutations. If this final baseline fails, `KILLED` and `TIMEOUT` results may be unreliable.
 
 ### Time limits
 
-For each target, the plugin compiles and links the tests, runs them once without mutations as the baseline, then runs them once per covered mutation, and runs them without mutations again if any was detected. It turns off Kover in all of these runs.
+Kover is disabled for baseline and mutation test runs. See [How mutants are tested](docs/mutations.md#how-mutants-are-tested) for the execution flow.
 
 | Gradle run | Default time limit |
 | --- | --- |
-| Compile and link (including Kotlin/Native toolchain download) | None |
-| Baseline, at the start and at the end | 900 seconds |
-| Each mutation, after the tests reached it | 3 × baseline duration + 10 seconds |
-| Each mutation, until the tests reach it | 180 seconds, or the limit above if that is longer |
+| Compile, link, and download the Kotlin/Native toolchain | None |
+| Initial and final baselines | 900 seconds |
+| Mutation, after reaching the mutation | 3 × baseline duration + 10 seconds |
+| Mutation, until reaching the mutation | 180 seconds, or the limit above if longer |
 
-If the baseline ends in `TIMEOUT` because the tests need more time, increase its limit in `build.gradle.kts`:
+Raise the baseline limit in `build.gradle.kts` or with `-Pmutation.baselineTimeoutSeconds=<seconds>`:
 
 ```kotlin
 mutation {
@@ -210,31 +170,29 @@ mutation {
 }
 ```
 
-To override this setting for one run, pass `-Pmutation.baselineTimeoutSeconds=<seconds>`. It does not change the limits for mutations.
-
-To set a fixed limit for every mutation, pass `-Pmutation.timeoutSeconds=<seconds>` (for example, `-Pmutation.timeoutSeconds=300`). It does not change the limit for the baseline. A run for a mutation gets this limit twice: until it reaches the mutation, and again after that. If slow tests make mutations end in `TIMEOUT`, or in `ERROR` with the reason `Gradle exceeded …`, set a limit that is long enough for them.
+Set `-Pmutation.timeoutSeconds=<seconds>` to give each mutation phase the same fixed limit. The timer starts again when execution reaches the mutation. Raise it if slow tests cause `TIMEOUT` or an `ERROR` with the message `Gradle exceeded …`.
 
 ### JSON report
 
-`report.json` contains a top-level `schemaVersion` (`1`), a `targets` object, and the values of `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls` if there are any. With [`-Pmutation.diffBase`](#mutate-only-changed-files), `diff` contains the `base` that you passed and the commit hash of the `mergeBase`, and `targets` is empty if no Kotlin file changed. Each target has a `baseline` result and a `mutants` array. If the list of mutations could not be loaded, `manifestError` replaces `baseline`. `finalBaseline` is the result of the run without mutations at the end, if there was one. `skippedSources` lists sources outside the module directory. Each mutant has these fields:
+- The top level contains `schemaVersion` set to `1` and a `targets` object keyed by target name. It also records any configured `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls`.
+- In [diff mode](#mutate-only-changed-files), `diff.base` holds the supplied ref and `diff.mergeBase` holds the merge base commit hash. If no Kotlin file changed in the module, `targets` is empty.
+- Each target contains a `mutants` array and either a `baseline` result or `manifestError`. When present, `finalBaseline` records the last run without mutations, and `skippedSources` lists sources outside the module directory.
 
-| Field | Meaning |
+| Mutant field | Meaning |
 | --- | --- |
-| `id` | Numeric identifier unique within the target. The same mutation can have a different `id` on another target. |
-| `file` | Source file path, relative to the module directory. |
-| `line`, `column` | 1-based start position of the mutated expression. |
-| `endLine`, `endColumn` | 1-based end position of the mutated expression (`endColumn` is exclusive). |
-| `mutatorName` | Operator category (such as `EqualityOperator`), following [Stryker mutator names](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) where applicable. Unlike in Stryker, `LogicalOperator` keeps one operand instead of swapping `&&` and `\|\|`. |
-| `original`, `replacement` | Source text of the expression before and after mutation (for example, `a < b` and `a <= b`). |
-| `status` | One of `KILLED`, `SURVIVED`, `NO_COVERAGE`, `ERROR`, or `TIMEOUT`. (`ABSENT` appears only in `report.html`.) |
-| `reason`, `log`, `failedTests` | Optional run details. Each field is omitted when not applicable. `log` is relative to `report.json`. |
+| `id` | Numeric ID unique within the target. IDs may differ between targets for the same mutation. |
+| `file` | Source path relative to the module directory. |
+| `line`, `column`, `endLine`, `endColumn` | Start and end positions numbered from 1. `endColumn` is exclusive. |
+| `mutatorName` | Category such as `EqualityOperator`. Follows [Stryker mutator names](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) where applicable. See [the operator list](docs/mutations.md#operators-at-a-glance) for the corresponding behavior. |
+| `original`, `replacement` | Expression source text before and after mutation. |
+| `status` | `KILLED`, `SURVIVED`, `NO_COVERAGE`, `ERROR`, or `TIMEOUT`. `ABSENT` appears only in `report.html`. |
+| `reason`, `log`, `failedTests` | Optional run details. `log` is relative to `report.json`. |
 
 ## Limitations
 
-- Supports only JVM and macOS Arm64 targets.
-- Runs on Unix hosts only.
-- Supports one `testMutant` run at a time per checkout. Do not edit the module during a run. Changes that leave the mutation sites unchanged, such as edits to a test, may go undetected.
-- Creates no mutation for some code, such as `const val` initializers and checks that a smart cast depends on. The [mutation specification](docs/mutations.md) lists these cases.
+- JVM and macOS Arm64 targets only.
+- Unix hosts only.
+- Run `testMutant` once at a time per checkout. Avoid editing the module during a run. The plugin may miss changes that leave mutation sites unchanged, such as edits to tests.
 
 ## License
 

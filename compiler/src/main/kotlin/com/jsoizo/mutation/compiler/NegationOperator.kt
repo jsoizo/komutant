@@ -34,7 +34,6 @@ private fun MutationContext.isConditionOrOperand(expression: IrExpression): Bool
     return branch.condition === expression || (parentOf(branch) as? IrWhen)?.isLogical == true
 }
 
-/** Negating `a == b` in `!(a == b)` has the same effect as removing the `!`. */
 private fun MutationContext.isNegated(expression: IrExpression): Boolean {
     val parent = parentOf(expression) as? IrCall ?: return false
     return parent.symbol == builtIns.booleanNotSymbol && rangeOf(parent)?.let(::removedNot) != null
@@ -70,7 +69,6 @@ private fun MutationContext.negationOf(check: IrTypeOperatorCall, range: SourceR
     return replaceToken(range, SourceRange(argument.end, range.end), token, negated)?.let { Negation(MutatorName.EqualityOperator, it) }
 }
 
-/** `x.not()` calls the same function as `!x`. */
 private fun MutationContext.removedNot(range: SourceRange): Negation? {
     val text = textOf(range)
     return if (text.startsWith('!')) Negation(MutatorName.BooleanLiteral, text.drop(1).trimStart()) else null

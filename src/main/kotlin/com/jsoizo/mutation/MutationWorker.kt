@@ -58,7 +58,6 @@ private fun Project.configureMutationCompilation(
         }
     }
     val compilation = kotlinTarget.compilations.getByName("main")
-    // commonMain would also expose the runtime to compilations of other targets
     compilation.defaultSourceSet.kotlin.srcDir(prepare.map { runtime })
     compilation.compileTaskProvider.configure { task ->
         task.dependsOn(prepare)

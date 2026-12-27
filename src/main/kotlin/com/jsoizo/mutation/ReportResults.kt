@@ -132,7 +132,6 @@ internal fun TargetResult.headline(name: String): String = when (this) {
     }
 }
 
-/** Messages about [name] that affect how to read its results. */
 internal fun TargetResult.warnings(name: String): List<String> = when (this) {
     is TargetResult.ManifestUnavailable -> emptyList()
     is TargetResult.ManifestLoaded -> listOfNotNull(
@@ -144,7 +143,6 @@ internal fun TargetResult.warnings(name: String): List<String> = when (this) {
     )
 }
 
-/** A message about includes that matched no file in any target. A target without a manifest may have matched them. */
 internal fun Collection<TargetResult>.unmatchedIncludesWarning(): String? =
     map { target ->
         when (target) {
@@ -154,7 +152,6 @@ internal fun Collection<TargetResult>.unmatchedIncludesWarning(): String? =
     }.reduceOrNull(Set<String>::intersect)?.takeIf { it.isNotEmpty() }
         ?.let { "No source file matches these include patterns: ${it.joinToString(", ")}" }
 
-/** Which mutations this diff selected in [targets]. Targets without a manifest and, unless [complete], later targets may have more. */
 internal fun SourceDiff.summary(targets: Collection<TargetResult>, complete: Boolean = true): String {
     val range = "since $mergeBase, the merge base with $base"
     return when {

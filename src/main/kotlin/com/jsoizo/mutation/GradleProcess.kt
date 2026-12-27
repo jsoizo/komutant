@@ -17,13 +17,11 @@ internal const val HITS_ENV = "KOTLIN_MUTATION_HITS"
 
 internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV)
 
-// The hits directory may contain only mutation IDs
 internal fun daemonPidFile(hits: Path): Path = hits.resolveSibling("${hits.fileName}.pid")
 
 internal sealed interface GradleRun {
     data class Completed(val exitCode: Int, val hits: Set<Int>) : GradleRun
 
-    /** [hits] leaves out a mutant that was reached only while the run was being stopped. */
     data class TimedOut(val seconds: Int, val hits: Set<Int>) : GradleRun
 }
 
