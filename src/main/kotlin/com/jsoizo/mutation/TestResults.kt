@@ -19,8 +19,6 @@ internal sealed interface TestResultFiles {
     data class Invalid(val message: String) : TestResultFiles
 }
 
-internal fun deleteTestResults(directory: Path) = xmlFiles(directory).forEach { Files.delete(it) }
-
 internal fun readTestResults(directory: Path, failFast: Boolean): TestResultFiles = try {
     TestResultFiles.Valid(parseTestResults(directory, failFast))
 } catch (error: SAXException) {

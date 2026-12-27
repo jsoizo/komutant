@@ -25,7 +25,7 @@ internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutatio
     is TestExecution.Passed -> when {
         !mutationsUnchanged -> BaselineResult.Error(Reason.MutationsChangedDuringBaseline, run.log)
         !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
-        else -> BaselineResult.Passed(run.log, run.tests, run.hits)
+        else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes)
     }
     is TestExecution.Failed -> when (run.cause) {
         is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause), run.log)

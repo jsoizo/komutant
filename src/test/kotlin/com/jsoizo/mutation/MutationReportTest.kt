@@ -368,12 +368,12 @@ class MutationReportTest {
         fun plan(
             covered: List<Mutation>,
             uncovered: List<Mutation> = emptyList(),
-            baseline: BaselineResult = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet()),
             testTimes: List<TestTime> = emptyList(),
+            baseline: BaselineResult = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet(), testTimes),
         ): List<String> {
             val entries = (covered + uncovered).mapIndexed { index, mutation -> ManifestEntry(index + 1, mutation) }
             return TargetPlan.ManifestLoaded(
-                MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null, testTimes,
+                MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null,
             ).describe("jvm")
         }
         val unavailable = "jvm: test times are not available"
@@ -417,7 +417,6 @@ class MutationReportTest {
             plan(
                 mutations("Price.kt", 1),
                 baseline = BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "baseline.log"),
-                testTimes = listOf(TestTime("Boundary.equal", 50)),
             ),
         )
     }

@@ -12,16 +12,16 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.io.File
 import java.nio.file.Path
 
-internal fun AbstractTestTask.configureMutationTest(files: MutationFiles, excludedTests: List<String>) {
+internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excludedTests: List<String>) {
     reports.junitXml.required.set(true)
-    reports.junitXml.outputLocation.set(files.testResults)
+    reports.junitXml.outputLocation.set(files.testResults.toFile())
     ignoreFailures = false
     excludedTests.forEach { filter.excludeTestsMatching(it) }
     val failureRecorder = TestRunFailureRecorder(files.testRunFailure)
     addTestListener(failureRecorder)
     val environment = mapOf(
         ACTIVE_ID_ENV to project.providers.gradleProperty(ACTIVE_ID_PROPERTY).get(),
-        HITS_ENV to project.providers.gradleProperty(HITS_PROPERTY).get(),
+        HITS_ENV to files.hits.toString(),
     )
     inputs.properties(environment)
     val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
