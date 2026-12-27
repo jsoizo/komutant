@@ -1,10 +1,10 @@
 import com.jsoizo.mutation.MutationPlatform
 
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    // Before the Android plugin, to check that the order does not matter
+    // Before the Android and Kotlin plugins, to check that the order does not matter
     alias(libs.plugins.mutation)
     alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.multiplatform)
 }
 
 kotlin {

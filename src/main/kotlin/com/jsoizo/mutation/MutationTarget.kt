@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 import org.jetbrains.kotlin.konan.target.KonanTarget
 
+internal const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
 private const val ANDROID_KMP_PLUGIN = "com.android.kotlin.multiplatform.library"
 
 /** The Android Gradle plugin always uses this name. */
@@ -24,10 +25,13 @@ internal data class MutationTarget(
 )
 
 internal fun configureAndroidHostTests(project: Project) {
+    // In this order, the inner action always runs after the one in which AGP creates its target
     project.pluginManager.withPlugin(ANDROID_KMP_PLUGIN) {
-        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
-        // AGP may be on a subproject's classpath only, invisible to this plugin.
-        kotlin.targets.getByName(ANDROID_TARGET).withGroovyBuilder { "withHostTest"({ _: Any -> }) }
+        project.pluginManager.withPlugin(KOTLIN_MULTIPLATFORM_PLUGIN) {
+            val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            // AGP may be on a subproject's classpath only, invisible to this plugin.
+            kotlin.targets.getByName(ANDROID_TARGET).withGroovyBuilder { "withHostTest"({ _: Any -> }) }
+        }
     }
 }
 
