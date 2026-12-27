@@ -22,6 +22,10 @@ class LoopJumpMutationTest {
                     var line: Int
                     do { if (next() == 2) break; line = next() } while (line > 0)
                 }
+                fun narrowedByAssignment(next: () -> Boolean) {
+                    var line: String? = null
+                    do { if (next()) break; line = "ok" } while (line.isEmpty())
+                }
                 fun smartCast(next: () -> String?) {
                     do { val line = next(); if (line == null) { println(3); break } } while (line.length > 0)
                 }
@@ -59,6 +63,11 @@ class LoopJumpMutationTest {
                     d@ while (true) { if (next() == 1) continue@d; x = next(); break@d }
                     return x
                 }
+                fun narrowedByAssignment(next: () -> Boolean): Int {
+                    var x: String? = null
+                    g@ while (true) { if (next()) continue@g; x = "ok"; break@g }
+                    return x.length
+                }
                 fun smartCast(next: () -> String?): Int {
                     var x: String? = null
                     e@ while (x == null) { if (next() == null) continue@e; x = next() }
@@ -78,9 +87,40 @@ class LoopJumpMutationTest {
                 "break@c" to "continue@c",
                 "continue@d" to "break@d",
                 "break@d" to "continue@d",
+                "break@g" to "continue@g",
                 "continue@f" to "break@f",
             ),
             manifest.changes(),
+        )
+    }
+
+    @Test
+    fun keepsJumpsOverAnAssignmentWhenLaterCodeChecksTheValueItself() {
+        val manifest = compile(
+            directory,
+            operators = listOf("loop-jump"),
+            jvm = """
+                fun lastNonBlank(next: () -> String?): Int {
+                    var last: String? = null
+                    a@ while (true) { val line = next() ?: break; if (line.isEmpty()) continue@a; last = line }
+                    if (last == null) return -1
+                    return last.length
+                }
+                fun safeCall(next: () -> String?): Int? {
+                    var last: String? = null
+                    b@ while (true) { val line = next() ?: break; if (line.isEmpty()) continue@b; last = line }
+                    return last?.length
+                }
+                fun retry(next: () -> String?) {
+                    var error: String? = null
+                    c@ do { val result = next(); if (result == "ok") break@c; error = result } while (error != null && error.length < 4)
+                }
+            """.trimIndent(),
+        ).manifest
+
+        assertEquals(
+            listOf("continue@a" to "break@a", "continue@b" to "break@b", "break@c" to "continue@c"),
+            manifest.changes().filter { (original) -> original != "break" },
         )
     }
 

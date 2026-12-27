@@ -44,6 +44,68 @@ class ConditionMutationTest {
     }
 
     @Test
+    fun keepsANullGuardWithANonLocalReturnFromAnInlineLambda() {
+        val manifest = compile(
+            directory,
+            operators = listOf("condition", "call-removal"),
+            jvm = """
+                import kotlin.contracts.*
+
+                @OptIn(ExperimentalContracts::class)
+                inline fun optional(enabled: Boolean, block: () -> Unit) {
+                    contract { callsInPlace(block, InvocationKind.AT_MOST_ONCE) }
+                    if (enabled) block()
+                }
+                fun nonLocal(s: String?): Int {
+                    if (s == null) println("missing").also { return 0 }
+                    return s.length
+                }
+                fun nested(a: String?): Int {
+                    if (a == null) { listOf("missing").also { println(it); return 0 } }
+                    return a.length
+                }
+                fun nestedInline(s: String?): Int {
+                    if (s == null) run { println("missing").also { return 0 } }
+                    return s.length
+                }
+                fun nestedInlineWithResult(s: String?): Int {
+                    if (s == null) run { listOf("missing").also { return 0 } }
+                    return s.length
+                }
+                fun reversed(b: String?): Int {
+                    if (b != null) println("present") else println("missing").also { return 0 }
+                    return b.length
+                }
+                fun local(t: String?): Int {
+                    if (t == null) println("local").also { return@also }
+                    if (t == null) return 0
+                    return t.length
+                }
+                fun optionalExit(p: String?, enabled: Boolean): Int {
+                    if (p == null) optional(enabled) { return 0 }
+                    if (p == null) return 1
+                    return p.length
+                }
+            """.trimIndent(),
+        ).manifest
+
+        assertEquals(
+            listOf(
+                "enabled" to "false",
+                "block()" to "Unit",
+                "println(it)" to "Unit",
+                "b != null" to "false",
+                """println("present")""" to "Unit",
+                "t == null" to "false",
+                """println("local").also { return@also }""" to "Unit",
+                "p == null" to "false",
+                "optional(enabled) { return 0 }" to "Unit",
+            ),
+            manifest.changes(),
+        )
+    }
+
+    @Test
     fun evaluatesTheConditionAndTheLeftOperandThatAMutantIgnores() {
         val program = compile(
             directory,

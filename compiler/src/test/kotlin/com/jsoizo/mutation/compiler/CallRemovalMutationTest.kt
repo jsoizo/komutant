@@ -82,6 +82,60 @@ class CallRemovalMutationTest {
     }
 
     @Test
+    fun keepsCallsThatPreventReadingAnUninitializedVariable() {
+        val manifest = compile(
+            directory,
+            operators = listOf("call-removal"),
+            jvm = """
+                fun save(flag: Boolean): Int {
+                    val text: String
+                    if (flag) {
+                        println("early").also { return 0 }
+                    } else {
+                        text = "abc"
+                    }
+                    return text.length
+                }
+                fun readBeforeReturn(flag: Boolean): Int {
+                    val text: String
+                    if (flag) println("early").also { return 0 } else text = "abc"
+                    println(text.length)
+                    return 1
+                }
+                fun narrowedByAssignment(flag: Boolean): Int {
+                    var text: String? = null
+                    if (flag) println("early").also { return 0 } else text = "abc"
+                    return text.length
+                }
+                fun assignedBeforeExit(flag: Boolean): Int {
+                    val text: String
+                    text = "abc"
+                    if (flag) println("safe").also { return 0 }
+                    return text.length
+                }
+                fun recheck(flag: Boolean, s: String?): Int {
+                    if (flag) println("recheck").also { return 0 }
+                    if (s == null) return 0
+                    return s.length
+                }
+                fun declaredAfterExit(flag: Boolean): Int {
+                    if (flag) println("caught").also { return 0 }
+                    try { "x".toInt() } catch (e: NumberFormatException) { return e.hashCode() }
+                    return 1
+                }
+            """.trimIndent(),
+        ).manifest
+
+        assertEquals(
+            listOf(
+                "println(text.length)", """println("safe").also { return 0 }""", """println("recheck").also { return 0 }""",
+                """println("caught").also { return 0 }""", "\"x\".toInt()",
+            ),
+            manifest.map { it.text("original") },
+        )
+    }
+
+    @Test
     fun keepsTheLastCallOfAFunctionThatNeedsAResult() {
         val manifest = compile(
             directory,

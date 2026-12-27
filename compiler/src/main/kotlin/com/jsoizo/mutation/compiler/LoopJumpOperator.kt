@@ -95,20 +95,19 @@ private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrEle
     if (!skipsRequiredCode) return false
     val skippedElements = skipped.selfAndDescendants()
     val declaredLater = skippedElements.filterIsInstance<IrVariable>().filter { it.startOffset > jump.startOffset }.map { it.symbol }
-    val assigned = skippedElements.filterIsInstance<IrSetValue>().map { it.symbol }
-        .filter { (it.owner as? IrVariable)?.initializer == null }
-    val uninitialized = (declaredLater + assigned).toSet()
-    val checked = checkedValues(skipped)
-    fun IrExpression.isChecked() = stableValue(followMutableCopies = true) in checked
+    val assigned = skippedElements.filterIsInstance<IrSetValue>().map { it.symbol }.toSet()
+    val uninitialized = assigned.filterTo(declaredLater.toMutableSet()) { (it.owner as? IrVariable)?.initializer == null }
+    val narrowed = checkedValues(skipped) + (assigned.map { listOf(it) } - narrowedValues(code))
+    fun IrExpression.isNarrowed() = stableValue(followMutableCopies = true) in narrowed
 
     return code.any { element ->
         when (element) {
             is IrGetValue -> element.symbol in uninitialized
-            is IrTypeOperatorCall -> element.operator == IrTypeOperator.IMPLICIT_CAST && element.argument.isChecked()
+            is IrTypeOperatorCall -> element.operator == IrTypeOperator.IMPLICIT_CAST && element.argument.isNarrowed()
             // The operands of a primitive comparison have no IMPLICIT_CAST
             is IrCall -> element.arguments.withIndex().any { (index, argument) ->
                 argument != null && argument.type.isMarkedNullable() &&
-                    !element.symbol.owner.parameters[index].type.isMarkedNullable() && argument.isChecked()
+                    !element.symbol.owner.parameters[index].type.isMarkedNullable() && argument.isNarrowed()
             }
             else -> false
         }
