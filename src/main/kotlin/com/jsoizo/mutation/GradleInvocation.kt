@@ -1,10 +1,12 @@
 package com.jsoizo.mutation
 
+import kotlinx.serialization.json.Json
 import org.gradle.api.Project
 import org.gradle.util.internal.NameMatcher
 import java.io.File
 
 internal const val WORKER_PROPERTY = "mutation.worker"
+internal const val FILTERS_PROPERTY = "mutation.filters"
 internal const val TARGET_PROPERTY = "mutation.target"
 internal const val RECORD_TIMES_PROPERTY = "mutation.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "mutation.failFast"
@@ -13,6 +15,7 @@ internal class GradleInvocation(
     private val gradleHome: File,
     project: Project,
     output: File,
+    filters: MutationFilters,
     private val daemonEnabled: Boolean,
 ) {
     private val rootDir = project.rootDir
@@ -37,6 +40,7 @@ internal class GradleInvocation(
         start.systemPropertiesArgs.forEach { (key, value) -> add("-D$key=$value") }
         add("-Dorg.gradle.logging.level=${start.logLevel.name.lowercase()}")
         add("-P$WORKER_PROPERTY=$workerPath")
+        add("-P$FILTERS_PROPERTY=${Json.encodeToString(filters)}")
         if (start.isOffline) add("--offline")
         start.initScripts.forEach { addAll(listOf("--init-script", it.absolutePath)) }
         start.includedBuilds.forEach { addAll(listOf("--include-build", it.absolutePath)) }

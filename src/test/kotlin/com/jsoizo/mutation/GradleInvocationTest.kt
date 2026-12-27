@@ -40,7 +40,8 @@ class GradleInvocationTest {
             setExcludedTaskNames(listOf(":shared:lint", "desktopTest", ":shared:desktopTest", "shared:desktopTest"))
         }
 
-        val invocation = GradleInvocation(gradleHome, shared, output, daemonEnabled = true)
+        val filters = MutationFilters(includedFiles = listOf("**/100%, \"quoted\"\\Logic.kt"))
+        val invocation = GradleInvocation(gradleHome, shared, output, filters, daemonEnabled = true)
 
         val command = assertIs<GradleCommand.Tooling>(
             invocation.commandFor(MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")),
@@ -61,6 +62,7 @@ class GradleInvocationTest {
                 "-Dkotlin.incremental=true",
                 "-Dorg.gradle.logging.level=info",
                 "-Pmutation.worker=:shared",
+                """-Pmutation.filters={"includedFiles":["**/100%, \"quoted\"\\Logic.kt"]}""",
                 "--offline",
                 "--init-script", File("company.gradle.kts").absolutePath,
                 "--include-build", File("included").absolutePath,
@@ -84,7 +86,7 @@ class GradleInvocationTest {
             )
         }
 
-        val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), daemonEnabled = false)
+        val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), MutationFilters(), daemonEnabled = false)
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("jvm", MutationPlatform.JVM, "jvmTest")))
 
         assertEquals(
@@ -98,7 +100,7 @@ class GradleInvocationTest {
         val gradleHome = File("Gradle home")
         val root = ProjectBuilder.builder().build()
         val rootDir = root.rootDir
-        val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/mutation"), daemonEnabled = true)
+        val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/mutation"), MutationFilters(), daemonEnabled = true)
 
         val native = assertIs<GradleCommand.Cli>(
             invocation.commandFor(MutationTarget("host", MutationPlatform.MACOS_ARM64, "hostTest")),
@@ -113,7 +115,7 @@ class GradleInvocationTest {
         for ((target, arguments) in mapOf("desktop" to jvm, "host" to native)) {
             assertFalse("--offline" in arguments)
             assertEquals(
-                listOf("-Pmutation.worker=:", "-Pmutation.target=$target"),
+                listOf("-Pmutation.worker=:", "-Pmutation.filters={}", "-Pmutation.target=$target"),
                 arguments.filter { it.startsWith("-Pmutation.") },
             )
         }
@@ -122,7 +124,7 @@ class GradleInvocationTest {
     @Test
     fun usesTheCommandLineForJvmTargetsWhenTheDaemonIsDisabled() {
         val root = ProjectBuilder.builder().build()
-        val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), daemonEnabled = false)
+        val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = false)
 
         assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")))
     }
