@@ -2,6 +2,7 @@ package com.jsoizo.mutation
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 class ResultEvaluationTest {
     private val tests = mapOf(TestCase("Boundary", "equal", skipped = false) to 1)
@@ -19,6 +20,19 @@ class ResultEvaluationTest {
             TestExecution.Error(log, Reason.GradleFailed(exitCode = 0, failedTests = 1)),
             evaluateCompletedTestRun(0, TestResults(tests, failedTests), false, setOf(1), log),
         )
+    }
+
+    @Test
+    fun recordedFailureNamesDoNotChangeWhenTheInputListChanges() {
+        val names = mutableListOf("Boundary.equal", "Boundary.different")
+        val execution = evaluateCompletedTestRun(1, TestResults(tests, names), true, setOf(1), log)
+
+        names.clear()
+
+        val verdict = assertIs<MutationVerdict.Killed>(
+            evaluateMutant(execution, baseline, 1, mutationsUnchanged = true, failFast = false),
+        )
+        assertEquals(listOf("Boundary.equal", "Boundary.different"), verdict.failedTests())
     }
 
     @Test
