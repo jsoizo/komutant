@@ -2,6 +2,7 @@ package com.jsoizo.mutation
 
 import com.jsoizo.mutation.contract.MutatorName
 import kotlinx.serialization.Serializable
+import java.util.Locale
 import kotlin.math.roundToInt
 
 internal enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
@@ -152,7 +153,16 @@ internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
     val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
     val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
     return listOf("$name: $total ${if (total == 1) "mutant" else "mutants"} to run, ${mutations.size - total} without coverage") +
-        rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" }
+        rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" } +
+        describeSlowestTests(name, testTimes)
+}
+
+private fun describeSlowestTests(name: String, times: List<TestTime>): List<String> {
+    if (times.isEmpty()) return listOf("$name: test times are not available")
+    val rows = times.sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test)).take(10)
+        .map { "%.3fs".format(Locale.ROOT, it.milliseconds / 1000.0) to it.test }
+    val timeWidth = rows.maxOf { (time) -> time.length }
+    return listOf("$name: slowest tests in the baseline") + rows.map { (time, test) -> "  ${time.padStart(timeWidth)}  $test" }
 }
 
 internal fun TargetOutcome.warnings(name: String): List<String> = when (this) {

@@ -105,6 +105,7 @@ internal sealed interface TargetPlan : TargetOutcome {
         override val baseline: BaselineResult,
         val baselineDuration: Duration,
         val changedFiles: Set<String>?,
+        val testTimes: List<TestTime>,
     ) : TargetPlan, TargetOutcome.ManifestLoaded {
         val mutations: Map<Int, Mutation> = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
             .filterValues { changedFiles == null || it.file in changedFiles }

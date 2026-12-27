@@ -73,7 +73,9 @@ class MutationPlugin : Plugin<Project> {
         register("testMutant", "Run mutation testing on the selected targets.") {
             runMutations(project, extension)
         }
-        register("planMutant", "Show how many mutants testMutant would run in each file.") { planMutations(project, extension) }
+        register("planMutant", "Show how many mutants testMutant would run in each file, and the slowest tests.") {
+            planMutations(project, extension)
+        }
     }
 
     private fun runMutations(project: Project, extension: MutationExtension) {

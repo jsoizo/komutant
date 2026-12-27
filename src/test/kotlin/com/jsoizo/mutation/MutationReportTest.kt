@@ -321,12 +321,14 @@ class MutationReportTest {
             covered: List<Mutation>,
             uncovered: List<Mutation> = emptyList(),
             baseline: BaselineResult = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet()),
+            testTimes: List<TestTime> = emptyList(),
         ): List<String> {
             val entries = (covered + uncovered).mapIndexed { index, mutation -> ManifestEntry(index + 1, mutation) }
             return TargetPlan.ManifestLoaded(
-                MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null,
+                MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null, testTimes,
             ).describe("jvm")
         }
+        val unavailable = "jvm: test times are not available"
 
         assertEquals(
             listOf(
@@ -334,19 +336,40 @@ class MutationReportTest {
                 "  115 (92%)  Price.kt",
                 "    5  (4%)  Audit.kt",
                 "    5  (4%)  Order.kt",
+                unavailable,
             ),
             plan(
                 mutations("Order.kt", 5) + mutations("Price.kt", 115) + mutations("Audit.kt", 5),
                 uncovered = mutations("Order.kt", 1) + mutations("Unused.kt", 2),
             ),
         )
-        assertEquals(listOf("jvm: 1 mutant to run, 0 without coverage", "  1 (100%)  Price.kt"), plan(mutations("Price.kt", 1)))
-        assertEquals(listOf("jvm: 0 mutants to run, 2 without coverage"), plan(emptyList(), uncovered = mutations("Unused.kt", 2)))
+        assertEquals(
+            listOf("jvm: 1 mutant to run, 0 without coverage", "  1 (100%)  Price.kt", unavailable), plan(mutations("Price.kt", 1)),
+        )
+        assertEquals(
+            listOf("jvm: 0 mutants to run, 2 without coverage", unavailable),
+            plan(emptyList(), uncovered = mutations("Unused.kt", 2)),
+        )
+        assertEquals(
+            listOf(
+                "jvm: 0 mutants to run, 0 without coverage",
+                "jvm: slowest tests in the baseline",
+                "  12.345s  Boundary.slowest",
+                "   0.050s  Boundary.a",
+                "   0.050s  Boundary.b",
+            ) + (8 downTo 2).map { "   0.00${it}s  Boundary.fast$it" },
+            plan(
+                emptyList(),
+                testTimes = (1L..8L).map { TestTime("Boundary.fast$it", it) } +
+                    listOf(TestTime("Boundary.b", 50), TestTime("Boundary.slowest", 12_345), TestTime("Boundary.a", 50)),
+            ),
+        )
         assertEquals(
             listOf("jvm baseline: ERROR (baseline tests failed)"),
             plan(
                 mutations("Price.kt", 1),
                 baseline = BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "baseline.log"),
+                testTimes = listOf(TestTime("Boundary.equal", 50)),
             ),
         )
     }

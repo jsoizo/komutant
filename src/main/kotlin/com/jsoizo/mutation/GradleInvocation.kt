@@ -6,6 +6,7 @@ import java.io.File
 
 internal const val WORKER_PROPERTY = "mutation.worker"
 internal const val TARGET_PROPERTY = "mutation.target"
+internal const val RECORD_TIMES_PROPERTY = "mutation.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "mutation.failFast"
 
 internal class GradleInvocation(

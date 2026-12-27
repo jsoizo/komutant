@@ -85,10 +85,16 @@ jvm: 142 mutants to run, 18 without coverage
   61 (43%)  src/commonMain/kotlin/domain/Price.kt
   48 (34%)  src/commonMain/kotlin/log/Formatter.kt
   33 (23%)  src/commonMain/kotlin/domain/Order.kt
+jvm: slowest tests in the baseline
+  1.204s  com.example.LargeFileTest.parsesLargeFile
+  0.310s  com.example.CsvTest.readsManyRows
 ```
 
 - The task builds the mutants and runs the baseline, but tests no mutants. It accepts the same options as `testMutant` and leaves the last report unchanged.
 - Each mutant runs the same tests, so the counts show the relative cost of each file. Mutants that time out take much longer.
+- The list shows up to 10 tests with their times in one baseline run, which can vary. A parameterized or repeated test shows the sum of its runs. Setup in `@BeforeAll` or in property initializers of the test class is not included.
+- Kotlin/Native shows no times because the Kotlin Gradle plugin does not record them reliably.
+- Use the names in `excludedTests` to [exclude slow tests](#exclude-slow-tests). Then run `planMutant` again and compare the count without coverage. Even if it is unchanged, more mutants may survive.
 
 ### Choose source files
 
@@ -136,6 +142,9 @@ mutation {
 ```
 
 Patterns follow Gradle's [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering) and apply to all targets. Start each with a package name or `*.` so Kotlin/Native can match it. Ordinary test tasks still run excluded tests. Mutations detected only by excluded tests become `SURVIVED` or `NO_COVERAGE`.
+
+- For a nested class, use `*` between the class names, as in `com.example.CsvTest*Large.readsManyRows`. The pattern then matches on all targets.
+- Exclude the whole class for Kotest specs, and with Gradle 9.3.0 for JUnit `@Nested` classes. Patterns for a single test do not match there.
 
 ### Select operators and exclude calls
 
