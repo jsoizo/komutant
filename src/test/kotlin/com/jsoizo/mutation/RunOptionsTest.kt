@@ -4,6 +4,8 @@ import org.gradle.api.GradleException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RunOptionsTest {
     private val desktop = MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")
@@ -60,16 +62,32 @@ class RunOptionsTest {
         for ((available, description) in listOf(listOf(desktop) to "[desktop (JVM)]", emptyList<MutationTarget>() to "[]")) {
             val error = assertFailsWith<GradleException> { options(platforms = { mac }, available = available) }
             assertEquals(
-                "No runnable mutation targets match mutation.platforms [MACOS_ARM64]. Available targets: $description",
+                "No runnable mutation targets match mutation.platforms [MACOS_ARM64]. Available targets: $description.",
                 error.message,
             )
         }
     }
 
     @Test
+    fun explainsWhyTheRequestedAndroidTargetIsMissing() {
+        val hint = "Add host tests."
+        val attempts = listOf(
+            { options(available = emptyList(), missingAndroidHint = hint) },
+            { options("mutation.targets" to "android", missingAndroidHint = hint) },
+            { options(platforms = { setOf(MutationPlatform.ANDROID) }, missingAndroidHint = hint) },
+        )
+        for (attempt in attempts) {
+            val message = assertFailsWith<GradleException> { attempt() }.message.orEmpty()
+            assertTrue(message.endsWith(". $hint"), message)
+        }
+        val typo = assertFailsWith<GradleException> { options("mutation.targets" to "desktpo", missingAndroidHint = hint) }
+        assertFalse(hint in typo.message.orEmpty(), typo.message)
+    }
+
+    @Test
     fun explainsInvalidOptions() {
         val cases = listOf(
-            ("mutation.targets" to "js") to "Invalid value for -Pmutation.targets: js. Available targets: [desktop, host]",
+            ("mutation.targets" to "js") to "Invalid value for -Pmutation.targets: js. Available targets: [desktop, host].",
             ("mutation.timeoutSeconds" to "abc") to
                 "Invalid value for -Pmutation.timeoutSeconds: abc. Use a positive number of seconds.",
             ("mutation.timeoutSeconds" to "0") to "Invalid value for -Pmutation.timeoutSeconds: 0. Use a positive number of seconds.",
@@ -91,8 +109,10 @@ class RunOptionsTest {
         vararg properties: Pair<String, String>,
         platforms: () -> Set<MutationPlatform> = { emptySet() },
         available: List<MutationTarget> = listOf(desktop, host),
+        missingAndroidHint: String? = null,
         commandLineNames: Set<String> = properties.map { it.first }.toSet(),
     ): RunOptions = runOptions(
-        available, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true, mapOf(*properties)::get,
+        available, missingAndroidHint, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true,
+        mapOf(*properties)::get,
     )
 }

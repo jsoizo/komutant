@@ -1,0 +1,3 @@
+android src/androidMain/kotlin/Notifications.kt:5:39 KILLED sdk >= Build.VERSION_CODES.O → sdk > Build.VERSION_CODES.O
+android src/androidMain/kotlin/Notifications.kt:7:42 NO_COVERAGE sdk >= Build.VERSION_CODES.TIRAMISU → sdk > Build.VERSION_CODES.TIRAMISU
+android src/commonMain/kotlin/Message.kt:3:49 SURVIVED text.length <= 40 → text.length < 40

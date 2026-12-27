@@ -41,6 +41,8 @@ internal class GradleInvocation(
     private val arguments = buildList {
         addAll(listOf("--project-cache-dir", output.resolve("cache").absolutePath))
         addAll(listOf("--no-build-cache", "--no-configuration-cache", "-Pkotlin.incremental=false"))
+        // The worker needs every module to find those that depend on mutated code
+        add("--no-configure-on-demand")
         start.projectProperties.filterKeys { !it.startsWith("mutation.") && it != "kotlin.incremental" }
             .forEach { (key, value) -> add("-P$key=$value") }
         start.systemPropertiesArgs.forEach { (key, value) -> add("-D$key=$value") }
@@ -57,7 +59,7 @@ internal class GradleInvocation(
         val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
         // The Tooling API ignores org.gradle.daemon=false
-        return if (target.platform == MutationPlatform.JVM && daemonEnabled) {
+        return if (target.platform.backend == Backend.JVM && daemonEnabled) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
         } else {
             GradleCommand.Cli(

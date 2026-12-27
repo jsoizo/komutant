@@ -43,6 +43,19 @@ if (scenario == "file-patterns") {
 }
 if (scenario.startsWith("fail-fast")) mutation { failFast = true }
 
+if (scenario == "fixed-output") {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {
+        destinationDirectory.set(file("build/fixed-classes"))
+    }
+}
+if (scenario == "dependent-module") {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {
+        val stamp = file("build/compiled.txt")
+        outputs.file(stamp)
+        doLast { stamp.writeText("compiled") }
+    }
+}
+
 val generateSource = tasks.register("generateSource") {
     val directory = layout.buildDirectory.dir("generated/fixture")
     outputs.dir(directory)
@@ -56,6 +69,13 @@ kotlin {
     sourceSets {
         commonMain { kotlin.srcDir(generateSource) }
         if (scenario == "compile-error") jvmMain { kotlin.srcDir("src/broken/kotlin") }
+        if (scenario == "dependent-module") {
+            jvmMain { kotlin.srcDir("src/dependentModule/kotlin") }
+            jvmTest {
+                kotlin.srcDir("src/dependentModuleTest/kotlin")
+                dependencies { implementation(project(":support")) }
+            }
+        }
         if (serialization) {
             jvmMain {
                 kotlin.srcDir("src/serialization/kotlin")
