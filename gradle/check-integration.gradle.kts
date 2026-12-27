@@ -270,6 +270,26 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
 
             val before = lastRun()
+            check(before.keys.containsAll(listOf("report.json", "report.html", "jvm/build.log", "jvm/baseline.log"))) {
+                "Expected the previous mutation report and logs in $output."
+            }
+
+            val planLogs = output.resolve("plan")
+            fileOperations.delete { delete(planLogs) }
+            Files.createSymbolicLink(planLogs.toPath(), output.toPath())
+            try {
+                val log = fixture.resolve("build/plan-symbolic-link.log")
+                val exitCode = runFixture(
+                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=verdicts"),
+                )
+                check(lastRun() == before) { "plan with a symbolic link changed the last report or its logs. See $output." }
+                check(exitCode == 1 && "Cannot write plan logs through a symbolic link" in log.readText()) {
+                    "Expected plan to refuse a symbolic link with Gradle exit 1, got exit $exitCode. See $log."
+                }
+            } finally {
+                Files.deleteIfExists(planLogs.toPath())
+            }
+
             for ((scenario, expectedExit, expectedLines) in listOf(
                 Triple(
                     "verdicts", 0,
@@ -287,7 +307,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
                         console.takeLast(30).joinToString("\n")
                 }
-                check("report.json" in before && lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
+                check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
             }
         }
 
@@ -378,6 +398,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 verifyScenario(scenario, expectedStatuses)
             }
             logger.lifecycle("Passed Gradle integration case $scenario.")
+            if (scenario == "verdicts" || scenario == "cross-target") {
+                verifyPlan()
+                logger.lifecycle("Passed Gradle integration case plan.")
+            }
         }
 
         verifyJvmModule()
@@ -385,9 +409,6 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyCompileError()
         logger.lifecycle("Passed Gradle integration case compile-error.")
-
-        verifyPlan()
-        logger.lifecycle("Passed Gradle integration case plan.")
 
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")
