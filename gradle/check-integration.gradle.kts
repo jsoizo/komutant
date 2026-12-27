@@ -3,6 +3,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 import javax.inject.Inject
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
@@ -13,6 +14,17 @@ abstract class CheckGradleIntegration : DefaultTask() {
 
     @get:Inject
     abstract val fileOperations: FileSystemOperations
+}
+
+fun mutatedFiles(buildOutput: File): List<File> {
+    fun File.isMutated(): Boolean = "com/jsoizo/mutation/runtime" in readText(Charsets.ISO_8859_1)
+    fun File.hasMutatedEntry(): Boolean = ZipFile(this).use { archive ->
+        archive.entries().asSequence().any { entry ->
+            "com/jsoizo/mutation/runtime" in archive.getInputStream(entry).readBytes().toString(Charsets.ISO_8859_1)
+        }
+    }
+    return buildOutput.walk().onEnter { it != buildOutput.resolve("mutation") }
+        .filter { it.isFile && if (it.extension == "jar") it.hasMutatedEntry() else it.isMutated() }.toList()
 }
 
 fun withSentinel(fixture: File, work: File, verify: (Process) -> Unit) {
@@ -223,6 +235,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 val workerLog = output.resolve(mutants.single { it["original"] == expressions.first().first }["log"] as String).readText()
                 requireOutcome(expectedLog.all { it in workerLog }) { "$scenario expected $expectedLog in the worker log, got:\n$workerLog" }
             }
+            val leaked = mutatedFiles(output.parentFile)
+            requireOutcome(leaked.isEmpty()) { "$scenario wrote mutated code to the normal build output: $leaked." }
             val unmatchedIncludes = log.readLines().filter { it.startsWith("No source file matches these include patterns: ") }
                 .map { it.substringAfter(": ") }
             requireOutcome(unmatchedIncludes == if (scenario == "file-patterns") listOf("**/missing/**") else emptyList<String>()) {
@@ -263,6 +277,28 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             ) {
                 "compile-error expected Gradle exit 1, a report, the compiler error and the path of the build log, got exit $exitCode.\n" +
                     console.takeLast(30).joinToString("\n")
+            }
+        }
+
+        fun verifyDependentModule() {
+            val log = fixture.resolve("build/dependent-module.log")
+            fileOperations.delete { delete(fixture.resolve("support/build")) }
+            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=dependent-module"))
+            val leaked = listOf("shared", "support").flatMap { mutatedFiles(fixture.resolve("$it/build")) }
+            val killed = "jvm src/dependentModule/kotlin/Adults.kt:3:41 KILLED" in log.readLines()
+            check(exitCode == 0 && killed && leaked.isEmpty()) {
+                "dependent-module expected Gradle exit 0, a killed mutant and no mutated code in the normal build output, " +
+                    "got exit $exitCode and mutated code in $leaked.\n" + log.readLines().takeLast(30).joinToString("\n")
+            }
+        }
+
+        fun verifyFixedOutput() {
+            val log = fixture.resolve("build/fixed-output.log")
+            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=fixed-output"))
+            val classes = fixture.resolve("shared/build/fixed-classes")
+            check(exitCode == 1 && ":shared:compileKotlinJvm would write mutated code to $classes" in log.readText() && !classes.exists()) {
+                "fixed-output expected Gradle exit 1 before the mutated code is written, got exit $exitCode.\n" +
+                    log.readLines().takeLast(30).joinToString("\n")
             }
         }
 
@@ -416,6 +452,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyCompileError()
         logger.lifecycle("Passed Gradle integration case compile-error.")
+        verifyDependentModule()
+        logger.lifecycle("Passed Gradle integration case dependent-module.")
+        verifyFixedOutput()
+        logger.lifecycle("Passed Gradle integration case fixed-output.")
 
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")

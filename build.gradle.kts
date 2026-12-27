@@ -28,7 +28,7 @@ gradlePlugin {
             implementationClass = "com.jsoizo.mutation.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
             displayName = "Kotlin mutation testing"
-            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM and macOS Arm64."
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, and macOS Arm64."
             compatibility {
                 features {
                     configurationCache = false
@@ -115,45 +115,50 @@ tasks.register("publishLocalPlugins") {
     dependsOn("publishAllPublicationsToSampleRepository", ":compiler:publishAllPublicationsToCompilerRepository")
 }
 
-tasks.register<Exec>("testMutant") {
-    group = "verification"
-    description = "Publish both plugins locally and run the KMP sample."
-    dependsOn("publishLocalPlugins")
-    commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", "sample", "testMutant")
-    if (gradle.startParameter.isOffline) args("--offline")
-    listOf(
-        "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "mutation.diffBase",
-        "sample.kotlinVersion",
-    ).forEach { key ->
-        providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
+fun registerSample(directory: String, name: String, runTask: String, checkTask: String) {
+    tasks.register<Exec>(runTask) {
+        group = "verification"
+        description = "Publish both plugins locally and run the $name sample."
+        dependsOn("publishLocalPlugins")
+        commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", directory, "testMutant")
+        if (gradle.startParameter.isOffline) args("--offline")
+        listOf(
+            "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "mutation.diffBase",
+            "sample.kotlinVersion",
+        ).forEach { key ->
+            providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
+        }
     }
-}
 
-tasks.register("checkSample") {
-    group = "verification"
-    description = "Run the KMP sample and compare its mutation results with sample/expected-results.txt."
-    dependsOn("testMutant")
-    val expectedFile = file("sample/expected-results.txt")
-    val reportFile = file("sample/build/mutation/report.json")
-    val requested = providers.gradleProperty("mutation.targets").orNull?.split(',')?.map(String::trim)
-    doLast {
-        val results = (JsonSlurper().parse(reportFile) as Map<*, *>)["targets"] as Map<*, *>
-        val actual = results.flatMap { (target, result) ->
-            ((result as Map<*, *>)["mutants"] as List<*>).map { mutant ->
-                val fields = mutant as Map<*, *>
-                val change = "${fields["original"]} → ${fields["replacement"]}".replace("\n", "\\n")
-                "$target ${fields["file"]}:${fields["line"]}:${fields["column"]} ${fields["status"]} $change"
+    tasks.register(checkTask) {
+        group = "verification"
+        description = "Run the $name sample and compare its mutation results with $directory/expected-results.txt."
+        dependsOn(runTask)
+        val expectedFile = file("$directory/expected-results.txt")
+        val reportFile = file("$directory/build/mutation/report.json")
+        val requested = providers.gradleProperty("mutation.targets").orNull?.split(',')?.map(String::trim)
+        doLast {
+            val results = (JsonSlurper().parse(reportFile) as Map<*, *>)["targets"] as Map<*, *>
+            val actual = results.flatMap { (target, result) ->
+                ((result as Map<*, *>)["mutants"] as List<*>).map { mutant ->
+                    val fields = mutant as Map<*, *>
+                    val change = "${fields["original"]} → ${fields["replacement"]}".replace("\n", "\\n")
+                    "$target ${fields["file"]}:${fields["line"]}:${fields["column"]} ${fields["status"]} $change"
+                }
+            }.sorted()
+            val targets = requested ?: results.keys
+            val expected = expectedFile.readLines().filter { it.substringBefore(' ') in targets }.sorted()
+            if (actual.isEmpty() || actual != expected) {
+                throw GradleException(
+                    (listOf("Sample results differ from $expectedFile", "Expected:") + expected + "Actual:" + actual)
+                        .joinToString("\n")
+                )
             }
-        }.sorted()
-        val targets = requested ?: results.keys
-        val expected = expectedFile.readLines().filter { it.substringBefore(' ') in targets }.sorted()
-        if (actual.isEmpty() || actual != expected) {
-            throw GradleException(
-                (listOf("Sample results differ from $expectedFile", "Expected:") + expected + "Actual:" + actual)
-                    .joinToString("\n")
-            )
         }
     }
 }
+
+registerSample("sample", "KMP", runTask = "testMutant", checkTask = "checkSample")
+registerSample("sample-android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
 
 apply(from = "gradle/check-integration.gradle.kts")

@@ -56,6 +56,7 @@ class GradleInvocationTest {
                 "--no-build-cache",
                 "--no-configuration-cache",
                 "-Pkotlin.incremental=false",
+                "--no-configure-on-demand",
                 "-Psample.kotlinVersion=2.3.21",
                 "-Pmutation=spaces = kept",
                 "-Dmutation.example=also kept",

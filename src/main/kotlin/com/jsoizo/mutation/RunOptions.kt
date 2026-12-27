@@ -19,13 +19,14 @@ internal data class RunOptions(
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
-    mutationTargets(project), extension.platforms::get, project.gradle.startParameter.projectProperties.keys,
-    extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
+    mutationTargets(project), missingAndroidTests(project), extension.platforms::get,
+    project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
 ) { project.providers.gradleProperty(it).orNull }
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
 internal fun runOptions(
     available: List<MutationTarget>,
+    missingAndroidHint: String?,
     configuredPlatforms: () -> Set<MutationPlatform>,
     commandLineNames: Set<String>,
     baselineTimeoutByDefault: Int,
@@ -34,6 +35,9 @@ internal fun runOptions(
 ): RunOptions {
     fun invalid(name: String, expected: String): Nothing =
         throw GradleException("Invalid value for -P$name: ${property(name)}. $expected")
+
+    fun withAndroidHint(message: String, androidRequested: Boolean): String =
+        listOfNotNull(message, missingAndroidHint.takeIf { androidRequested }).joinToString(" ")
 
     fun seconds(name: String): Int? = property(name)?.let { value ->
         value.toIntOrNull()?.takeIf { it > 0 } ?: invalid(name, POSITIVE_SECONDS)
@@ -46,19 +50,24 @@ internal fun runOptions(
     val selection = property(TARGETS_PROPERTY)?.split(',')?.map(String::trim)
     val platforms = if (selection == null) configuredPlatforms() else emptySet()
     if (available.isEmpty() && platforms.isEmpty()) {
-        throw GradleException("No supported mutation target can run on this host.")
+        throw GradleException(withAndroidHint("No supported mutation target can run on this host.", androidRequested = true))
     }
     val targets = when {
         selection != null -> {
             val names = available.map { it.name }
-            if (!names.containsAll(selection)) invalid(TARGETS_PROPERTY, "Available targets: $names")
+            if (!names.containsAll(selection)) {
+                invalid(TARGETS_PROPERTY, withAndroidHint("Available targets: $names.", androidRequested = ANDROID_TARGET in selection))
+            }
             available.filter { it.name in selection }
         }
         platforms.isEmpty() -> available
         else -> available.filter { it.platform in platforms }.ifEmpty {
             val availableTargets = available.map { "${it.name} (${it.platform})" }
             throw GradleException(
-                "No runnable mutation targets match mutation.platforms ${platforms.sorted()}. Available targets: $availableTargets",
+                withAndroidHint(
+                    "No runnable mutation targets match mutation.platforms ${platforms.sorted()}. Available targets: $availableTargets.",
+                    androidRequested = MutationPlatform.ANDROID in platforms,
+                ),
             )
         }
     }

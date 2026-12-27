@@ -2,8 +2,13 @@ package com.jsoizo.mutation
 
 import com.jsoizo.mutation.contract.CompilerOption
 import kotlinx.serialization.json.Json
+import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.Task
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.file.FileCollection
+import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.testing.AbstractTestTask
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
@@ -13,17 +18,23 @@ import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
 internal fun configureWorker(project: Project) {
+    val buildRoot = project.layout.buildDirectory.get().asFile
+    val work = buildRoot.resolve("mutation/work")
+    project.layout.buildDirectory.set(work)
+    redirectDependentModules(project, work)
+    // An Android plugin applied after this one creates its test task in a later afterEvaluate action
+    project.afterEvaluate { configureMutationTasks(project, buildRoot, work) }
+}
+
+private fun configureMutationTasks(project: Project, buildRoot: File, work: File) {
     val targetName = project.property(TARGET_PROPERTY)
     val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
     val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
-    val buildRoot = project.layout.buildDirectory.get().asFile
-    val work = buildRoot.resolve("mutation/work")
     val files = MutationFiles(work, mutationTarget.name)
     val invocation = InvocationFiles(File(project.providers.gradleProperty(INVOCATION_DIR_PROPERTY).get()))
-    project.layout.buildDirectory.set(work)
     daemonPidFile(invocation.hits).writeText(ProcessHandle.current().pid().toString())
 
-    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, files, compilerPlugin(project), filters)
+    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, work, files, compilerPlugin(project), filters)
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
     testTask.configure { task ->
         task.configureMutationTest(invocation, filters.excludedTests)
@@ -38,6 +49,7 @@ private fun Project.configureMutationCompilation(
     mutationTarget: MutationTarget,
     kotlinTarget: KotlinTarget,
     buildRoot: File,
+    work: File,
     files: MutationFiles,
     compilerPlugin: FileCollection,
     filters: MutationFilters,
@@ -55,7 +67,7 @@ private fun Project.configureMutationCompilation(
             jar.copyTo(compiler, overwrite = true)
             ZipFile(jar).use { archive ->
                 archive.extractRuntime("common.kt", runtime.resolve("Select.kt"))
-                archive.extractRuntime(mutationTarget.platform.runtimeSource, runtime.resolve("Env.kt"))
+                archive.extractRuntime(mutationTarget.platform.backend.runtimeSource, runtime.resolve("Env.kt"))
             }
         }
     }
@@ -77,14 +89,52 @@ private fun Project.configureMutationCompilation(
     }
     // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and
     // serialization copies code into generated functions, so both must run after the mutants are embedded.
-    when (mutationTarget.platform) {
-        MutationPlatform.JVM -> tasks.named(compilation.compileKotlinTaskName, KotlinJvmCompile::class.java).configure { task ->
+    when (mutationTarget.platform.backend) {
+        Backend.JVM -> tasks.named(compilation.compileKotlinTaskName, KotlinJvmCompile::class.java).configure { task ->
             task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
         }
-        MutationPlatform.MACOS_ARM64 -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
+        Backend.NATIVE -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
         }
     }
+    checkMutatedCodeStaysIn(work, compilation.compileTaskProvider)
+}
+
+/** Modules that depend on [project] compile against mutated code, so their output must not reach their normal build directory. */
+private fun redirectDependentModules(project: Project, work: File) {
+    project.gradle.projectsEvaluated {
+        val dependencies = project.rootProject.allprojects.associateWith { module ->
+            module.configurations.flatMap { it.dependencies.withType(ProjectDependency::class.java) }.map { it.path }.toSet()
+        }
+        val dependents = generateSequence(setOf(project)) { found ->
+            dependencies.filterValues { paths -> found.any { it.path in paths } }.keys.let { (found + it).takeIf { all -> all != found } }
+        }.last() - project
+        for (module in dependents) {
+            module.layout.buildDirectory.set(work.resolve("modules/${module.path.removePrefix(":").replace(':', '/')}"))
+        }
+    }
+}
+
+private fun Project.checkMutatedCodeStaysIn(work: File, compileTask: TaskProvider<out Task>) {
+    gradle.taskGraph.whenReady { graph ->
+        val mutated = graph.allTasks.fold(setOf(compileTask.get())) { found, task ->
+            if (graph.getDependencies(task).any(found::contains)) found + task else found
+        }
+        val outside = mutated.filter { task -> task.codeOutput()?.startsWith(work) == false }
+        if (outside.isNotEmpty()) {
+            throw GradleException(
+                outside.joinToString(" ") { "${it.path} would write mutated code to ${it.codeOutput()}." } +
+                    " Set the output inside layout.buildDirectory with a provider, so that mutation testing can redirect it.",
+            )
+        }
+    }
+}
+
+private fun Task.codeOutput(): File? = when (this) {
+    is KotlinJvmCompile -> destinationDirectory.get().asFile
+    is KotlinNativeCompile -> outputFile.get()
+    is AbstractArchiveTask -> archiveFile.get().asFile
+    else -> null
 }
 
 private fun ZipFile.extractRuntime(name: String, destination: File) {

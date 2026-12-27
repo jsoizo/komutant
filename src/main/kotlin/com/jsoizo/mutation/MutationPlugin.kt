@@ -135,7 +135,10 @@ class MutationPlugin : Plugin<Project> {
         val options = runOptions(project, extension)
         val filters = extension.resolveFilters()
         if (options.skippedPlatforms.isNotEmpty()) {
-            project.logger.warn("Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}")
+            val hint = missingAndroidTests(project).takeIf { MutationPlatform.ANDROID in options.skippedPlatforms }
+            project.logger.warn(
+                "Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}" + hint?.let { ". $it" }.orEmpty(),
+            )
         }
         val requestedTargets = options.targets.map { it.name }
         val diff = options.diffBase?.let { sourceDiff(project, it) }

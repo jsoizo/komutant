@@ -61,6 +61,11 @@ jobs:
       - name: Run unit tests and check the JVM sample
         run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pmutation.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
 
+      # Android Gradle plugin 9.5 needs Gradle 9.6 or later
+      - name: Check the Android sample
+        if: matrix.gradle == '9.9.4' && matrix.java == 25
+        run: gradle checkAndroidSample -Psample.kotlinVersion=${{ matrix.kotlin }}
+
       - name: Check multi-project Gradle integration
         if: matrix.java == 17
         run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}
