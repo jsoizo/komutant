@@ -66,6 +66,10 @@ jobs:
         if: matrix.gradle == '9.9.4' && matrix.java == 25
         run: gradle checkAndroidSample -Psample.kotlinVersion=${{ matrix.kotlin }}
 
+      - name: Check the Android sample with Android Gradle plugin 8
+        if: matrix.gradle == '9.3.0'
+        run: gradle checkAndroidSample -Psample.kotlinVersion=${{ matrix.kotlin }} -Psample.agpVersion=8.13.2
+
       - name: Check Android host test isolation and reuse
         if: matrix.kotlin == '2.5.0' && matrix.java == 25
         working-directory: sample-android
