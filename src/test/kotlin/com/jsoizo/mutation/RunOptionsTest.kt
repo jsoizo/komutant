@@ -6,14 +6,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class RunOptionsTest {
-    private val desktop = MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")
-    private val host = MutationTarget("host", MutationRuntime.MACOS_ARM64, "hostTest")
+    private val desktop = MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")
+    private val host = MutationTarget("host", MutationPlatform.MACOS_ARM64, "hostTest")
 
     @Test
     fun readsTheOptionsAndFallsBackToTheBuildScript() {
         assertEquals(
             RunOptions(
-                listOf(host), baselineTimeoutSeconds = 1200, fixedMutantTimeoutSeconds = 60, failFast = false, diffBase = "origin/main",
+                listOf(host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 1200,
+                fixedMutantTimeoutSeconds = 60, failFast = false, diffBase = "origin/main",
             ),
             options(
                 "mutation.targets" to " host ", "mutation.baselineTimeoutSeconds" to "1200",
@@ -22,10 +23,47 @@ class RunOptionsTest {
         )
         assertEquals(
             RunOptions(
-                listOf(desktop, host), baselineTimeoutSeconds = 300, fixedMutantTimeoutSeconds = null, failFast = true, diffBase = null,
+                listOf(desktop, host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 300,
+                fixedMutantTimeoutSeconds = null, failFast = true, diffBase = null,
             ),
             options("sample" to "1"),
         )
+    }
+
+    @Test
+    fun selectsCustomNamedTargetsByPlatform() {
+        assertEquals(listOf(desktop), options(platforms = { setOf(MutationPlatform.JVM) }).targets)
+        assertEquals(listOf(host), options(platforms = { setOf(MutationPlatform.MACOS_ARM64) }).targets)
+
+        val both = setOf(MutationPlatform.MACOS_ARM64, MutationPlatform.JVM)
+        assertEquals(listOf(desktop, host), options(platforms = { both }).targets)
+        val partial = options(platforms = { both }, available = listOf(desktop))
+        assertEquals(listOf(desktop), partial.targets)
+        assertEquals(setOf(MutationPlatform.MACOS_ARM64), partial.skippedPlatforms)
+    }
+
+    @Test
+    fun targetNamesSkipThePlatformProviderForEitherPropertySource() {
+        val property = "mutation.targets" to "host"
+        val missingPlatforms = { error("No platform value") }
+
+        for (commandLineNames in listOf(setOf(property.first), emptySet())) {
+            val result = options(property, platforms = missingPlatforms, commandLineNames = commandLineNames)
+            assertEquals(listOf(host), result.targets)
+            assertEquals(emptySet(), result.skippedPlatforms)
+        }
+    }
+
+    @Test
+    fun explainsWhenNoRunnableTargetsMatchThePlatforms() {
+        val mac = setOf(MutationPlatform.MACOS_ARM64)
+        for ((available, description) in listOf(listOf(desktop) to "[desktop (JVM)]", emptyList<MutationTarget>() to "[]")) {
+            val error = assertFailsWith<GradleException> { options(platforms = { mac }, available = available) }
+            assertEquals(
+                "No runnable mutation targets match mutation.platforms [MACOS_ARM64]. Available targets: $description",
+                error.message,
+            )
+        }
     }
 
     @Test
@@ -49,8 +87,12 @@ class RunOptionsTest {
         }
     }
 
-    private fun options(vararg properties: Pair<String, String>): RunOptions =
-        mapOf(*properties).let {
-            runOptions(listOf(desktop, host), it.keys, baselineTimeoutByDefault = 300, failFastByDefault = true, it::get)
-        }
+    private fun options(
+        vararg properties: Pair<String, String>,
+        platforms: () -> Set<MutationPlatform> = { emptySet() },
+        available: List<MutationTarget> = listOf(desktop, host),
+        commandLineNames: Set<String> = properties.map { it.first }.toSet(),
+    ): RunOptions = runOptions(
+        available, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true, mapOf(*properties)::get,
+    )
 }

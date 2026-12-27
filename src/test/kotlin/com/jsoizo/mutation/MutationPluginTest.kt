@@ -23,9 +23,12 @@ class MutationPluginTest {
             linuxArm64("arm")
             jvm("desktop")
             linuxX64("jvm")
+            macosArm64("workstation")
         }
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.platforms.add(MutationPlatform.JVM)
 
-        assertEquals(listOf(MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")), mutationTargets(project))
+        assertEquals(listOf(MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")), runOptions(project, extension).targets)
     }
 
     @Test
@@ -55,7 +58,7 @@ class MutationPluginTest {
         val project = project("org.jetbrains.kotlin.jvm")
 
         assertTrue(project.tasks.getByName("testMutant").enabled)
-        assertEquals(listOf(MutationTarget("jvm", MutationRuntime.JVM, "test")), mutationTargets(project))
+        assertEquals(listOf(MutationTarget("jvm", MutationPlatform.JVM, "test")), mutationTargets(project))
     }
 
     @Test

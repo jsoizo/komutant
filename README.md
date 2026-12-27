@@ -56,6 +56,24 @@ The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair
 4. Add `mavenLocal()` to dependency repositories so `testMutant` can resolve the compiler plugin.
 5. Run `./gradlew testMutant`. For a `shared` subproject, run `./gradlew :shared:testMutant`. Find `report.html` and `report.json` in the module's `build/mutation/` directory.
 
+### Choose platforms
+
+By default, `testMutant` and `planMutant` use every supported target that can run on the current host. Set `platforms` in the module's `build.gradle.kts` to restrict both tasks to specific platforms.
+
+```kotlin
+import com.jsoizo.mutation.MutationPlatform
+
+mutation {
+    platforms.add(MutationPlatform.JVM)
+}
+```
+
+`MutationPlatform.JVM` selects all JVM targets, including custom names such as `jvm("desktop")`. Use `MutationPlatform.MACOS_ARM64` for macOS Arm64 targets, which run on Apple Silicon. If some selected platforms have no runnable target in the module, the task logs which platforms it skips. If none has a runnable target, the task fails.
+
+For Kotlin/Native test availability by target and host, see the **Running tests** column in [Kotlin/Native supported targets and hosts](https://kotlinlang.org/docs/native-target-support.html#target-tiers).
+
+To select exact target names for a run, pass `-Pmutation.targets=desktop,macosArm64`. The task uses these names without reading `platforms`. Each name must identify a supported target that can run on the current host.
+
 ### Preview a run
 
 See how many mutants would run in each file before you start a long run:

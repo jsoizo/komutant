@@ -47,7 +47,7 @@ internal class GradleInvocation(
         val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
         // The Tooling API ignores org.gradle.daemon=false
-        return if (target.runtime == MutationRuntime.JVM && daemonEnabled) {
+        return if (target.platform == MutationPlatform.JVM && daemonEnabled) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
         } else {
             GradleCommand.Cli(

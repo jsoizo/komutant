@@ -53,7 +53,7 @@ private fun Project.configureMutationCompilation(
             jar.copyTo(compiler, overwrite = true)
             ZipFile(jar).use { archive ->
                 archive.extractRuntime("common.kt", runtime.resolve("Select.kt"))
-                archive.extractRuntime(mutationTarget.runtime.source, runtime.resolve("Env.kt"))
+                archive.extractRuntime(mutationTarget.platform.runtimeSource, runtime.resolve("Env.kt"))
             }
         }
     }
@@ -75,11 +75,11 @@ private fun Project.configureMutationCompilation(
     }
     // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and
     // serialization copies code into generated functions, so both must run after the mutants are embedded.
-    when (mutationTarget.runtime) {
-        MutationRuntime.JVM -> tasks.named(compilation.compileKotlinTaskName, KotlinJvmCompile::class.java).configure { task ->
+    when (mutationTarget.platform) {
+        MutationPlatform.JVM -> tasks.named(compilation.compileKotlinTaskName, KotlinJvmCompile::class.java).configure { task ->
             task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
         }
-        MutationRuntime.MACOS_ARM64 -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
+        MutationPlatform.MACOS_ARM64 -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
         }
     }
