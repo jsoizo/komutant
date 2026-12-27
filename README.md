@@ -1,6 +1,6 @@
 # Kotlin Mutation
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether JVM tests, Android host tests, and macOS Arm64 tests detect each mutation.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether JVM tests, Android host tests, and tests on macOS Arm64 and the iOS simulator detect each mutation.
 
 <a name="mutations"></a>
 
@@ -20,6 +20,8 @@ Open `sample/build/mutation/report.html`. On Apple Silicon, change `fitsCarryOn(
 
 For Android host tests, run `./gradlew testMutantAndroid`. It needs the Android SDK, but no emulator or device. Open `sample-android/build/mutation/report.html`.
 
+For the iOS simulator, run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `sample-ios/build/mutation/report.html`.
+
 ## Use the plugin in your project
 
 Install this snapshot from source to `mavenLocal()`. For other build tools, see [how to use the compiler plugin directly](docs/compiler-plugin.md).
@@ -29,7 +31,7 @@ Install this snapshot from source to `mavenLocal()`. For other build tools, see 
 | 2.3.10, 2.4.10, 2.4.21, 2.5.0 | 9.9.4 |
 | 2.3.21 | 9.3.0 |
 
-The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair on the JVM, tests Android host tests with Android Gradle plugin 9.5.3 on every version but Kotlin 2.3.21, and tests Kotlin 2.3.21, 2.4.21, and 2.5.0 on macOS Arm64.
+The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair on the JVM, tests Android host tests with Android Gradle plugin 9.5.3 on every version but Kotlin 2.3.21, and tests Kotlin 2.3.21, 2.4.21, and 2.5.0 on macOS Arm64 and the iOS simulator.
 
 1. In this repository, run `./gradlew :publishToMavenLocal :compiler:publishToMavenLocal`.
 2. Add `mavenLocal()` to `pluginManagement.repositories` in `settings.gradle.kts`:
@@ -70,7 +72,7 @@ mutation {
 }
 ```
 
-`MutationPlatform.JVM` selects all JVM targets, including custom names such as `jvm("desktop")`. Use `MutationPlatform.ANDROID` for [Android host tests](#test-android-code) and `MutationPlatform.MACOS_ARM64` for macOS Arm64 targets, which run on Apple Silicon. If some selected platforms have no runnable target in the module, the task logs which platforms it skips. If none has a runnable target, the task fails.
+`MutationPlatform.JVM` selects all JVM targets, including custom names such as `jvm("desktop")`. Use `MutationPlatform.ANDROID` for [Android host tests](#test-android-code) and `MutationPlatform.MACOS_ARM64` for macOS Arm64 targets. Use `MutationPlatform.IOS_SIMULATOR_ARM64` for [`iosSimulatorArm64` targets](#test-ios-code). Both Native platforms run only on Apple Silicon. If some selected platforms have no runnable target in the module, the task logs which platforms it skips. If none has a runnable target, the task fails.
 
 For Kotlin/Native test availability by target and host, see the **Running tests** column in [Kotlin/Native supported targets and hosts](https://kotlinlang.org/docs/native-target-support.html#target-tiers).
 
@@ -95,6 +97,18 @@ kotlin {
 Android Gradle plugin 9.5 needs Gradle 9.6 or later. Version 8.13 also works, but not with Gradle 9.6 or later.
 
 Modules that combine `com.android.library` with `androidTarget()` are not supported. Neither are tests that run on an emulator or device.
+
+### Test iOS code
+
+The plugin runs mutations against the tests of an `iosSimulatorArm64` target:
+
+```sh
+./gradlew :shared:testMutant -Pmutation.targets=iosSimulatorArm64
+```
+
+The tests need Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device. You do not need to boot the device. If the runtime is missing, install it with `xcodebuild -downloadPlatform iOS`. If `xcrun simctl list devices available` shows no device, add one in Xcode under **Window > Devices and Simulators**.
+
+Because `testMutant` uses every target by default, it fails if the module has this target but the Mac has no simulator. To leave the target out, [choose platforms](#choose-platforms).
 
 ### Preview a run
 
@@ -268,7 +282,7 @@ https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.
 
 ## Limitations
 
-- JVM, Android host test, and macOS Arm64 targets only.
+- JVM, Android host test, macOS Arm64, and `iosSimulatorArm64` targets only.
 - Unix hosts only.
 - Run only one `testMutant` or `planMutant` at a time per checkout. Avoid editing the module during a run. The plugin may miss changes that leave mutation sites unchanged, such as edits to tests.
 

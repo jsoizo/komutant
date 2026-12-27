@@ -235,6 +235,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 val workerLog = output.resolve(mutants.single { it["original"] == expressions.first().first }["log"] as String).readText()
                 requireOutcome(expectedLog.all { it in workerLog }) { "$scenario expected $expectedLog in the worker log, got:\n$workerLog" }
             }
+            if (scenario == "failing-finalizer") {
+                val console = log.readLines()
+                requireOutcome(
+                    console.any { it.startsWith("Execution failed for task ':shared:cleanupFixture'") } &&
+                        "Baseline log: ${output.resolve("jvm/baseline.log")}" in console,
+                ) { "$scenario expected the cause of the failure and the path of the baseline log." }
+            }
             val leaked = mutatedFiles(output.parentFile)
             requireOutcome(leaked.isEmpty()) { "$scenario wrote mutated code to the normal build output: $leaked." }
             val unmatchedIncludes = log.readLines().filter { it.startsWith("No source file matches these include patterns: ") }

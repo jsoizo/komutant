@@ -28,7 +28,7 @@ gradlePlugin {
             implementationClass = "com.jsoizo.mutation.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
             displayName = "Kotlin mutation testing"
-            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, and macOS Arm64."
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, macOS Arm64, and the iOS simulator."
             compatibility {
                 features {
                     configurationCache = false
@@ -160,5 +160,6 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
 
 registerSample("sample", "KMP", runTask = "testMutant", checkTask = "checkSample")
 registerSample("sample-android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
+registerSample("sample-ios", "iOS", runTask = "testMutantIos", checkTask = "checkIosSample")
 
 apply(from = "gradle/check-integration.gradle.kts")

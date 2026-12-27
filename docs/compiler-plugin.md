@@ -7,7 +7,7 @@ Extract both runtime sources from the JAR into the build directory and compile t
 | Target | Entries under `com/jsoizo/mutation/runtime/` |
 | --- | --- |
 | JVM, Android host tests | `common.kt`, `jvm.kt` |
-| macOS Arm64 | `common.kt`, `macosArm64.kt` |
+| macOS Arm64, iOS simulator Arm64 | `common.kt`, `native.kt` |
 
 Pass absolute paths in the compiler options:
 
