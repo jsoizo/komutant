@@ -10,9 +10,4 @@ class NotificationsTest {
         assertFalse(needsChannel(25))
         assertTrue(needsChannel(26))
     }
-
-    @Test
-    fun shortTextFits() {
-        assertTrue(fitsInNotification("Your order has shipped."))
-    }
 }

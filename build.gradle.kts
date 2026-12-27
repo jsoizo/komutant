@@ -73,6 +73,7 @@ configurations.shadowRuntimeElements { extendsFrom(configurations.implementation
 dependencies {
     bundled(project(":contract"))
     bundled(libs.kotlinx.html)
+    compileOnly(gradleKotlinDsl())
     compileOnly(libs.kotlin.gradle.plugin)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlin.gradle.plugin)

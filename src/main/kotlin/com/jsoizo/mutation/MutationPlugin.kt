@@ -49,6 +49,7 @@ class MutationPlugin : Plugin<Project> {
             extension.platforms, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
+        extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
         extension.baselineTimeoutSeconds.convention(900)
         for (kotlinPlugin in listOf("org.jetbrains.kotlin.multiplatform", "org.jetbrains.kotlin.jvm")) {
@@ -58,7 +59,10 @@ class MutationPlugin : Plugin<Project> {
 
     private fun registerTasks(project: Project, extension: MutationExtension) {
         val worker = project.findProperty(WORKER_PROPERTY)
-        if (worker == project.path) project.afterEvaluate { configureWorker(project) }
+        if (worker == project.path) {
+            if (project.hasProperty(CREATE_HOST_TEST_PROPERTY)) configureAndroidHostTests(project)
+            project.afterEvaluate { configureWorker(project) }
+        }
         val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
             it.maxParallelUsages.set(1)
         }

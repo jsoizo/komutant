@@ -1,3 +1,5 @@
+import com.jsoizo.mutation.MutationPlatform
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     // Before the Android plugin, to check that the order does not matter
@@ -5,24 +7,23 @@ plugins {
     alias(libs.plugins.android.kmp.library)
 }
 
-repositories {
-    exclusiveContent {
-        forRepository { maven { url = uri(rootDir.resolve("../build/compiler-repo")) } }
-        filter { includeModuleByRegex("""com\.jsoizo""", "kotlin-mutation-compiler-.*") }
-    }
-    google()
-    mavenCentral()
-}
-
 kotlin {
+    jvm()
     android {
         namespace = "sample"
         compileSdk = 36
         minSdk = 24
-        withHostTest {}
     }
 
     sourceSets {
-        getByName("androidHostTest").dependencies { implementation(kotlin("test-junit")) }
+        commonTest.dependencies { implementation(kotlin("test")) }
+        configureEach {
+            if (name == "androidHostTest") dependencies { implementation(kotlin("test-junit")) }
+        }
     }
+}
+
+mutation {
+    enableAndroidHostTests.set(true)
+    platforms.add(MutationPlatform.ANDROID)
 }

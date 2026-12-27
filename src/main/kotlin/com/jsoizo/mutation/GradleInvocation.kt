@@ -7,6 +7,7 @@ import java.io.File
 
 internal const val WORKER_PROPERTY = "mutation.worker"
 internal const val FILTERS_PROPERTY = "mutation.filters"
+internal const val CREATE_HOST_TEST_PROPERTY = "mutation.createAndroidHostTest"
 internal const val TARGET_PROPERTY = "mutation.target"
 internal const val RECORD_TIMES_PROPERTY = "mutation.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "mutation.failFast"
@@ -56,8 +57,12 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
-        val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" +
-            (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
+        val buildArguments = buildList {
+            addAll(arguments)
+            add("-P$TARGET_PROPERTY=${target.name}")
+            if (target.createAndroidHostTest) add("-P$CREATE_HOST_TEST_PROPERTY")
+            for (task in excludedTasks - testTask) addAll(listOf("--exclude-task", task))
+        }
         // The Tooling API ignores org.gradle.daemon=false
         return if (target.platform.backend == Backend.JVM && daemonEnabled) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
