@@ -265,6 +265,32 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
+        fun verifyPlan() {
+            fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
+                .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
+
+            val before = lastRun()
+            for ((scenario, expectedExit, expectedLines) in listOf(
+                Triple(
+                    "verdicts", 0,
+                    listOf("jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt"),
+                ),
+                Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
+                Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
+            )) {
+                val log = fixture.resolve("build/plan-$scenario.log")
+                val exitCode = runFixture(
+                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=$scenario"),
+                )
+                val console = log.readLines()
+                check(exitCode == expectedExit && console.containsAll(expectedLines)) {
+                    "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
+                        console.takeLast(30).joinToString("\n")
+                }
+                check("report.json" in before && lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
+            }
+        }
+
         fun verifyDiffBase() {
             val project = diffFixture.resolve("integration-test")
             // Unlike File.deleteRecursively, this does not follow the links below
@@ -359,6 +385,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyCompileError()
         logger.lifecycle("Passed Gradle integration case compile-error.")
+
+        verifyPlan()
+        logger.lifecycle("Passed Gradle integration case plan.")
 
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")

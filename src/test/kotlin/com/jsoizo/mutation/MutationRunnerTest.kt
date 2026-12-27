@@ -51,6 +51,19 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun plansTheCoveredMutantsWithoutTestingThem() {
+        for ((changedFiles, covered) in listOf(null to listOf(1, 2), setOf("Logic.kt") to listOf(2))) {
+            directory.resolve("invocations.txt").delete()
+            val runner = runner(listOf("twoFiles", "pass", "fail", "fail", "pass"), changedFiles = changedFiles)
+
+            val plan = assertIs<TargetPlan.ManifestLoaded>(runner.plan())
+
+            assertEquals(covered, plan.mutationsToRun.keys.toList())
+            assertEquals(listOf("build", "0"), invocations())
+        }
+    }
+
+    @Test
     fun runsTheBaselineEvenIfNoChangedFileHasMutants() {
         for ((baseline, failed) in listOf("pass" to false, "fail" to true)) {
             directory.resolve("invocations.txt").delete()
@@ -402,19 +415,26 @@ class MutationRunnerTest {
         timeout: Int? = 10,
         failFast: Boolean = false,
         changedFiles: Set<String>? = null,
-    ): TargetResult {
+    ): TargetResult =
+        runner(listOf(build, baseline, first, second, finalBaseline), baselineTimeout, timeout, failFast, changedFiles).run()
+
+    private fun runner(
+        behaviors: List<String>,
+        baselineTimeout: Int = 10,
+        timeout: Int? = 10,
+        failFast: Boolean = false,
+        changedFiles: Set<String>? = null,
+    ): MutationRunner {
         val java = File(System.getProperty("java.home"), "bin/java")
         val classpath = listOf(RunnerTestProcess::class.java, Unit::class.java).joinToString(File.pathSeparator) {
             File(it.protectionDomain.codeSource.location.toURI()).path
         }
-        val command = listOf(
-            java.path, "-cp", classpath, RunnerTestProcess::class.java.name, directory.path, build, baseline, first, second, finalBaseline,
-        )
+        val command = listOf(java.path, "-cp", classpath, RunnerTestProcess::class.java.name, directory.path) + behaviors
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
             changedFiles,
-        ).run()
+        )
     }
 
     private fun invocations(): List<String> = directory.resolve("invocations.txt").readLines()

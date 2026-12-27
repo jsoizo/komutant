@@ -41,10 +41,12 @@ class MutationPluginTest {
     }
 
     @Test
-    fun registersTheTaskInWorkerBuildsWithoutRunningIt() {
-        assertTrue(multiplatformProject().tasks.getByName("testMutant").enabled)
-        for (worker in listOf(":", ":other")) {
-            assertFalse(multiplatformProject(worker).tasks.getByName("testMutant").enabled, worker)
+    fun registersTheTasksInWorkerBuildsWithoutRunningThem() {
+        for (task in listOf("testMutant", "planMutant")) {
+            assertTrue(multiplatformProject().tasks.getByName(task).enabled, task)
+            for (worker in listOf(":", ":other")) {
+                assertFalse(multiplatformProject(worker).tasks.getByName(task).enabled, "$task $worker")
+            }
         }
     }
 

@@ -9,6 +9,7 @@ Scenarios cover:
 - Kover, mutation of `init` blocks copied by serialization, generated sources, file patterns, test and operator selection, and fail-fast settings.
 - Worker log levels, `org.gradle.daemon=false`, and `--configuration-cache`.
 - Kotlin/JVM projects, including `-x test` and the single `jvm` target.
+- `planMutant` output and failure, keeping the last report and its logs.
 - Diff selection in a temporary Git repo, including linked-worktree hook env vars.
 
 Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/mutation/` directory.

@@ -1,6 +1,8 @@
 package com.jsoizo.mutation
 
 import com.jsoizo.mutation.contract.Mutation
+import com.jsoizo.mutation.contract.MutationManifest
+import kotlin.time.Duration
 
 internal sealed interface TestExecution {
     val log: String
@@ -27,9 +29,11 @@ internal sealed interface TestExecution {
 }
 
 internal sealed interface BaselineResult {
-    data class Passed(val log: String, val tests: Map<TestCase, Int>, val hits: Set<Int>) : BaselineResult
-    data class Timeout(val log: String, val timeoutSeconds: Int) : BaselineResult
-    data class Error(val reason: Reason, val log: String) : BaselineResult
+    val log: String
+
+    data class Passed(override val log: String, val tests: Map<TestCase, Int>, val hits: Set<Int>) : BaselineResult
+    data class Timeout(override val log: String, val timeoutSeconds: Int) : BaselineResult
+    data class Error(val reason: Reason, override val log: String) : BaselineResult
 }
 
 internal sealed interface MutationVerdict {
@@ -70,25 +74,52 @@ internal sealed interface Reason {
     data class UnexpectedHits(val expected: Int, val hits: Set<Int>) : Reason
 }
 
-internal sealed interface TargetResult {
+internal sealed interface TargetOutcome {
     val failed: Boolean
 
+    sealed interface ManifestLoaded : TargetOutcome {
+        val baseline: BaselineResult
+        val hasMutants: Boolean
+        val skippedSources: List<String>
+        val unmatchedIncludes: List<String>
+    }
+}
+
+internal sealed interface TargetPlan : TargetOutcome {
+    data class ManifestLoaded(
+        val manifest: MutationManifest,
+        override val baseline: BaselineResult,
+        val baselineDuration: Duration,
+        val changedFiles: Set<String>?,
+    ) : TargetPlan, TargetOutcome.ManifestLoaded {
+        val mutations: Map<Int, Mutation> = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
+            .filterValues { changedFiles == null || it.file in changedFiles }
+        val mutationsToRun = mutations.filterKeys { baseline is BaselineResult.Passed && it in baseline.hits }
+        override val hasMutants get() = mutations.isNotEmpty()
+        override val skippedSources get() = manifest.skippedSources
+        override val unmatchedIncludes get() = manifest.unmatchedIncludes
+        override val failed get() = baseline !is BaselineResult.Passed
+    }
+}
+
+internal sealed interface TargetResult : TargetOutcome {
     data class ManifestUnavailable(
         val summary: String,
         val cause: String,
         val log: String,
         val buildErrors: List<String> = emptyList(),
-    ) : TargetResult {
+    ) : TargetResult, TargetPlan {
         override val failed get() = true
     }
 
     data class ManifestLoaded(
-        val baseline: BaselineResult,
+        override val baseline: BaselineResult,
         val mutants: List<MutantResult>,
-        val skippedSources: List<String>,
-        val unmatchedIncludes: List<String>,
+        override val skippedSources: List<String>,
+        override val unmatchedIncludes: List<String>,
         val finalBaseline: BaselineResult?,
-    ) : TargetResult {
+    ) : TargetResult, TargetOutcome.ManifestLoaded {
+        override val hasMutants get() = mutants.isNotEmpty()
         val unreliable get() = finalBaseline != null && finalBaseline !is BaselineResult.Passed
         override val failed
             get() = unreliable || baseline !is BaselineResult.Passed || mutants.any { it.verdict is MutationVerdict.Error }

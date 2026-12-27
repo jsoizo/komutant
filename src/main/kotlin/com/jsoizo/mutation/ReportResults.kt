@@ -2,6 +2,7 @@ package com.jsoizo.mutation
 
 import com.jsoizo.mutation.contract.MutatorName
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 internal enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
 
@@ -125,38 +126,54 @@ internal fun Reason.describe(): String = when (this) {
     is Reason.UnexpectedHits -> "expected hit for $expected, found ${hits.sorted()}"
 }
 
-internal fun TargetResult.headline(name: String): String = when (this) {
+internal fun TargetOutcome.headline(name: String): String = when (this) {
     is TargetResult.ManifestUnavailable -> "$name: $summary $cause"
-    is TargetResult.ManifestLoaded -> with(baseline.toReport()) {
+    is TargetOutcome.ManifestLoaded -> with(baseline.toReport()) {
         "$name baseline: $status" + reason?.let { " ($it)" }.orEmpty()
     }
 }
 
-internal fun TargetResult.warnings(name: String): List<String> = when (this) {
+internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
+    if (baseline !is BaselineResult.Passed) return listOf(headline(name))
+    val total = mutationsToRun.size
+    val rows = mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
+        .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file })
+        .map { (file, count) -> Triple("$count", "(${(count * 100.0 / total).roundToInt()}%)", file) }
+    val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
+    val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
+    return listOf("$name: $total ${if (total == 1) "mutant" else "mutants"} to run, ${mutations.size - total} without coverage") +
+        rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" }
+}
+
+internal fun TargetOutcome.warnings(name: String): List<String> = when (this) {
     is TargetResult.ManifestUnavailable -> emptyList()
+    is TargetPlan.ManifestLoaded -> listOfNotNull(skippedSourcesWarning(name))
     is TargetResult.ManifestLoaded -> listOfNotNull(
         finalBaseline?.takeIf { unreliable }?.toReport()?.let {
             "$name did not pass its final run without a mutation (${it.reason}), so KILLED and TIMEOUT results can be wrong. " +
                 "A test may have left files or other state behind. See ${it.log}."
         },
-        "$name skipped sources outside the module directory: ${skippedSources.joinToString(", ")}".takeIf { skippedSources.isNotEmpty() },
+        skippedSourcesWarning(name),
     )
 }
 
-internal fun Collection<TargetResult>.unmatchedIncludesWarning(): String? =
+private fun TargetOutcome.ManifestLoaded.skippedSourcesWarning(name: String): String? =
+    "$name skipped sources outside the module directory: ${skippedSources.joinToString(", ")}".takeIf { skippedSources.isNotEmpty() }
+
+internal fun Collection<TargetOutcome>.unmatchedIncludesWarning(): String? =
     map { target ->
         when (target) {
             is TargetResult.ManifestUnavailable -> emptySet()
-            is TargetResult.ManifestLoaded -> target.unmatchedIncludes.toSet()
+            is TargetOutcome.ManifestLoaded -> target.unmatchedIncludes.toSet()
         }
     }.reduceOrNull(Set<String>::intersect)?.takeIf { it.isNotEmpty() }
         ?.let { "No source file matches these include patterns: ${it.joinToString(", ")}" }
 
-internal fun SourceDiff.summary(targets: Collection<TargetResult>, complete: Boolean = true): String {
+internal fun SourceDiff.summary(targets: Collection<TargetOutcome>, complete: Boolean = true): String {
     val range = "since $mergeBase, the merge base with $base"
     return when {
         files.isEmpty() -> "No mutation was selected, because no Kotlin source file of this module was added or modified $range."
-        complete && targets.all { it is TargetResult.ManifestLoaded && it.mutants.isEmpty() } ->
+        complete && targets.all { it is TargetOutcome.ManifestLoaded && !it.hasMutants } ->
             "No mutation was selected, because the Kotlin source files added or modified $range, have no mutations to run."
         else -> "Selected only the mutations in Kotlin source files added or modified $range."
     }
