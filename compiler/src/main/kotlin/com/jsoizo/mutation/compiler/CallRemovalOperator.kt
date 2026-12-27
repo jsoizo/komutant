@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.expressions.IrBreakContinue
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrCatch
 import org.jetbrains.kotlin.ir.expressions.IrContainerExpression
+import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
@@ -63,7 +64,7 @@ private fun MutationContext.callRemovalMutant(expression: IrExpression): Mutant?
     val call = (expression.coercedToUnit() ?: expression) as? IrCall ?: return null
     if (!call.isWrittenCall() || call.symbol.owner.isArrayMember()) return null
     if (call.type.isNothing() || !isValueUnused(expression) || call.initializesOuterVariable()) return null
-    if (expression.type.isValueClass() || canLeaveFunctionWithoutResult(call) ||
+    if (expression.type.isValueClass() || losesRequiredExit(call) ||
         breaksSmartCastByRemoving(call) || isExcluded(call.symbol.owner)
     ) return null
     val range = rangeOf(call) ?: return null
@@ -104,16 +105,20 @@ internal fun MutationContext.isValueUnused(element: IrElement): Boolean = when (
 }
 
 /** Removing an exit inside a call can let a non-Unit function fall through without a value on Native. */
-private fun MutationContext.canLeaveFunctionWithoutResult(call: IrCall): Boolean {
+private fun MutationContext.losesRequiredExit(call: IrCall): Boolean {
     if (!call.containsExit()) return false
+    val addsPath = call.neverCompletes(includeInlineCalls = true)
+    val affected = if (addsPath) generateSequence<IrElement>(call, ::parentOf).toSet() else emptySet()
 
     var child: IrElement = call
     for (parent in generateSequence(parentOf(call), ::parentOf)) {
         if (parent is IrReturn || (parent is IrFunction && parentOf(parent) !is IrFunctionExpression)) return false
-        if (parent is IrContainerExpression && leaveFunction(parent.statements.after(child))) return false
+        val following = parent.statements().after(child)
+        if (addsPath && readsUninitializedVariable(following, affected)) return true
+        if (parent is IrContainerExpression && leaveFunction(following)) return false
         if (parent is IrBlockBody) {
             val function = parentOf(parent) as? IrSimpleFunction
-            if (function != null && !function.returnType.isUnit()) return parent.statements.after(child).none { it.neverCompletes() }
+            if (function != null && !function.returnType.isUnit()) return following.none { it.neverCompletes() }
         }
         if (parent is IrLoop && parent.neverCompletes()) return false
         child = parent
@@ -121,7 +126,44 @@ private fun MutationContext.canLeaveFunctionWithoutResult(call: IrCall): Boolean
     return false
 }
 
+private fun IrElement.statements(): List<IrStatement> = when (this) {
+    is IrBlockBody -> statements
+    is IrContainerExpression -> statements
+    else -> emptyList()
+}
+
 private fun List<IrStatement>.after(child: IrElement): List<IrStatement> = dropWhile { it !== child }.drop(1)
+
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+private fun MutationContext.readsUninitializedVariable(statements: List<IrStatement>, affected: Set<IrElement>): Boolean =
+    statements.any { statement ->
+        statement.selfAndDescendants().filterIsInstance<IrGetValue>().any { read ->
+            val variable = read.symbol.owner as? IrVariable
+            variable != null && variable.initializer == null && !variable.isLateinit && !isAssignedBefore(read, variable, affected)
+        }
+    }
+
+private fun MutationContext.isAssignedBefore(
+    read: IrGetValue,
+    variable: IrVariable,
+    affected: Set<IrElement>,
+): Boolean {
+    var child: IrElement = read
+    for (parent in generateSequence(parentOf(read), ::parentOf)) {
+        val preceding = parent.statements().takeWhile { it !== child }
+        if (preceding.any { it !in affected && it.assignsOnCompletion(variable) }) return true
+        child = parent
+    }
+    return false
+}
+
+private fun IrStatement.assignsOnCompletion(variable: IrVariable): Boolean = when (this) {
+    is IrSetValue -> symbol == variable.symbol
+    is IrContainerExpression -> statements.any { it.assignsOnCompletion(variable) }
+    is IrWhen -> branches.last() is IrElseBranch &&
+        branches.all { it.result.neverCompletes() || it.result.assignsOnCompletion(variable) }
+    else -> false
+}
 
 /**
  * Whether [statements] always end the function with a value.
