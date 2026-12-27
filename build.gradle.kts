@@ -125,7 +125,7 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
             "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "mutation.diffBase",
-            "sample.kotlinVersion",
+            "sample.kotlinVersion", "sample.agpVersion",
         ).forEach { key ->
             providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
         }

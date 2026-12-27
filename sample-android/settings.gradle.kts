@@ -21,6 +21,7 @@ dependencyResolutionManagement {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
             providers.gradleProperty("sample.kotlinVersion").orNull?.let { version("kotlin", it) }
+            providers.gradleProperty("sample.agpVersion").orNull?.let { version("agp", it) }
         }
     }
 }

@@ -1,4 +1,5 @@
 [versions]
+agp = "9.5.3"
 kotlin = "2.5.0"
 kotlin23 = "2.3.21"
 kotlin24 = "2.4.21"
@@ -24,7 +25,7 @@ junit-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref 
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
 
 [plugins]
-android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version = "9.5.3" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 maven-publish-base = { id = "com.vanniktech.maven.publish.base", version.ref = "maven-publish" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
