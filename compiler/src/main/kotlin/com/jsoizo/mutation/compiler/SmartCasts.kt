@@ -1,9 +1,7 @@
 package com.jsoizo.mutation.compiler
 
-import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.FirContractDescriptionOwner
 import org.jetbrains.kotlin.fir.declarations.FirProperty
-import org.jetbrains.kotlin.fir.lazy.AbstractFir2IrLazyDeclaration
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction
@@ -14,6 +12,7 @@ import org.jetbrains.kotlin.ir.expressions.IrBreak
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetField
 import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
@@ -38,20 +37,46 @@ import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
-import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.name.StandardClassIds
 
 internal fun MutationContext.breaksSmartCast(condition: IrExpression, outcome: Boolean): Boolean =
-    breaksAny(narrowings(condition, outcome) + indirectNarrowings(condition, outcome), condition, outcome)
+    breaksAny(conditionNarrowings(condition, outcome), condition, outcome)
 
 internal fun MutationContext.breaksIndirectSmartCast(condition: IrExpression, outcome: Boolean): Boolean =
     breaksAny(indirectNarrowings(condition, outcome), condition, outcome)
 
+internal fun MutationContext.breaksSmartCastByRemoving(call: IrCall): Boolean {
+    if (!skipsRequiredCode || !call.neverCompletes(includeInlineCalls = true)) return false
+    var child: IrElement = call
+    for (parent in generateSequence(parentOf(call), ::parentOf)) {
+        if (parent is IrClass || (parent is IrFunction && parentOf(parent) !is IrFunctionExpression)) break
+        if (parent is IrBranch && parent.result === child &&
+            parent.result.neverCompletes(includeInlineCalls = true) &&
+            !parent.result.neverCompletes(omitting = call, includeInlineCalls = true)
+        ) {
+            val conditional = parentOf(parent) as? IrWhen ?: break
+            val otherBranches = conditional.branches.filterNot { it === parent }
+            val narrowed = conditionNarrowings(parent.condition, false) +
+                otherBranches.flatMap { conditionNarrowings(it.condition, true) }
+            val assigned = otherBranches.flatMap { it.result.assignmentNarrowings() }
+            if ((narrowed + assigned).any { runsCastAfter(it, conditional) }) return true
+        }
+        child = parent
+    }
+    return false
+}
+
+private fun IrElement.assignmentNarrowings(): List<Narrowing> =
+    selfAndDescendants().filterIsInstance<IrSetValue>().map { Narrowing(listOf(it.symbol), type = null) }.distinct()
+
 private fun MutationContext.breaksAny(narrowings: List<Narrowing>, condition: IrExpression, outcome: Boolean): Boolean =
     skipsRequiredCode && narrowings.any { runsCast(it, condition, outcome) }
+
+private fun MutationContext.conditionNarrowings(condition: IrExpression, outcome: Boolean): List<Narrowing> =
+    narrowings(condition, outcome) + indirectNarrowings(condition, outcome)
 
 private data class Narrowing(val value: List<IrSymbol>, val type: IrType?) {
     val excludesNull get() = type?.isNullable() != true
@@ -115,13 +140,9 @@ private fun MutationContext.contractNarrowings(call: IrCall): List<Narrowing> {
     return checked + conditions
 }
 
-@OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrCall.canHaveContract(): Boolean {
-    // The declaration that a library class inherits has no contract of its own
-    val function = symbol.owner.let { it.resolveFakeOverride() ?: it }
-    val declaration = (function as? AbstractFir2IrLazyDeclaration<*>)?.fir ?: (function.metadata as? FirMetadataSource.Function)?.fir
     // The compiler has no declaration for built-in checks such as `a == null` and `a!!`
-    return when (declaration) {
+    return when (val declaration = firDeclaration()) {
         is FirProperty -> false
         is FirContractDescriptionOwner -> declaration.contractDescription != null
         else -> true
@@ -237,7 +258,8 @@ private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpress
             val skipped = if (outcome) later.map { it.result } else listOf(parent.result)
             val run = if (outcome) listOf(parent.result) else later.map { it.result }
             val changesWhatFollows =
-                skipped.any { it.neverCompletes() || it.assigns(narrowing.value.first()) } || run.any { it.leavesLoop() }
+                skipped.any { it.neverCompletes(includeInlineCalls = true) || it.assigns(narrowing.value.first()) } ||
+                    run.any { it.leavesLoop() }
             runsInBranch || (changesWhatFollows && runsCastAfter(narrowing, conditional))
         }
     }

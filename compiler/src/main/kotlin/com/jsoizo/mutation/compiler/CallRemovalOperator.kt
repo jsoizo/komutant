@@ -63,7 +63,9 @@ private fun MutationContext.callRemovalMutant(expression: IrExpression): Mutant?
     val call = (expression.coercedToUnit() ?: expression) as? IrCall ?: return null
     if (!call.isWrittenCall() || call.symbol.owner.isArrayMember()) return null
     if (call.type.isNothing() || !isValueUnused(expression) || call.initializesOuterVariable()) return null
-    if (expression.type.isValueClass() || canLeaveFunctionWithoutResult(call) || isExcluded(call.symbol.owner)) return null
+    if (expression.type.isValueClass() || canLeaveFunctionWithoutResult(call) ||
+        breaksSmartCastByRemoving(call) || isExcluded(call.symbol.owner)
+    ) return null
     val range = rangeOf(call) ?: return null
 
     return Mutant(MutatorName.CallRemoval, range, "Unit") { current ->
