@@ -41,21 +41,35 @@ internal sealed interface MutationVerdict {
     data class Survived(val log: String, val testInventoryChanged: Boolean) : MutationVerdict
     data class Killed(val log: String, val cause: KillCause, val testInventoryChanged: Boolean) : MutationVerdict
     data class Timeout(val log: String, val timeoutSeconds: Int) : MutationVerdict
-    data class Error(
+
+    @ConsistentCopyVisibility
+    data class Error private constructor(
         val reasons: List<Reason>,
-        val log: String? = null,
-        val failedTests: List<String>? = null,
-    ) : MutationVerdict
+        val log: String?,
+        val testFailures: KillCause.TestFailures?,
+    ) : MutationVerdict {
+        constructor(
+            firstReason: Reason,
+            additionalReasons: List<Reason> = emptyList(),
+            log: String? = null,
+            testFailures: KillCause.TestFailures? = null,
+        ) : this(nonEmptyList(firstReason, additionalReasons), log, testFailures)
+    }
 }
 
 internal sealed interface KillCause {
-    data class TestFailures(val tests: List<String>) : KillCause {
-        init {
-            require(tests.isNotEmpty()) { "TestFailures requires at least one failed test" }
-        }
+    @ConsistentCopyVisibility
+    data class TestFailures private constructor(val tests: List<String>) : KillCause {
+        constructor(firstTest: String, additionalTests: List<String> = emptyList()) :
+            this(nonEmptyList(firstTest, additionalTests))
     }
 
     data object TestTaskFailure : KillCause
+}
+
+private fun <T> nonEmptyList(first: T, rest: List<T>): List<T> = buildList(1 + rest.size) {
+    add(first)
+    addAll(rest)
 }
 
 internal sealed interface Reason {
@@ -66,7 +80,7 @@ internal sealed interface Reason {
     data object NoExecutedTests : Reason
     data object TestInventoryChanged : Reason
     data object TestTaskFailed : Reason
-    data class BaselineTestsFailed(val tests: List<String>) : Reason
+    data class BaselineTestsFailed(val failures: KillCause.TestFailures) : Reason
     data class GradleFailed(val exitCode: Int, val failedTests: Int) : Reason
     data class RunUnreadable(val message: String) : Reason
     data class TimedOut(val seconds: Int) : Reason

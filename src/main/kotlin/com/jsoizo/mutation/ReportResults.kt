@@ -25,13 +25,28 @@ internal data class Report(
 internal data class ReportDiff(val base: String, val mergeBase: String)
 
 @Serializable
-internal data class ReportTarget(
+internal class ReportTarget private constructor(
     val baseline: ReportBaseline? = null,
     val mutants: List<ReportMutant>,
     val finalBaseline: ReportBaseline? = null,
     val manifestError: ReportManifestError? = null,
     val skippedSources: List<String> = emptyList(),
-)
+) {
+    companion object {
+        fun from(result: TargetResult): ReportTarget = when (result) {
+            is TargetResult.ManifestUnavailable -> ReportTarget(
+                mutants = emptyList(),
+                manifestError = ReportManifestError(result.summary, result.cause, result.log),
+            )
+            is TargetResult.ManifestLoaded -> ReportTarget(
+                baseline = result.baseline.toReport(),
+                mutants = result.mutants.map { it.toReport() },
+                finalBaseline = result.finalBaseline?.toReport(),
+                skippedSources = result.skippedSources,
+            )
+        }
+    }
+}
 
 @Serializable
 internal data class ReportManifestError(val summary: String, val cause: String, val log: String)
@@ -61,18 +76,13 @@ internal data class ReportMutant(
     val failedTests: List<String>? = null,
 )
 
-internal fun TargetResult.toReport(): ReportTarget = when (this) {
-    is TargetResult.ManifestUnavailable ->
-        ReportTarget(mutants = emptyList(), manifestError = ReportManifestError(summary, cause, log))
-    is TargetResult.ManifestLoaded ->
-        ReportTarget(baseline.toReport(), mutants.map { it.toReport() }, finalBaseline?.toReport(), skippedSources = skippedSources)
-}
+internal fun TargetResult.toReport(): ReportTarget = ReportTarget.from(this)
 
 private fun BaselineResult.toReport(): ReportBaseline = when (this) {
     is BaselineResult.Passed -> ReportBaseline(status, log = log)
     is BaselineResult.Timeout -> ReportBaseline(status, Reason.BaselineTimedOut(timeoutSeconds).describe(), log)
     is BaselineResult.Error ->
-        ReportBaseline(status, reason.describe(), log, (reason as? Reason.BaselineTestsFailed)?.tests)
+        ReportBaseline(status, reason.describe(), log, (reason as? Reason.BaselineTestsFailed)?.failures?.tests)
 }
 
 private fun MutantResult.toReport(): ReportMutant = with(mutation) {
