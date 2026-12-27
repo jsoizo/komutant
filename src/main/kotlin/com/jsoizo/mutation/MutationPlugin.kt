@@ -145,6 +145,9 @@ class MutationPlugin : Plugin<Project> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
         val options = runOptions(project, extension)
+        if (options.skippedPlatforms.isNotEmpty()) {
+            project.logger.warn("Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}")
+        }
         val diff = options.diffBase?.let { sourceDiff(project, it) }
         if (diff != null && diff.files.isEmpty()) {
             save(emptyMap(), diff, true)

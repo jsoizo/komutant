@@ -420,6 +420,22 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")
 
+        for ((option, expectSkippedPlatform) in listOf(
+            "-Pmutation.targets=jvm" to false,
+            "-Pintegration.platforms=JVM,MACOS_ARM64" to true,
+        )) {
+            val platformLog = fixture.resolve("build/platform-options-$expectSkippedPlatform.log")
+            val exitCode = runFixture(":shared:planMutant", platformLog, listOf("-Pintegration.scenario=platform-options", option))
+            val console = platformLog.readLines()
+            val warnings = console.filter { it.startsWith("Skipping mutation platforms") }
+            val expected = if (expectSkippedPlatform) listOf("Skipping mutation platforms with no runnable target: [MACOS_ARM64]") else emptyList()
+            check(exitCode == 0 && "jvm: 2 mutants to run, 1 without coverage" in console && warnings == expected) {
+                "$option expected a successful JVM plan and warnings $expected. See $platformLog.\n" +
+                    console.takeLast(30).joinToString("\n")
+            }
+        }
+        logger.lifecycle("Passed Gradle integration case platform-options.")
+
         val log = fixture.resolve("build/invalid-option.log")
         val exitCode = runFixture(":shared:testMutant", log, listOf("-Pmutation.targets=js", "-Pintegration.scenario=verdicts"))
         check(exitCode == 1 && "Invalid value for -Pmutation.targets: js" in log.readText() && !reportFile.exists()) {

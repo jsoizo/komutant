@@ -11,6 +11,7 @@ private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
 internal data class RunOptions(
     val targets: List<MutationTarget>,
+    val skippedPlatforms: Set<MutationPlatform>,
     val baselineTimeoutSeconds: Int,
     val fixedMutantTimeoutSeconds: Int?,
     val failFast: Boolean,
@@ -18,14 +19,14 @@ internal data class RunOptions(
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
-    mutationTargets(project), extension.platforms.get(), project.gradle.startParameter.projectProperties.keys,
+    mutationTargets(project), extension.platforms::get, project.gradle.startParameter.projectProperties.keys,
     extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
 ) { project.providers.gradleProperty(it).orNull }
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
 internal fun runOptions(
     available: List<MutationTarget>,
-    platforms: Set<MutationPlatform>,
+    configuredPlatforms: () -> Set<MutationPlatform>,
     commandLineNames: Set<String>,
     baselineTimeoutByDefault: Int,
     failFastByDefault: Boolean,
@@ -43,7 +44,8 @@ internal fun runOptions(
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")
 
     val selection = property(TARGETS_PROPERTY)?.split(',')?.map(String::trim)
-    if (available.isEmpty() && (selection != null || platforms.isEmpty())) {
+    val platforms = if (selection == null) configuredPlatforms() else emptySet()
+    if (available.isEmpty() && platforms.isEmpty()) {
         throw GradleException("No supported mutation target can run on this host.")
     }
     val targets = when {
@@ -63,6 +65,7 @@ internal fun runOptions(
 
     return RunOptions(
         targets = targets,
+        skippedPlatforms = platforms - targets.map { it.platform }.toSet(),
         baselineTimeoutSeconds = seconds(BASELINE_TIMEOUT_PROPERTY)
             ?: baselineTimeoutByDefault.takeIf { it > 0 }
             ?: throw GradleException(

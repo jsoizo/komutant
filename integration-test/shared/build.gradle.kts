@@ -22,6 +22,11 @@ val serialization = scenario in setOf("serialization", "selected-tests-and-opera
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
 if (scenario in setOf("verdicts", "cross-target")) mutation { platforms.add(MutationPlatform.JVM) }
+if (scenario == "platform-options") mutation {
+    platforms.set(providers.gradleProperty("integration.platforms").map { value ->
+        value.split(',').map(MutationPlatform::valueOf)
+    })
+}
 if (scenario == "selected-tests-and-operators") {
     mutation {
         excludedTests.add("integration.LimitsTest.checksBoundary")
