@@ -68,6 +68,10 @@ class ConditionMutationTest {
                     if (s == null) run { println("missing").also { return 0 } }
                     return s.length
                 }
+                fun nestedInlineWithResult(s: String?): Int {
+                    if (s == null) run { listOf("missing").also { return 0 } }
+                    return s.length
+                }
                 fun reversed(b: String?): Int {
                     if (b != null) println("present") else println("missing").also { return 0 }
                     return b.length

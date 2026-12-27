@@ -135,13 +135,14 @@ private fun IrElement.statements(): List<IrStatement> = when (this) {
 private fun List<IrStatement>.after(child: IrElement): List<IrStatement> = dropWhile { it !== child }.drop(1)
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private fun MutationContext.readsUninitializedVariable(statements: List<IrStatement>, affected: Set<IrElement>): Boolean =
-    statements.any { statement ->
-        statement.selfAndDescendants().filterIsInstance<IrGetValue>().any { read ->
-            val variable = read.symbol.owner as? IrVariable
-            variable != null && variable.initializer == null && !variable.isLateinit && !isAssignedBefore(read, variable, affected)
-        }
+private fun MutationContext.readsUninitializedVariable(statements: List<IrStatement>, affected: Set<IrElement>): Boolean {
+    val elements = statements.flatMap { it.selfAndDescendants() }.toSet()
+    return elements.filterIsInstance<IrGetValue>().any { read ->
+        val variable = read.symbol.owner as? IrVariable
+        variable != null && variable !in elements && variable.initializer == null && !variable.isLateinit &&
+            !isAssignedBefore(read, variable, affected)
     }
+}
 
 private fun MutationContext.isAssignedBefore(
     read: IrGetValue,

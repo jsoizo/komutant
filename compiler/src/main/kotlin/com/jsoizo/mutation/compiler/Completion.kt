@@ -44,7 +44,9 @@ internal fun IrElement.neverCompletes(omitting: IrElement? = null, includeInline
             is IrCall -> element.type.isNothing() || includeInlineCalls &&
                 (element.arguments.any(::exits) || element.requiredInlineLambdas().any { lambda ->
                     val body = lambda.function.body ?: return@any false
-                    exits(body) && body.selfAndDescendants().none { it is IrReturn && it.returnTargetSymbol == lambda.function.symbol }
+                    exits(body) && body.selfAndDescendants().none {
+                        it is IrReturn && it.returnTargetSymbol == lambda.function.symbol && !exits(it.value)
+                    }
                 })
             is IrExpression -> element.type.isNothing()
             else -> false

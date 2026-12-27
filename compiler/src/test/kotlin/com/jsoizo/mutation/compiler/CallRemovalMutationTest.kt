@@ -118,11 +118,19 @@ class CallRemovalMutationTest {
                     if (s == null) return 0
                     return s.length
                 }
+                fun declaredAfterExit(flag: Boolean): Int {
+                    if (flag) println("caught").also { return 0 }
+                    try { "x".toInt() } catch (e: NumberFormatException) { return e.hashCode() }
+                    return 1
+                }
             """.trimIndent(),
         ).manifest
 
         assertEquals(
-            listOf("println(text.length)", """println("safe").also { return 0 }""", """println("recheck").also { return 0 }"""),
+            listOf(
+                "println(text.length)", """println("safe").also { return 0 }""", """println("recheck").also { return 0 }""",
+                """println("caught").also { return 0 }""", "\"x\".toInt()",
+            ),
             manifest.map { it.text("original") },
         )
     }
