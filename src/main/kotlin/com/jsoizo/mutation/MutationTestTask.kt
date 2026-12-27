@@ -26,7 +26,11 @@ internal fun AbstractTestTask.configureMutationTest(files: MutationFiles, exclud
     inputs.properties(environment)
     val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
     when (this) {
-        is Test -> configureJvmMutationTest(environment, failFast)
+        is Test -> {
+            configureJvmMutationTest(environment, failFast)
+            // Not for Kotlin/Native, where the Kotlin Gradle plugin records wrong times since Kotlin 2.4
+            addTestListener(TestTimeRecorder(files.testTimes))
+        }
         is KotlinNativeTest -> configureNativeMutationTest(environment, failFast, failureRecorder)
         else -> throw GradleException("Unsupported test task: $path")
     }

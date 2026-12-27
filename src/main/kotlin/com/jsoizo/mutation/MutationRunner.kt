@@ -41,7 +41,8 @@ internal class MutationRunner(
             is ManifestFile.Invalid -> TargetResult.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> {
                 val (baseline, duration) = measureTimedValue { runBaseline(file.manifest, "baseline") }
-                TargetPlan.ManifestLoaded(file.manifest, baseline, duration, changedFiles)
+                val testTimes = if (baseline is BaselineResult.Passed) readTestTimes(files.testTimes) else emptyList()
+                TargetPlan.ManifestLoaded(file.manifest, baseline, duration, changedFiles, testTimes)
             }
         }
     }
@@ -104,6 +105,7 @@ internal class MutationRunner(
         return try {
             deleteTestResults(files.testResults.toPath())
             Files.deleteIfExists(files.testRunFailure.toPath())
+            Files.deleteIfExists(files.testTimes.toPath())
             when (val run = runGradle(gradleCommand, arguments, log, activeId, limit)) {
                 is GradleRun.TimedOut -> TestExecution.Timeout(reportPath(log), run.hits, run.seconds)
                 is GradleRun.Completed -> when (val file = readTestResults(files.testResults.toPath(), failFast)) {

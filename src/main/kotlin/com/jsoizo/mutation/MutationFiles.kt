@@ -7,4 +7,5 @@ internal class MutationFiles(work: File, target: String) {
     val manifest = work.resolve("mutation/$target.json")
     val testResults = work.resolve("test-results/$target")
     val testRunFailure = work.resolve("mutation/$target-test-run-failed")
+    val testTimes = work.resolve("mutation/$target-test-times.json")
 }
