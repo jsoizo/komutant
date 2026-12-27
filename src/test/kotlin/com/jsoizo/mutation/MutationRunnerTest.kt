@@ -26,7 +26,6 @@ class MutationRunnerTest {
     fun runsOnlyCoveredMutantsAndKeepsTheirLogs() {
         val report = runTarget().toReport()
 
-        assertFalse(directory.resolve("mutation/jvm-test-times.json").exists())
         assertEquals(BaselineStatus.PASSED, report.baseline?.status)
         assertEquals(listOf(1 to "a <= b", 2 to "false", 3 to "c <= d"), report.mutants.map { it.id to it.replacement })
         assertEquals(listOf("Boundary.equal"), report.mutants.first().failedTests)
@@ -38,6 +37,9 @@ class MutationRunnerTest {
             setOf("build.log", "baseline.log", "1.log", "2.log", "final-baseline.log"),
             directory.resolve("output/jvm").list().orEmpty().toSet(),
         )
+        assertTrue(listOf("baseline", "1", "2", "final-baseline").all { name ->
+            "RECORD_TIMES=false" in directory.resolve("output/jvm/$name.log").readLines()
+        })
     }
 
     @Test
@@ -66,7 +68,7 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun plansCoveredMutantsEvenWhenTheTimingPathCannotBeCleared() {
+    fun recordsTimingsEvenWhenTheOldTimingPathIsBlocked() {
         val path = directory.resolve("mutation/jvm-test-times.json")
         path.mkdirs()
         path.resolve("keep").writeText("unrelated")
@@ -74,8 +76,19 @@ class MutationRunnerTest {
         val plan = assertIs<TargetPlan.ManifestLoaded>(runner(listOf("ok", "pass", "fail", "pass", "pass")).plan())
 
         assertEquals(listOf(1, 2), plan.mutationsToRun.keys.toList())
-        assertEquals(emptyList(), plan.testTimes)
+        assertEquals(listOf(TestTime("Boundary.equal", 42)), plan.testTimes)
         assertEquals("unrelated", path.resolve("keep").readText())
+    }
+
+    @Test
+    fun plansCoveredMutantsWhenTimingDataIsUnavailable() {
+        for (behavior in listOf("missingTimes", "unreadableTimes")) {
+            directory.resolve("invocations.txt").delete()
+            val plan = assertIs<TargetPlan.ManifestLoaded>(runner(listOf("ok", behavior, "fail", "pass", "pass")).plan())
+
+            assertEquals(listOf(1, 2), plan.mutationsToRun.keys.toList())
+            assertEquals(emptyList(), plan.testTimes)
+        }
     }
 
     @Test
@@ -410,7 +423,17 @@ class MutationRunnerTest {
 
         assertEquals(BaselineStatus.ERROR, report.baseline?.status)
         assertEquals("test result XML is missing or has no executed tests", report.baseline?.reason)
-        assertFalse(xml.exists())
+        assertTrue(xml.exists())
+    }
+
+    @Test
+    fun ignoresLateFailuresFromAnEarlierMutant() {
+        val report = runTarget(first = "fail+saveInvocation", second = "postTestFails+lateMarker", finalBaseline = "lateXml").toReport()
+
+        assertEquals(MutantStatus.KILLED, report.mutants[0].status)
+        assertEquals(MutantStatus.ERROR, report.mutants[1].status)
+        assertEquals("Gradle exited with 1, XML reported 0 failures", report.mutants[1].reason)
+        assertEquals(BaselineStatus.PASSED, report.finalBaseline?.status)
     }
 
     private val detachedPid get() = directory.resolve("detached.pid")
@@ -472,16 +495,22 @@ internal object RunnerTestProcess {
         check(System.getenv(ACTIVE_ID_ENV) == null && System.getenv(HITS_ENV) == null)
         val gradleArgs = args.drop(6)
         val activeId = gradleArgs.single { it.startsWith("-P$ACTIVE_ID_PROPERTY=") }.substringAfter('=')
-        val hitDirectory = File(gradleArgs.single { it.startsWith("-P$HITS_PROPERTY=") }.substringAfter('='))
-        if ("-P$RECORD_TIMES_PROPERTY=true" in gradleArgs) {
-            directory.resolve("mutation/jvm-test-times.json").writeText("""[{"test":"Boundary.equal","milliseconds":42}]""")
-        }
+        val invocation = File(gradleArgs.single { it.startsWith("-P$INVOCATION_DIR_PROPERTY=") }.substringAfter('='))
         println("ACTIVE_ID=$activeId")
         gradleArgs.singleOrNull { it.startsWith("-P$FAIL_FAST_PROPERTY=") }?.let { println("FAIL_FAST=${it.substringAfter('=')}") }
         when (val tasks = gradleArgs.filterNot { it.startsWith("-P") }) {
             listOf(":shared:buildMutationTests") -> build(directory, args[1])
-            listOf(":shared:jvmTest", "--rerun") ->
-                test(directory, hitDirectory, activeId, args[behaviorIndex(directory, activeId)].split('+').toSet())
+            listOf(":shared:jvmTest", "--rerun") -> {
+                val recordTimes = gradleArgs.single { it.startsWith("-P$RECORD_TIMES_PROPERTY=") }.substringAfter('=').toBooleanStrict()
+                println("RECORD_TIMES=$recordTimes")
+                val behavior = args[behaviorIndex(directory, activeId)].split('+').toSet()
+                if (recordTimes && "missingTimes" !in behavior) {
+                    val testTimes = invocation.resolve("test-times.json")
+                    if ("unreadableTimes" in behavior) testTimes.mkdir()
+                    else testTimes.writeText("""[{"test":"Boundary.equal","milliseconds":42}]""")
+                }
+                test(directory, invocation, activeId, behavior)
+            }
             else -> error("Unexpected tasks: $tasks")
         }
     }
@@ -519,8 +548,9 @@ internal object RunnerTestProcess {
         )
     }
 
-    private fun test(directory: File, hitDirectory: File, activeId: String, behavior: Set<String>) {
+    private fun test(directory: File, invocation: File, activeId: String, behavior: Set<String>) {
         directory.resolve("invocations.txt").appendText("$activeId\n")
+        val hitDirectory = invocation.resolve("hits")
         if ("slow" in behavior) Thread.sleep(1_500)
         val hits = when {
             "noHit" in behavior -> emptyList()
@@ -556,11 +586,23 @@ internal object RunnerTestProcess {
                 <system-out>MUTATION_HIT 3</system-out>
             </testsuite>"""
         if ("noXml" !in behavior) {
-            val xml = directory.resolve("test-results/jvm/TEST-Boundary.xml")
+            val xml = invocation.resolve("test-results/TEST-Boundary.xml")
             xml.parentFile.mkdirs()
             xml.writeText(if ("brokenXml" in behavior) document.removeSuffix("</testsuite>") else document)
         }
-        if (failed || crashed) directory.resolve("mutation/jvm-test-run-failed").createNewFile()
+        if (failed || crashed) invocation.resolve("test-run-failed").createNewFile()
+        val earlierInvocation = directory.resolve("earlier-invocation.txt")
+        if ("saveInvocation" in behavior) earlierInvocation.writeText(invocation.path)
+        if ("lateMarker" in behavior) {
+            val marker = File(earlierInvocation.readText(), "test-run-failed")
+            marker.parentFile.mkdirs()
+            marker.createNewFile()
+        }
+        if ("lateXml" in behavior) {
+            val xml = File(earlierInvocation.readText(), "test-results/TEST-LateFailure.xml")
+            xml.parentFile.mkdirs()
+            xml.writeText("""<testsuite tests="1" failures="1"><testcase classname="Boundary" name="late"><failure/></testcase></testsuite>""")
+        }
         if (failed || crashed || "postTestFails" in behavior) exitProcess(1)
     }
 

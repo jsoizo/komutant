@@ -15,6 +15,7 @@ internal sealed interface TestExecution {
         override val log: String,
         override val hits: Set<Int>,
         val tests: Map<TestCase, Int>,
+        val testTimes: List<TestTime> = emptyList(),
     ) : Recorded
 
     data class Failed(
@@ -31,7 +32,12 @@ internal sealed interface TestExecution {
 internal sealed interface BaselineResult {
     val log: String
 
-    data class Passed(override val log: String, val tests: Map<TestCase, Int>, val hits: Set<Int>) : BaselineResult
+    data class Passed(
+        override val log: String,
+        val tests: Map<TestCase, Int>,
+        val hits: Set<Int>,
+        val testTimes: List<TestTime> = emptyList(),
+    ) : BaselineResult
     data class Timeout(override val log: String, val timeoutSeconds: Int) : BaselineResult
     data class Error(val reason: Reason, override val log: String) : BaselineResult
 }
@@ -105,11 +111,11 @@ internal sealed interface TargetPlan : TargetOutcome {
         override val baseline: BaselineResult,
         val baselineDuration: Duration,
         val changedFiles: Set<String>?,
-        val testTimes: List<TestTime>,
     ) : TargetPlan, TargetOutcome.ManifestLoaded {
         val mutations: Map<Int, Mutation> = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
             .filterValues { changedFiles == null || it.file in changedFiles }
         val mutationsToRun = mutations.filterKeys { baseline is BaselineResult.Passed && it in baseline.hits }
+        val testTimes get() = (baseline as? BaselineResult.Passed)?.testTimes.orEmpty()
         override val hasMutants get() = mutations.isNotEmpty()
         override val skippedSources get() = manifest.skippedSources
         override val unmatchedIncludes get() = manifest.unmatchedIncludes

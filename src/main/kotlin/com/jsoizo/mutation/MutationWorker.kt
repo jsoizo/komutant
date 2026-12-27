@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import java.io.File
-import java.nio.file.Path
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
@@ -20,13 +19,14 @@ internal fun configureWorker(project: Project) {
     val buildRoot = project.layout.buildDirectory.get().asFile
     val work = buildRoot.resolve("mutation/work")
     val files = MutationFiles(work, mutationTarget.name)
+    val invocation = InvocationFiles(File(project.providers.gradleProperty(INVOCATION_DIR_PROPERTY).get()))
     project.layout.buildDirectory.set(work)
-    daemonPidFile(Path.of(project.property(HITS_PROPERTY).toString())).writeText(ProcessHandle.current().pid().toString())
+    daemonPidFile(invocation.hits).writeText(ProcessHandle.current().pid().toString())
 
     project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, files, compilerPlugin(project), filters)
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
     testTask.configure { task ->
-        task.configureMutationTest(files, filters.excludedTests)
+        task.configureMutationTest(invocation, filters.excludedTests)
     }
     project.tasks.register(BUILD_TASK) { task ->
         // Mapping the provider instead would also depend on the test task itself

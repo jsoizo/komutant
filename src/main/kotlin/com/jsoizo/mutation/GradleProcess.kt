@@ -5,13 +5,12 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 
 internal const val ACTIVE_ID_PROPERTY = "mutation.activeId"
-internal const val HITS_PROPERTY = "mutation.hits"
+internal const val INVOCATION_DIR_PROPERTY = "mutation.invocationDir"
 internal const val ACTIVE_ID_ENV = "KOTLIN_MUTATION_ID"
 internal const val HITS_ENV = "KOTLIN_MUTATION_HITS"
 
@@ -26,24 +25,28 @@ internal sealed interface GradleRun {
 }
 
 @OptIn(ExperimentalPathApi::class)
-internal fun runGradle(
+internal fun <T> runGradle(
     command: GradleCommand,
     tasks: List<String>,
     log: File,
     activeId: Int,
     limit: TimeLimit?,
-): GradleRun {
+    consume: (GradleRun, InvocationFiles) -> T,
+): T {
     val logPath = log.toPath()
     val logDirectory = logPath.parent
     if (Files.isSymbolicLink(logDirectory) || Files.isSymbolicLink(logPath)) {
         throw IOException("Cannot write ${logDirectory.fileName}/${logPath.fileName} through a symbolic link")
     }
-    val hits = log.resolveSibling("hits-${UUID.randomUUID()}").toPath()
+    Files.createDirectories(logDirectory)
+    val directory = Files.createTempDirectory(logDirectory, "run-").toAbsolutePath()
     try {
-        Files.createDirectories(hits)
+        val files = InvocationFiles(directory.toFile())
+        val hits = files.hits
+        Files.createDirectory(hits)
         val deadline = limit?.let { GradleDeadline(it, hits, activeId) }
-        val arguments = tasks + listOf("-P$ACTIVE_ID_PROPERTY=$activeId", "-P$HITS_PROPERTY=${hits.toAbsolutePath()}")
-        return when (command) {
+        val arguments = tasks + listOf("-P$ACTIVE_ID_PROPERTY=$activeId", "-P$INVOCATION_DIR_PROPERTY=$directory")
+        val run = when (command) {
             is GradleCommand.Cli -> {
                 val builder = ProcessBuilder(command.command + arguments).redirectErrorStream(true).redirectOutput(log)
                 builder.environment().keys.removeAll(mutationEnvironmentKeys)
@@ -51,12 +54,9 @@ internal fun runGradle(
             }
             is GradleCommand.Tooling -> runToolingBuild(command, arguments, log, hits, deadline)
         }
+        return consume(run, files)
     } finally {
-        try {
-            hits.deleteRecursively()
-        } finally {
-            Files.deleteIfExists(daemonPidFile(hits))
-        }
+        directory.deleteRecursively()
     }
 }
 

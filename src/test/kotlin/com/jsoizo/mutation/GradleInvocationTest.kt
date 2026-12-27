@@ -22,7 +22,7 @@ class GradleInvocationTest {
                 "mutation.worker" to ":other",
                 "mutation.target" to "macosArm64",
                 "mutation.activeId" to "999",
-                "mutation.hits" to "stale",
+                "mutation.invocationDir" to "stale",
                 "mutation.timeoutSeconds" to "60",
                 "mutation.unknownOption" to "keep out of the child build",
                 "kotlin.incremental" to "true",
