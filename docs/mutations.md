@@ -1,6 +1,6 @@
 # Mutation specification
 
-This document specifies the mutants Kotlin Mutation creates, their runtime behavior, and how tests determine their status. For setup and report formats, see the [README](../README.md).
+This document specifies the mutants Komutant creates, their runtime behavior, and how tests determine their status. For setup and report formats, see the [README](../README.md).
 
 - [Operators at a glance](#operators-at-a-glance)
 - [Mutants](#mutants)

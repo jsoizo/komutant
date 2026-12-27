@@ -20,14 +20,14 @@ java {
 kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 
 gradlePlugin {
-    website = "https://github.com/jsoizo/kotlin-mutation"
-    vcsUrl = "https://github.com/jsoizo/kotlin-mutation"
+    website = "https://github.com/jsoizo/komutant"
+    vcsUrl = "https://github.com/jsoizo/komutant"
     plugins {
         create("kotlinMutation") {
             id = libs.plugins.mutation.get().pluginId
-            implementationClass = "com.jsoizo.mutation.MutationPlugin"
+            implementationClass = "com.jsoizo.komutant.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
-            displayName = "Kotlin mutation testing"
+            displayName = "Komutant"
             description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, macOS Arm64, and the iOS simulator."
             compatibility {
                 features {
@@ -42,7 +42,7 @@ gradlePlugin {
 publishing {
     publications.withType<MavenPublication>().configureEach {
         pom {
-            url.set("https://github.com/jsoizo/kotlin-mutation")
+            url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {
                     name.set("MIT License")
@@ -89,7 +89,7 @@ tasks.shadowJar {
     configurations.set(listOf(bundled))
     from("LICENSE") { into("META-INF") }
     // Gradle would mix the classes with those of another version that a plugin of the user's build brings
-    relocate("kotlinx.html", "com.jsoizo.mutation.shaded.html")
+    relocate("kotlinx.html", "com.jsoizo.komutant.shaded.html")
     minimize()
 }
 java.withSourcesJar()
@@ -107,7 +107,7 @@ tasks.processResources {
             .joinToString(",") { it.get().substringBeforeLast('.') },
     )
     inputs.properties(metadata)
-    filesMatching("com/jsoizo/mutation/compiler.properties") { expand(metadata) }
+    filesMatching("com/jsoizo/komutant/compiler.properties") { expand(metadata) }
 }
 
 tasks.register("publishLocalPlugins") {
@@ -124,7 +124,7 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", directory, "testMutant")
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
-            "mutation.targets", "mutation.baselineTimeoutSeconds", "mutation.timeoutSeconds", "mutation.failFast", "mutation.diffBase",
+            "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",
             "sample.kotlinVersion", "sample.agpVersion",
         ).forEach { key ->
             providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
@@ -136,8 +136,8 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         description = "Run the $name sample and compare its mutation results with $directory/expected-results.txt."
         dependsOn(runTask)
         val expectedFile = file("$directory/expected-results.txt")
-        val reportFile = file("$directory/build/mutation/report.json")
-        val requested = providers.gradleProperty("mutation.targets").orNull?.split(',')?.map(String::trim)
+        val reportFile = file("$directory/build/komutant/report.json")
+        val requested = providers.gradleProperty("komutant.targets").orNull?.split(',')?.map(String::trim)
         doLast {
             val results = (JsonSlurper().parse(reportFile) as Map<*, *>)["targets"] as Map<*, *>
             val actual = results.flatMap { (target, result) ->

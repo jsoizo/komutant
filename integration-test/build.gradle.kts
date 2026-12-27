@@ -9,7 +9,7 @@ plugins {
 
 configure(listOf(rootProject, project(":other"))) {
     apply(plugin = "org.jetbrains.kotlin.multiplatform")
-    apply(plugin = "com.jsoizo.kotlin-mutation")
+    apply(plugin = "com.jsoizo.komutant")
     extensions.configure<KotlinMultiplatformExtension> { jvm() }
 
     val unexpectedTest = tasks.register("unexpectedTest") {

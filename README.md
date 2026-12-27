@@ -1,4 +1,4 @@
-# Kotlin Mutation
+# Komutant
 
 A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. The `testMutant` task changes one expression at a time and reports whether JVM tests, Android host tests, and tests on macOS Arm64 and the iOS simulator detect each mutation.
 
@@ -14,13 +14,13 @@ Use JDK 25. For JVM-only runs, JDK 17 also works. The `macosArm64` target requir
 ./gradlew testMutant
 ```
 
-For JVM only, run `./gradlew testMutant -Pmutation.targets=jvm`.
+For JVM only, run `./gradlew testMutant -Pkomutant.targets=jvm`.
 
-Open `sample/build/mutation/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
+Open `sample/build/komutant/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
 
-For Android host tests, run `./gradlew testMutantAndroid`. The [Android sample](sample-android/build.gradle.kts) needs the Android SDK, but no emulator or device. Open `sample-android/build/mutation/report.html`.
+For Android host tests, run `./gradlew testMutantAndroid`. The [Android sample](sample-android/build.gradle.kts) needs the Android SDK, but no emulator or device. Open `sample-android/build/komutant/report.html`.
 
-For the iOS simulator, run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `sample-ios/build/mutation/report.html`.
+For the iOS simulator, run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `sample-ios/build/komutant/report.html`.
 
 ## Use the plugin in your project
 
@@ -51,23 +51,23 @@ The plugin supports stable Kotlin 2.3, 2.4, and 2.5 releases. CI tests each pair
    ```kotlin
    plugins {
        kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
-       id("com.jsoizo.kotlin-mutation") version "0.1.0-SNAPSHOT"
+       id("com.jsoizo.komutant") version "0.1.0-SNAPSHOT"
    }
    ```
 
    Kotlin/JVM modules expose a single `jvm` target backed by the `test` task.
 
 4. Add `mavenLocal()` to dependency repositories so `testMutant` can resolve the compiler plugin.
-5. Run `./gradlew testMutant`. For a `shared` subproject, run `./gradlew :shared:testMutant`. Find `report.html` and `report.json` in the module's `build/mutation/` directory.
+5. Run `./gradlew testMutant`. For a `shared` subproject, run `./gradlew :shared:testMutant`. Find `report.html` and `report.json` in the module's `build/komutant/` directory.
 
 ### Choose platforms
 
 By default, `testMutant` and `planMutant` use every supported target that can run on the current host. Set `platforms` in the module's `build.gradle.kts` to restrict both tasks to specific platforms.
 
 ```kotlin
-import com.jsoizo.mutation.MutationPlatform
+import com.jsoizo.komutant.MutationPlatform
 
-mutation {
+komutant {
     platforms.add(MutationPlatform.JVM)
 }
 ```
@@ -76,14 +76,14 @@ mutation {
 
 For Kotlin/Native test availability by target and host, see the **Running tests** column in [Kotlin/Native supported targets and hosts](https://kotlinlang.org/docs/native-target-support.html#target-tiers).
 
-To select exact target names for a run, pass `-Pmutation.targets=desktop,macosArm64`. The task uses these names without reading `platforms`. Each name must identify a supported target that can run on the current host.
+To select exact target names for a run, pass `-Pkomutant.targets=desktop,macosArm64`. The task uses these names without reading `platforms`. Each name must identify a supported target that can run on the current host.
 
 ### Test Android code
 
 If your module applies `com.android.kotlin.multiplatform.library`, add this to its `build.gradle.kts` to run `commonTest` and `androidHostTest` on the host JVM during mutation testing:
 
 ```kotlin
-mutation {
+komutant {
     enableAndroidHostTests.set(true)
 }
 ```
@@ -100,11 +100,11 @@ kotlin.sourceSets.configureEach {
 }
 ```
 
-To select only Android for a run, pass `-Pmutation.targets=android`:
+To select only Android for a run, pass `-Pkomutant.targets=android`:
 
 ```sh
-./gradlew :shared:planMutant -Pmutation.targets=android
-./gradlew :shared:testMutant -Pmutation.targets=android
+./gradlew :shared:planMutant -Pkomutant.targets=android
+./gradlew :shared:testMutant -Pkomutant.targets=android
 ```
 
 Android Gradle plugin 9.5 needs Gradle 9.6 or later. Version 8.13 also works, but not with Gradle 9.6 or later.
@@ -116,7 +116,7 @@ Modules that combine `com.android.library` with `androidTarget()` are not suppor
 The plugin runs mutations against the tests of an `iosSimulatorArm64` target:
 
 ```sh
-./gradlew :shared:testMutant -Pmutation.targets=iosSimulatorArm64
+./gradlew :shared:testMutant -Pkomutant.targets=iosSimulatorArm64
 ```
 
 The tests need Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device. You do not need to boot the device. If the runtime is missing, install it with `xcodebuild -downloadPlatform iOS`. If `xcrun simctl list devices available` shows no device, add one in Xcode under **Window > Devices and Simulators**.
@@ -152,7 +152,7 @@ jvm: slowest tests in the baseline
 By default, the plugin looks for mutations in the target's `main` compilation. Filter source files in `build.gradle.kts`:
 
 ```kotlin
-mutation {
+komutant {
     include("**/domain/**")
     exclude("**/generated/**")
 }
@@ -167,7 +167,7 @@ mutation {
 Pass the branch you plan to merge into:
 
 ```sh
-./gradlew testMutant -Pmutation.diffBase=origin/main
+./gradlew testMutant -Pkomutant.diffBase=origin/main
 ```
 
 - The task selects added and modified Kotlin files since the merge base of `HEAD` and `origin/main`. It counts renames as additions and includes uncommitted and untracked files. It skips ignored files and submodules.
@@ -186,7 +186,7 @@ Fails if Git history to the merge base is missing. In GitHub Actions, fetch full
 ### Exclude slow tests
 
 ```kotlin
-mutation {
+komutant {
     excludedTests.add("com.example.LargeFileTest")
     excludedTests.add("*.CsvTest.readsManyRows*")
 }
@@ -199,12 +199,12 @@ Patterns follow Gradle's [test filter syntax](https://docs.gradle.org/current/us
 
 ### Select operators and exclude calls
 
-Use the `mutation` block to select operators or keep calls from being skipped:
+Use the `komutant` block to select operators or keep calls from being skipped:
 
 ```kotlin
-import com.jsoizo.mutation.MutationOperator
+import com.jsoizo.komutant.MutationOperator
 
-mutation {
+komutant {
     includedOperators.add(MutationOperator.BOUNDARY)
     excludedOperators.add(MutationOperator.BOOLEAN_LITERAL)
     excludedCalls.add("com.example.Logger.debug")
@@ -218,10 +218,10 @@ mutation {
 
 ### Stop at the first failed test
 
-Enable `failFast` in `build.gradle.kts`. For one run, pass `-Pmutation.failFast=true` or `-Pmutation.failFast=false`:
+Enable `failFast` in `build.gradle.kts`. For one run, pass `-Pkomutant.failFast=true` or `-Pkomutant.failFast=false`:
 
 ```kotlin
-mutation {
+komutant {
     failFast = true
 }
 ```
@@ -240,7 +240,7 @@ The report updates as each target finishes. If the run stops early, the HTML rep
 | `SURVIVED` | All tests passed. Notes if the test set differs from the baseline. |
 | `NO_COVERAGE` | Baseline never reached a state where the mutation could change behavior. See [Reached mutants](docs/mutations.md#reached-mutants). |
 | `ABSENT` | Not in this target's manifest. |
-| `ERROR` | The baseline failed, Gradle failed outside the tests, mutation sites changed, or run data was missing, invalid, or inconsistent. See `build/mutation/<target>/` for logs. |
+| `ERROR` | The baseline failed, Gradle failed outside the tests, mutation sites changed, or run data was missing, invalid, or inconsistent. See `build/komutant/<target>/` for logs. |
 | `TIMEOUT` | The run reached the mutation and exceeded the time limit, which counts as detection. A baseline timeout fails the task. |
 
 The task fails if either baseline fails or any mutation ends in `ERROR`. See [status precedence](docs/mutations.md#status).
@@ -258,28 +258,28 @@ Kover is disabled for baseline and mutation test runs. See [How mutants are test
 | Mutation, after reaching the mutation | 3 × baseline duration + 10 seconds |
 | Mutation, until reaching the mutation | 180 seconds, or the limit above if longer |
 
-Raise the baseline limit in `build.gradle.kts` or with `-Pmutation.baselineTimeoutSeconds=<seconds>`:
+Raise the baseline limit in `build.gradle.kts` or with `-Pkomutant.baselineTimeoutSeconds=<seconds>`:
 
 ```kotlin
-mutation {
+komutant {
     baselineTimeoutSeconds = 1800
 }
 ```
 
-Set `-Pmutation.timeoutSeconds=<seconds>` to give each mutation phase the same fixed limit. The timer starts again when execution reaches the mutation. Raise it if slow tests cause `TIMEOUT` or an `ERROR` with the message `Gradle exceeded …`.
+Set `-Pkomutant.timeoutSeconds=<seconds>` to give each mutation phase the same fixed limit. The timer starts again when execution reaches the mutation. Raise it if slow tests cause `TIMEOUT` or an `ERROR` with the message `Gradle exceeded …`.
 
 ### JSON report
 
 [`report-v1.schema.json`](schemas/report-v1.schema.json) is a JSON Schema for `report.json`. Tools can load it from this URL:
 
 ```text
-https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.schema.json
+https://raw.githubusercontent.com/jsoizo/komutant/main/schemas/report-v1.schema.json
 ```
 
 `schemaVersion` increases if a field is removed or renamed, if its type or whether it is required changes, or if a required field or a `status` is added. New optional fields and new `mutatorName` values do not increase it, so tools should ignore fields and accept mutator names that they do not know.
 
 - The top level contains `schemaVersion` set to `1` and a `targets` object keyed by target name. It also records any configured `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls`.
-- `requestedTargets` lists the selected runnable target names in execution order. `complete` is `true` if every selected target has a result, including targets that failed. Older reports can omit both fields.
+- `requestedTargets` lists the selected runnable target names in execution order. `complete` is `true` if every selected target has a result, including targets that failed.
 - In [diff mode](#mutate-only-changed-files), `diff.base` holds the supplied ref and `diff.mergeBase` holds the merge base commit hash. If no Kotlin source file changed in the module, `targets` is empty and `complete` is `true`.
 - Each target contains a `mutants` array and either a `baseline` result or `manifestError`. When present, `finalBaseline` records the last run without mutations, and `skippedSources` lists sources outside the module directory.
 

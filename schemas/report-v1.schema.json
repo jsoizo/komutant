@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.schema.json",
-  "title": "Kotlin mutation report",
+  "$id": "https://raw.githubusercontent.com/jsoizo/komutant/main/schemas/report-v1.schema.json",
+  "title": "Komutant mutation report",
   "description": "The report.json that testMutant writes. Later releases can add optional fields without changing schemaVersion, so ignore fields that you do not know.",
   "type": "object",
   "properties": {
@@ -11,11 +11,11 @@
       "const": 1
     },
     "complete": {
-      "description": "True if every requested target has a result, or if diff mode skipped the run because no Kotlin source file changed. Failed targets count as results. Older reports can omit this field.",
+      "description": "True if every requested target has a result, or if diff mode skipped the run because no Kotlin source file changed. Failed targets count as results.",
       "type": "boolean"
     },
     "requestedTargets": {
-      "description": "Names of the runnable targets selected for this run, in execution order. Older reports can omit this field.",
+      "description": "Names of the runnable targets selected for this run, in execution order.",
       "type": "array",
       "items": { "type": "string" }
     },
@@ -50,22 +50,22 @@
       "items": { "type": "string" }
     },
     "diff": {
-      "description": "Present if mutation.diffBase limited the run to changed files.",
+      "description": "Present if komutant.diffBase limited the run to changed files.",
       "$ref": "#/$defs/diff"
     },
     "targets": {
-      "description": "Results recorded so far by target name, such as jvm. Empty if mutation.diffBase was set and no Kotlin file changed.",
+      "description": "Results recorded so far by target name, such as jvm. Empty if komutant.diffBase was set and no Kotlin file changed.",
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/target" }
     }
   },
-  "required": ["schemaVersion", "targets"],
+  "required": ["schemaVersion", "complete", "requestedTargets", "targets"],
   "$defs": {
     "diff": {
       "type": "object",
       "properties": {
         "base": {
-          "description": "The value of mutation.diffBase.",
+          "description": "The value of komutant.diffBase.",
           "type": "string"
         },
         "mergeBase": {

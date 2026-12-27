@@ -12,8 +12,8 @@ Scenarios cover:
 - `planMutant` output and failure, keeping the last report and its logs.
 - Diff selection in a temporary Git repo, including linked-worktree hook env vars.
 
-Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/mutation/` directory.
+Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/komutant/` directory.
 
 ## Apple Silicon scenario
 
-On Apple Silicon with the Kotlin/Native toolchain, run `./gradlew checkGradleIntegration -Pintegration.probe=cross-target`. The fixture selects the JVM platform in the `mutation` block and checks that `testMutant` and `planMutant` select only the JVM target when `jvmTest` depends on `compileKotlinMacosArm64`. The default task and CI skip this scenario. See [issue #20](https://github.com/jsoizo/kotlin-mutation/issues/20).
+On Apple Silicon with the Kotlin/Native toolchain, run `./gradlew checkGradleIntegration -Pintegration.probe=cross-target`. The fixture selects the JVM platform in the `komutant` block and checks that `testMutant` and `planMutant` select only the JVM target when `jvmTest` depends on `compileKotlinMacosArm64`. The default task and CI skip this scenario. See [issue #20](https://github.com/jsoizo/komutant/issues/20).

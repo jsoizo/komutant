@@ -6,7 +6,7 @@ plugins {
 repositories {
     exclusiveContent {
         forRepository { maven { url = uri(rootDir.resolve("../build/compiler-repo")) } }
-        filter { includeModuleByRegex("""com\.jsoizo""", "kotlin-mutation-compiler-.*") }
+        filter { includeModuleByRegex("""com\.jsoizo""", "komutant-compiler-.*") }
     }
     mavenCentral()
 }

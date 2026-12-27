@@ -1,5 +1,5 @@
-import com.jsoizo.mutation.MutationOperator
-import com.jsoizo.mutation.MutationPlatform
+import com.jsoizo.komutant.MutationOperator
+import com.jsoizo.komutant.MutationPlatform
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -11,7 +11,7 @@ plugins {
 repositories {
     exclusiveContent {
         forRepository { maven { url = uri(rootDir.resolve("../build/compiler-repo")) } }
-        filter { includeModuleByRegex("""com\.jsoizo""", "kotlin-mutation-compiler-.*") }
+        filter { includeModuleByRegex("""com\.jsoizo""", "komutant-compiler-.*") }
     }
     mavenCentral()
 }
@@ -21,27 +21,27 @@ if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
 val serialization = scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
-if (scenario in setOf("verdicts", "cross-target")) mutation { platforms.add(MutationPlatform.JVM) }
-if (scenario == "platform-options") mutation {
+if (scenario in setOf("verdicts", "cross-target")) komutant { platforms.add(MutationPlatform.JVM) }
+if (scenario == "platform-options") komutant {
     platforms.set(providers.gradleProperty("integration.platforms").map { value ->
         value.split(',').map(MutationPlatform::valueOf)
     })
 }
 if (scenario == "selected-tests-and-operators") {
-    mutation {
+    komutant {
         excludedTests.add("integration.LimitsTest.checksBoundary")
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
-if (scenario == "excluded-operators") mutation { excludedOperators.set(MutationOperator.entries) }
+if (scenario == "excluded-operators") komutant { excludedOperators.set(MutationOperator.entries) }
 if (scenario == "file-patterns") {
-    mutation {
-        val sourcePattern = if (providers.gradleProperty("mutation.targets").orNull == "jvm") "**/kotlin/**" else "**/generated/**"
+    komutant {
+        val sourcePattern = if (providers.gradleProperty("komutant.targets").orNull == "jvm") "**/kotlin/**" else "**/generated/**"
         include(sourcePattern, "**/missing/**")
         exclude("**/serialization/**")
     }
 }
-if (scenario.startsWith("fail-fast")) mutation { failFast = true }
+if (scenario.startsWith("fail-fast")) komutant { failFast = true }
 
 if (scenario == "fixed-output") {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {
@@ -109,7 +109,7 @@ tasks.named<Test>("jvmTest") {
             check(allJvmArgs.none { it.startsWith("-javaagent:") && "kover" in it }) { "Kover would lock its result file" }
         }
         "post-test-failure" -> {
-            val baselineCompleted = layout.projectDirectory.file("build/mutation/post-test-baseline").asFile
+            val baselineCompleted = layout.projectDirectory.file("build/komutant/post-test-baseline").asFile
             val postTestRun = providers.gradleProperty("integration.postTestRun").get()
             doLast {
                 check(baselineCompleted.createNewFile()) { "Fixture post-test action failed ($postTestRun)" }
@@ -117,7 +117,7 @@ tasks.named<Test>("jvmTest") {
         }
         "endless-output" -> testLogging.showStandardStreams = true
         "daemon-crash" -> {
-            val activeId = providers.gradleProperty("mutation.activeId")
+            val activeId = providers.gradleProperty("komutant.activeId")
             doFirst { if (activeId.get() == "1") Runtime.getRuntime().halt(1) }
         }
         "cross-target" -> dependsOn("compileKotlinMacosArm64")
