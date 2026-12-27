@@ -8,6 +8,7 @@ import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import java.io.File
+import java.nio.file.Files
 import java.util.Properties
 
 private val compilerPublication by lazy {
@@ -110,6 +111,9 @@ class MutationPlugin : Plugin<Project> {
 
     private fun planMutations(project: Project, extension: MutationExtension) {
         val logs = mutationOutput(project).resolve("plan")
+        if (Files.isSymbolicLink(logs.toPath())) {
+            throw GradleException("Cannot write plan logs through a symbolic link: $logs")
+        }
         val plans = runTargets(
             project, extension, logs, MutationRunner::plan,
             describe = { target, plan ->
