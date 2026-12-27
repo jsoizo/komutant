@@ -40,7 +40,7 @@ internal fun runToolingBuild(
             } catch (_: TimeoutException) {
                 false
             }
-            // A cancelled Gradle build can take minutes to drain test output.
+            // A cancelled build can take minutes to process test output, and its daemon locks the project cache for the next run
             if (!stopped) stopDaemon(hits, log)
         } finally {
             stopTestProcesses(hits)
