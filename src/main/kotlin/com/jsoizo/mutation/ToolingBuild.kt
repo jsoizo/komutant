@@ -69,7 +69,7 @@ internal fun runToolingBuild(
 
         val timedOut = try {
             if (deadline == null) finished.get()
-            deadline?.await { finished.isDoneWithin(it) }
+            deadline?.await(onTimeout = ::cancelBuild) { finished.isDoneWithin(it) }
         } catch (interrupted: InterruptedException) {
             try {
                 cancelBuild()
@@ -78,16 +78,13 @@ internal fun runToolingBuild(
             }
             throw interrupted
         }
-        if (timedOut != null) {
-            cancelBuild()
-            return timedOut
-        }
+        if (timedOut != null) return timedOut
         val exitCode = when (val failure = finished.get()) {
             null -> 0
             is BuildException -> 1
             else -> throw connectionFailure(failure, output)
         }
-        completedBuild(exitCode, hits)
+        GradleRun.Completed(exitCode, readHitIds(hits))
     } finally {
         if (started && !finished.isDone) {
             // Closing a Tooling API connection waits for pending operations.
