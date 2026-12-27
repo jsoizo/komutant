@@ -78,6 +78,7 @@ dependencies {
     testImplementation(libs.kotlin.gradle.plugin)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit.api)
+    testImplementation(libs.json.schema.validator)
     testRuntimeOnly(libs.junit.engine)
     testRuntimeOnly(libs.junit.launcher)
 }
@@ -92,7 +93,10 @@ tasks.shadowJar {
 }
 java.withSourcesJar()
 tasks.named<Jar>("sourcesJar") { from(project(":contract").file("src/main/kotlin")) }
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    inputs.dir("schemas").withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 tasks.processResources {
     val metadata = mapOf(

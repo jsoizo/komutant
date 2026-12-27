@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.schema.json",
+  "title": "Kotlin mutation report",
+  "description": "The report.json that testMutant writes. Later releases can add optional fields without changing schemaVersion, so ignore fields that you do not know.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this format. It changes only if tools that read the previous version can break.",
+      "type": "integer",
+      "const": 1
+    },
+    "excludedTests": {
+      "description": "The excludedTests option. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "includedOperators": {
+      "description": "The includedOperators option. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "excludedOperators": {
+      "description": "The excludedOperators option. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "excludedCalls": {
+      "description": "The excludedCalls option. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "includedFiles": {
+      "description": "The patterns of the source files to mutate. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "excludedFiles": {
+      "description": "The patterns of the source files not to mutate. Omitted if empty.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "diff": {
+      "description": "Present if mutation.diffBase limited the run to changed files.",
+      "$ref": "#/$defs/diff"
+    },
+    "targets": {
+      "description": "Results by target name, such as jvm. Empty if mutation.diffBase was set and no Kotlin file changed.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/target" }
+    }
+  },
+  "required": ["schemaVersion", "targets"],
+  "$defs": {
+    "diff": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "The value of mutation.diffBase.",
+          "type": "string"
+        },
+        "mergeBase": {
+          "description": "Commit hash of the merge base with base.",
+          "type": "string"
+        }
+      },
+      "required": ["base", "mergeBase"]
+    },
+    "target": {
+      "description": "Has manifestError if the list of mutations could not be loaded, and baseline otherwise.",
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "description": "Result of the run without mutations at the start.",
+          "$ref": "#/$defs/baseline"
+        },
+        "mutants": {
+          "description": "Empty if there is a manifestError.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/mutant" }
+        },
+        "finalBaseline": {
+          "description": "Result of the run without mutations at the end. Omitted if there was none. If its status is not PASSED, KILLED and TIMEOUT results can be wrong.",
+          "$ref": "#/$defs/baseline"
+        },
+        "manifestError": { "$ref": "#/$defs/manifestError" },
+        "skippedSources": {
+          "description": "Paths, relative to the module directory, of sources outside it. They get no mutations. Omitted if empty.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["mutants"],
+      "oneOf": [
+        { "required": ["baseline"] },
+        { "required": ["manifestError"] }
+      ]
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["PASSED", "ERROR", "TIMEOUT"]
+        },
+        "reason": {
+          "description": "Text for people that explains the status. Omitted if the status is PASSED.",
+          "type": "string"
+        },
+        "log": {
+          "description": "Path of the log, relative to report.json.",
+          "type": "string"
+        },
+        "failedTests": {
+          "description": "Tests that failed. Omitted if failed tests are not the reason for the status.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["status", "log"]
+    },
+    "manifestError": {
+      "description": "Why the list of mutations could not be loaded.",
+      "type": "object",
+      "properties": {
+        "summary": { "type": "string" },
+        "cause": { "type": "string" },
+        "log": {
+          "description": "Path of the log, relative to report.json.",
+          "type": "string"
+        }
+      },
+      "required": ["summary", "cause", "log"]
+    },
+    "mutant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Unique within the target. The same mutation can have a different id on another target.",
+          "type": "integer"
+        },
+        "file": {
+          "description": "Source file path, relative to the module directory.",
+          "type": "string"
+        },
+        "line": {
+          "description": "1-based line where the mutated expression starts.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "description": "1-based column where the mutated expression starts.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "endLine": {
+          "description": "1-based line where the mutated expression ends.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "endColumn": {
+          "description": "1-based column after the last character of the mutated expression.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "mutatorName": {
+          "description": "Operator category. Later releases can add names without changing schemaVersion.",
+          "type": "string",
+          "examples": ["EqualityOperator", "LogicalOperator"]
+        },
+        "original": {
+          "description": "Source text of the expression before the mutation.",
+          "type": "string"
+        },
+        "replacement": {
+          "description": "Source text of the expression after the mutation.",
+          "type": "string"
+        },
+        "status": {
+          "description": "SURVIVED: all tests passed with the mutation. NO_COVERAGE: the baseline never reached a state where the mutation could change the result.",
+          "type": "string",
+          "enum": ["KILLED", "SURVIVED", "NO_COVERAGE", "ERROR", "TIMEOUT"]
+        },
+        "reason": {
+          "description": "Text for people that explains the status. Present for every ERROR and TIMEOUT, and for a KILLED without failedTests. Never present for NO_COVERAGE.",
+          "type": "string"
+        },
+        "log": {
+          "description": "Path of the log, relative to report.json. Omitted if the mutant did not run.",
+          "type": "string"
+        },
+        "failedTests": {
+          "description": "Tests that failed with the mutation. Only for KILLED and ERROR, and omitted if failed tests did not decide the status. Incomplete if the run stopped at the first failure.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": [
+        "id", "file", "line", "column", "endLine", "endColumn",
+        "mutatorName", "original", "replacement", "status"
+      ]
+    }
+  }
+}

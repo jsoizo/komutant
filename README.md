@@ -192,6 +192,14 @@ Set `-Pmutation.timeoutSeconds=<seconds>` to give each mutation phase the same f
 
 ### JSON report
 
+[`report-v1.schema.json`](schemas/report-v1.schema.json) is a JSON Schema for `report.json`. Tools can load it from this URL:
+
+```text
+https://raw.githubusercontent.com/jsoizo/kotlin-mutation/main/schemas/report-v1.schema.json
+```
+
+`schemaVersion` increases if a field is removed or renamed, if its type or whether it is required changes, or if a required field or a `status` is added. New optional fields and new `mutatorName` values do not increase it, so tools should ignore fields and accept mutator names that they do not know.
+
 - The top level contains `schemaVersion` set to `1` and a `targets` object keyed by target name. It also records any configured `includedFiles`, `excludedFiles`, `excludedTests`, `includedOperators`, `excludedOperators`, and `excludedCalls`.
 - In [diff mode](#mutate-only-changed-files), `diff.base` holds the supplied ref and `diff.mergeBase` holds the merge base commit hash. If no Kotlin file changed in the module, `targets` is empty.
 - Each target contains a `mutants` array and either a `baseline` result or `manifestError`. When present, `finalBaseline` records the last run without mutations, and `skippedSources` lists sources outside the module directory.
