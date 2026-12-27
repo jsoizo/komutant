@@ -1,6 +1,5 @@
 package com.jsoizo.mutation
 
-import org.gradle.api.GradleException
 import org.gradle.tooling.BuildCancelledException
 import org.gradle.tooling.BuildException
 import org.gradle.tooling.GradleConnectionException
@@ -10,14 +9,11 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.io.PrintStream
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.time.Duration
-
-private const val CANCELLATION_GRACE_SECONDS = 10L
 
 internal fun runToolingBuild(
     command: GradleCommand.Tooling,
@@ -44,6 +40,7 @@ internal fun runToolingBuild(
             } catch (_: TimeoutException) {
                 false
             }
+            // A cancelled Gradle build can take minutes to drain test output.
             if (!stopped) stopDaemon(hits, log)
         } finally {
             stopTestProcesses(hits)
@@ -69,7 +66,7 @@ internal fun runToolingBuild(
 
         val timedOut = try {
             if (deadline == null) finished.get()
-            deadline?.await(onTimeout = ::cancelBuild) { finished.isDoneWithin(it) }
+            awaitGradleTimeout(deadline, hits, onTimeout = ::cancelBuild) { finished.isDoneWithin(it) }
         } catch (interrupted: InterruptedException) {
             try {
                 cancelBuild()
@@ -98,20 +95,6 @@ internal fun runToolingBuild(
 private fun connectionFailure(error: GradleConnectionException, log: OutputStream): IOException {
     PrintStream(log, true).let(error::printStackTrace)
     return IOException("Gradle could not complete the build", error)
-}
-
-// After a test prints without end, a cancelled daemon can take minutes to process the output.
-// Its late writes could change the results of the next mutant.
-internal fun stopDaemon(hits: Path, log: File) {
-    try {
-        val pid = Files.readString(daemonPidFile(hits)).toLongOrNull() ?: return
-        val daemon = ProcessHandle.of(pid).orElse(null) ?: return
-        daemon.destroyForcibly()
-        daemon.onExit().get(CANCELLATION_GRACE_SECONDS, TimeUnit.SECONDS)
-    } catch (error: Exception) {
-        if (error !is IOException && error !is TimeoutException) throw error
-        throw GradleException("Could not stop the cancelled Gradle build. See $log", error)
-    }
 }
 
 private fun CompletableFuture<*>.isDoneWithin(duration: Duration): Boolean = try {

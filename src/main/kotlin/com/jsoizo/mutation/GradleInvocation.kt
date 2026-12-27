@@ -10,6 +10,12 @@ internal const val FILTERS_PROPERTY = "mutation.filters"
 internal const val TARGET_PROPERTY = "mutation.target"
 internal const val RECORD_TIMES_PROPERTY = "mutation.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "mutation.failFast"
+internal const val ACTIVE_ID_PROPERTY = "mutation.activeId"
+internal const val INVOCATION_DIR_PROPERTY = "mutation.invocationDir"
+internal const val ACTIVE_ID_ENV = "KOTLIN_MUTATION_ID"
+internal const val HITS_ENV = "KOTLIN_MUTATION_HITS"
+
+internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV)
 
 internal class GradleInvocation(
     private val gradleHome: File,

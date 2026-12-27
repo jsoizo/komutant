@@ -9,21 +9,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 
-internal const val ACTIVE_ID_PROPERTY = "mutation.activeId"
-internal const val INVOCATION_DIR_PROPERTY = "mutation.invocationDir"
-internal const val ACTIVE_ID_ENV = "KOTLIN_MUTATION_ID"
-internal const val HITS_ENV = "KOTLIN_MUTATION_HITS"
-
-internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV)
-
-internal fun daemonPidFile(hits: Path): Path = hits.resolveSibling("${hits.fileName}.pid")
-
-internal sealed interface GradleRun {
-    data class Completed(val exitCode: Int, val hits: Set<Int>) : GradleRun
-
-    data class TimedOut(val seconds: Int, val hits: Set<Int>) : GradleRun
-}
-
 @OptIn(ExperimentalPathApi::class)
 internal fun <T> runGradle(
     command: GradleCommand,
@@ -44,7 +29,7 @@ internal fun <T> runGradle(
         val files = InvocationFiles(directory.toFile())
         val hits = files.hits
         Files.createDirectory(hits)
-        val deadline = limit?.let { GradleDeadline(it, hits, activeId) }
+        val deadline = limit?.let { GradleDeadline(it, hits.resolve("$activeId")) }
         val arguments = tasks + listOf("-P$ACTIVE_ID_PROPERTY=$activeId", "-P$INVOCATION_DIR_PROPERTY=$directory")
         val run = when (command) {
             is GradleCommand.Cli -> {
@@ -60,15 +45,8 @@ internal fun <T> runGradle(
     }
 }
 
-internal fun readHitIds(hits: Path): Set<Int> = Files.newDirectoryStream(hits).use { paths ->
-    paths.map { path ->
-        val name = path.fileName.toString()
-        name.toIntOrNull() ?: throw IOException("Unexpected file in the hits directory: $name")
-    }.toSet()
-}
-
 private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun = try {
-    deadline?.await(onTimeout = { terminate(process, hits, log) }) {
+    awaitGradleTimeout(deadline, hits, onTimeout = { terminate(process, hits, log) }) {
         process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
     } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
 } catch (interrupted: InterruptedException) {
