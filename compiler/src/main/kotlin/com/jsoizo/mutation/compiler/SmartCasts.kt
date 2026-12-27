@@ -78,6 +78,11 @@ private fun MutationContext.breaksAny(narrowings: List<Narrowing>, condition: Ir
 private fun MutationContext.conditionNarrowings(condition: IrExpression, outcome: Boolean): List<Narrowing> =
     narrowings(condition, outcome) + indirectNarrowings(condition, outcome)
 
+internal fun MutationContext.narrowedValues(code: List<IrElement>): Set<List<IrSymbol>> =
+    code.filterIsInstance<IrExpression>()
+        .flatMap { conditionNarrowings(it, true) + conditionNarrowings(it, false) }
+        .map { it.value }.toSet()
+
 private data class Narrowing(val value: List<IrSymbol>, val type: IrType?) {
     val excludesNull get() = type?.isNullable() != true
 

@@ -95,6 +95,36 @@ class LoopJumpMutationTest {
     }
 
     @Test
+    fun keepsJumpsOverAnAssignmentWhenLaterCodeChecksTheValueItself() {
+        val manifest = compile(
+            directory,
+            operators = listOf("loop-jump"),
+            jvm = """
+                fun lastNonBlank(next: () -> String?): Int {
+                    var last: String? = null
+                    a@ while (true) { val line = next() ?: break; if (line.isEmpty()) continue@a; last = line }
+                    if (last == null) return -1
+                    return last.length
+                }
+                fun safeCall(next: () -> String?): Int? {
+                    var last: String? = null
+                    b@ while (true) { val line = next() ?: break; if (line.isEmpty()) continue@b; last = line }
+                    return last?.length
+                }
+                fun retry(next: () -> String?) {
+                    var error: String? = null
+                    c@ do { val result = next(); if (result == "ok") break@c; error = result } while (error != null && error.length < 4)
+                }
+            """.trimIndent(),
+        ).manifest
+
+        assertEquals(
+            listOf("continue@a" to "break@a", "continue@b" to "break@b", "break@c" to "continue@c"),
+            manifest.changes().filter { (original) -> original != "break" },
+        )
+    }
+
+    @Test
     fun skipsContinueWhenAFunctionAroundTheLambdaNeedsAResult() {
         val manifest = compile(
             directory,

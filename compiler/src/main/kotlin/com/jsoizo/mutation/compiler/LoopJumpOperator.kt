@@ -97,7 +97,7 @@ private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrEle
     val declaredLater = skippedElements.filterIsInstance<IrVariable>().filter { it.startOffset > jump.startOffset }.map { it.symbol }
     val assigned = skippedElements.filterIsInstance<IrSetValue>().map { it.symbol }.toSet()
     val uninitialized = assigned.filterTo(declaredLater.toMutableSet()) { (it.owner as? IrVariable)?.initializer == null }
-    val narrowed = checkedValues(skipped) + assigned.map { listOf(it) }
+    val narrowed = checkedValues(skipped) + (assigned.map { listOf(it) } - narrowedValues(code))
     fun IrExpression.isNarrowed() = stableValue(followMutableCopies = true) in narrowed
 
     return code.any { element ->
