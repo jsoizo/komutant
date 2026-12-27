@@ -1,6 +1,7 @@
 package com.jsoizo.mutation
 
 import com.jsoizo.mutation.contract.CompilerOption
+import kotlinx.serialization.json.Json
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.testing.AbstractTestTask
@@ -12,8 +13,9 @@ import java.nio.file.Path
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
-internal fun configureWorker(project: Project, extension: MutationExtension) {
+internal fun configureWorker(project: Project) {
     val targetName = project.property(TARGET_PROPERTY)
+    val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
     val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
     val buildRoot = project.layout.buildDirectory.get().asFile
     val work = buildRoot.resolve("mutation/work")
@@ -21,10 +23,10 @@ internal fun configureWorker(project: Project, extension: MutationExtension) {
     project.layout.buildDirectory.set(work)
     daemonPidFile(Path.of(project.property(HITS_PROPERTY).toString())).writeText(ProcessHandle.current().pid().toString())
 
-    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, files, compilerPlugin(project), extension)
+    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, files, compilerPlugin(project), filters)
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
     testTask.configure { task ->
-        task.configureMutationTest(files, extension.excludedTests.get())
+        task.configureMutationTest(files, filters.excludedTests)
     }
     project.tasks.register(BUILD_TASK) { task ->
         // Mapping the provider instead would also depend on the test task itself
@@ -38,7 +40,7 @@ private fun Project.configureMutationCompilation(
     buildRoot: File,
     files: MutationFiles,
     compilerPlugin: FileCollection,
-    extension: MutationExtension,
+    filters: MutationFilters,
 ) {
     val target = mutationTarget.name
     val tools = files.tools
@@ -66,11 +68,11 @@ private fun Project.configureMutationCompilation(
         val arguments = CompilerOption.MANIFEST.arguments(files.manifest.absolutePath) +
             CompilerOption.SOURCE_ROOT.arguments(projectDir.absolutePath) +
             CompilerOption.BUILD_ROOT.arguments(buildRoot.absolutePath) +
-            extension.includedOperators.get().sorted().flatMap { CompilerOption.OPERATOR.arguments(it.id) } +
-            extension.excludedOperators.get().flatMap { CompilerOption.EXCLUDED_OPERATOR.arguments(it.id) } +
-            extension.excludedCalls.get().flatMap(CompilerOption.EXCLUDED_CALL::arguments) +
-            extension.includedFiles.get().flatMap(CompilerOption.INCLUDED_FILE::arguments) +
-            extension.excludedFiles.get().flatMap(CompilerOption.EXCLUDED_FILE::arguments)
+            filters.includedOperators.flatMap(CompilerOption.OPERATOR::arguments) +
+            filters.excludedOperators.flatMap(CompilerOption.EXCLUDED_OPERATOR::arguments) +
+            filters.excludedCalls.flatMap(CompilerOption.EXCLUDED_CALL::arguments) +
+            filters.includedFiles.flatMap(CompilerOption.INCLUDED_FILE::arguments) +
+            filters.excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments)
         task.compilerOptions.freeCompilerArgs.addAll(arguments)
     }
     // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and

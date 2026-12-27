@@ -58,7 +58,7 @@ class MutationPlugin : Plugin<Project> {
 
     private fun registerTasks(project: Project, extension: MutationExtension) {
         val worker = project.findProperty(WORKER_PROPERTY)
-        if (worker == project.path) project.afterEvaluate { configureWorker(project, extension) }
+        if (worker == project.path) project.afterEvaluate { configureWorker(project) }
         val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
             it.maxParallelUsages.set(1)
         }
@@ -91,20 +91,8 @@ class MutationPlugin : Plugin<Project> {
                     }
                 }
             },
-            save = { targets, diff, complete ->
-                MutationReport.write(
-                    output,
-                    project.projectDir,
-                    targets,
-                    excludedTests = extension.excludedTests.get().sorted(),
-                    includedOperators = extension.includedOperators.get().sorted().map { it.id },
-                    excludedOperators = extension.excludedOperators.get().sorted().map { it.id },
-                    excludedCalls = extension.excludedCalls.get().sorted(),
-                    includedFiles = extension.includedFiles.get().sorted(),
-                    excludedFiles = extension.excludedFiles.get().sorted(),
-                    diff = diff,
-                    complete = complete,
-                )
+            save = { targets, filters, diff, complete ->
+                MutationReport.write(output, project.projectDir, targets, filters, diff, complete)
             },
         )
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
@@ -140,17 +128,18 @@ class MutationPlugin : Plugin<Project> {
         logs: File,
         evaluate: (MutationRunner) -> T,
         describe: (target: String, T) -> List<String>,
-        save: (targets: Map<String, T>, SourceDiff?, complete: Boolean) -> Unit = { _, _, _ -> },
+        save: (targets: Map<String, T>, MutationFilters, SourceDiff?, complete: Boolean) -> Unit = { _, _, _, _ -> },
     ): Collection<T> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
         val options = runOptions(project, extension)
+        val filters = extension.resolveFilters()
         if (options.skippedPlatforms.isNotEmpty()) {
             project.logger.warn("Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}")
         }
         val diff = options.diffBase?.let { sourceDiff(project, it) }
         if (diff != null && diff.files.isEmpty()) {
-            save(emptyMap(), diff, true)
+            save(emptyMap(), filters, diff, true)
             project.logger.lifecycle(diff.summary(emptyList()))
             return emptyList()
         }
@@ -161,6 +150,7 @@ class MutationPlugin : Plugin<Project> {
             gradleHome = checkNotNull(project.gradle.gradleHomeDir),
             project = project,
             output = output,
+            filters = filters,
             daemonEnabled = daemon == null || daemon.toBoolean(),
         )
         val outcomes = options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
@@ -175,7 +165,7 @@ class MutationPlugin : Plugin<Project> {
             describe(target, outcome).forEach { project.logger.lifecycle(it) }
             outcome.warnings(target).forEach(project.logger::warn)
             val targets = finished + (target to outcome)
-            save(targets, diff, targets.size == options.targets.size)
+            save(targets, filters, diff, targets.size == options.targets.size)
             targets
         }
         outcomes.values.unmatchedIncludesWarning()?.let(project.logger::warn)

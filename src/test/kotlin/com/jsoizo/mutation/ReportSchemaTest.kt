@@ -82,12 +82,14 @@ class ReportSchemaTest {
 
         MutationReport.write(
             directory, directory, targets,
-            excludedTests = listOf("*.SlowTest"),
-            includedOperators = listOf("boundary"),
-            excludedOperators = listOf("elvis"),
-            excludedCalls = listOf("log.*"),
-            includedFiles = listOf("a/"),
-            excludedFiles = listOf("b/"),
+            filters = MutationFilters(
+                excludedTests = listOf("*.SlowTest"),
+                includedOperators = listOf("boundary"),
+                excludedOperators = listOf("elvis"),
+                excludedCalls = listOf("log.*"),
+                includedFiles = listOf("a/"),
+                excludedFiles = listOf("b/"),
+            ),
             diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")),
         )
 

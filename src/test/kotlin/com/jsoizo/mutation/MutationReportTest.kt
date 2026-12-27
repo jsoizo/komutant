@@ -63,12 +63,14 @@ class MutationReportTest {
             output,
             directory,
             targets,
-            excludedTests = listOf("*.<Slow>Test", "A.b"),
-            includedOperators = listOf("boundary", "elvis"),
-            excludedOperators = listOf("elvis", "range"),
-            excludedCalls = listOf("log.*"),
-            includedFiles = listOf("**/<domain>/**", "a/"),
-            excludedFiles = listOf("**/generated/**"),
+            filters = MutationFilters(
+                excludedTests = listOf("*.<Slow>Test", "A.b"),
+                includedOperators = listOf("boundary", "elvis"),
+                excludedOperators = listOf("elvis", "range"),
+                excludedCalls = listOf("log.*"),
+                includedFiles = listOf("**/<domain>/**", "a/"),
+                excludedFiles = listOf("**/generated/**"),
+            ),
             diff = SourceDiff("origin/<main>", "1a2b3c", setOf("Logic.kt")),
         )
 

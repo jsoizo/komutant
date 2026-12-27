@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.io.File
 import java.nio.file.Path
 
-internal fun AbstractTestTask.configureMutationTest(files: MutationFiles, excludedTests: Set<String>) {
+internal fun AbstractTestTask.configureMutationTest(files: MutationFiles, excludedTests: List<String>) {
     reports.junitXml.required.set(true)
     reports.junitXml.outputLocation.set(files.testResults)
     ignoreFailures = false
