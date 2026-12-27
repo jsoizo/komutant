@@ -34,29 +34,16 @@ private fun MutationContext.booleanLiteralMutant(literal: IrConst): Mutant? {
 private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean = when (val parent = parentOf(literal)) {
     // A function can end with `while (true)` without a return, so leaving the loop is undefined behavior on Native
     is IrLoop -> parent.condition !== literal || literal.value == false
-    is IrBranch -> when {
-        parent.result === literal -> !isShortCircuitResult(parent)
-        parent.condition === literal -> isLeftShortCircuitOperand(parent) && !isConditionOfExhaustiveWhen(literal)
-        else -> false
+    is IrBranch -> {
+        val operation = (parentOf(parent) as? IrWhen)?.takeIf { it.isLogical }
+        when {
+            parent.result === literal -> parent !== operation?.shortCircuitBranch
+            parent.condition === literal -> parent === operation?.leftOperandBranch && !isConditionOfExhaustiveWhen(literal)
+            else -> false
+        }
     }
     is IrCall -> !isConditionOfExhaustiveWhen(parent)
     else -> true
-}
-
-private fun MutationContext.isLeftShortCircuitOperand(branch: IrBranch): Boolean {
-    val operation = parentOf(branch) as? IrWhen ?: return false
-    return operation.origin in setOf(IrStatementOrigin.ANDAND, IrStatementOrigin.OROR) &&
-        branch === operation.branches.first()
-}
-
-/** `a && b` compiles to `if (a) b else false`, and `a || b` to `if (a) true else b`, with the constant at the range of an operand. */
-private fun MutationContext.isShortCircuitResult(branch: IrBranch): Boolean {
-    val operation = parentOf(branch) as? IrWhen
-    return when (operation?.origin) {
-        IrStatementOrigin.ANDAND -> branch === operation.branches.last()
-        IrStatementOrigin.OROR -> branch === operation.branches.first()
-        else -> false
-    }
 }
 
 private fun MutationContext.isConditionOfExhaustiveWhen(element: IrElement): Boolean {

@@ -1,10 +1,6 @@
 package com.jsoizo.mutation.compiler
 
 import com.jsoizo.mutation.contract.MutatorName
-import org.jetbrains.kotlin.ir.builders.irCall
-import org.jetbrains.kotlin.ir.builders.irFalse
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
-import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
@@ -47,12 +43,3 @@ internal fun MutationContext.throwsWithoutMatch(conditional: IrWhen): Boolean {
     return lastCall.symbol == builtIns.noWhenBranchMatchedExceptionSymbol ||
         lastCall.symbol.owner.fqNameWhenAvailable?.asString() == "kotlin.internal.throwNoWhenBranchMatchedException"
 }
-
-internal fun MutationBuilder.and(left: IrExpression, right: IrExpression): IrExpression =
-    ir.irIfThenElse(ir.context.irBuiltIns.booleanType, left, right, ir.irFalse())
-
-internal fun MutationBuilder.or(left: IrExpression, right: IrExpression): IrExpression =
-    ir.irIfThenElse(ir.context.irBuiltIns.booleanType, left, ir.irTrue(), right)
-
-internal fun MutationBuilder.not(operand: IrExpression): IrExpression =
-    ir.irCall(ir.context.irBuiltIns.booleanNotSymbol).apply { arguments[0] = operand }
