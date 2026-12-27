@@ -8,6 +8,8 @@ import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestResult
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.internal.testing.KotlinTestRunnerListener
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.io.File
 import java.nio.file.Path
@@ -33,7 +35,10 @@ internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excl
                 addTestListener(TestTimeRecorder(files.testTimes))
             }
         }
-        is KotlinNativeTest -> configureNativeMutationTest(environment, failFast, failureRecorder)
+        // simctl passes only variables with this prefix to the tests, without the prefix
+        is KotlinNativeSimulatorTest ->
+            configureNativeMutationTest(environment.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" }, files.hits, failFast, failureRecorder)
+        is KotlinNativeHostTest -> configureNativeMutationTest(environment, files.hits, failFast, failureRecorder)
         else -> throw GradleException("Unsupported test task: $path")
     }
 }
@@ -53,12 +58,13 @@ private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFas
 
 private fun KotlinNativeTest.configureNativeMutationTest(
     settings: Map<String, String>,
+    hits: Path,
     failFast: Boolean,
     failureRecorder: TestRunFailureRecorder,
 ) {
     settings.forEach { (key, value) -> environment(key, value) }
     addRunListener(failureRecorder)
-    if (failFast) addTestListener(NativeFailFast(Path.of(settings.getValue(HITS_ENV))))
+    if (failFast) addTestListener(NativeFailFast(hits))
     doLast {
         if (settings.any { (key, value) -> environment[key] != value }) {
             throw GradleException(

@@ -86,7 +86,7 @@ class MutationPlugin : Plugin<Project> {
             describe = { target, result ->
                 when (result) {
                     is TargetResult.ManifestUnavailable -> result.describe(target, output)
-                    is TargetResult.ManifestLoaded -> listOf(result.headline(target)) + result.mutants.map { (_, mutation, verdict) ->
+                    is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, verdict) ->
                         "$target ${mutation.file}:${mutation.line}:${mutation.column} ${verdict.status}"
                     }
                 }
@@ -110,7 +110,7 @@ class MutationPlugin : Plugin<Project> {
                 when (plan) {
                     is TargetResult.ManifestUnavailable -> plan.describe(target, logs)
                     is TargetPlan.ManifestLoaded ->
-                        plan.describe(target) + listOfNotNull("Baseline log: ${logs.resolve(plan.baseline.log)}".takeIf { plan.failed })
+                        if (plan.failed) plan.describeBaseline(target, logs) else plan.describe(target)
                 }
             },
         )
@@ -121,6 +121,15 @@ class MutationPlugin : Plugin<Project> {
 
     private fun TargetResult.ManifestUnavailable.describe(target: String, logs: File): List<String> =
         listOf(headline(target)) + buildErrors + "Build log: ${logs.resolve(log)}"
+
+    private fun TargetOutcome.ManifestLoaded.describeBaseline(target: String, logs: File): List<String> {
+        val baseline = baseline
+        if (baseline is BaselineResult.Passed) return listOf(headline(target))
+        val log = logs.resolve(baseline.log)
+        val failedWithoutTest = baseline is BaselineResult.Error &&
+            (baseline.reason is Reason.GradleFailed || baseline.reason is Reason.TestTaskFailed)
+        return listOf(headline(target)) + (if (failedWithoutTest) buildErrors(log) else emptyList()) + "Baseline log: $log"
+    }
 
     private fun <T : TargetOutcome> runTargets(
         project: Project,

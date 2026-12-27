@@ -147,7 +147,6 @@ internal fun TargetOutcome.headline(name: String): String = when (this) {
 }
 
 internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
-    if (baseline !is BaselineResult.Passed) return listOf(headline(name))
     val total = mutationsToRun.size
     val rows = mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
         .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file })

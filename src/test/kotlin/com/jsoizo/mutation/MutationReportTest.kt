@@ -369,8 +369,8 @@ class MutationReportTest {
             covered: List<Mutation>,
             uncovered: List<Mutation> = emptyList(),
             testTimes: List<TestTime> = emptyList(),
-            baseline: BaselineResult = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet(), testTimes),
         ): List<String> {
+            val baseline = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet(), testTimes)
             val entries = (covered + uncovered).mapIndexed { index, mutation -> ManifestEntry(index + 1, mutation) }
             return TargetPlan.ManifestLoaded(
                 MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null,
@@ -410,13 +410,6 @@ class MutationReportTest {
                 emptyList(),
                 testTimes = (1L..8L).map { TestTime("Boundary.fast$it", it) } +
                     listOf(TestTime("Boundary.b", 50), TestTime("Boundary.slowest", 12_345), TestTime("Boundary.a", 50)),
-            ),
-        )
-        assertEquals(
-            listOf("jvm baseline: ERROR (baseline tests failed)"),
-            plan(
-                mutations("Price.kt", 1),
-                baseline = BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "baseline.log"),
             ),
         )
     }

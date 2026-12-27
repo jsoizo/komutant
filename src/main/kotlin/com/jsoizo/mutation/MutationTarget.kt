@@ -38,9 +38,13 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(): Map<MutationTar
     for (target in targets) {
         val mutationTarget = when {
             target is KotlinJvmTarget -> MutationTarget(target.name, MutationPlatform.JVM, "${target.name}Test")
-            target is KotlinNativeTarget -> when (target.konanTarget) {
-                KonanTarget.MACOS_ARM64 if macArm -> MutationTarget(target.name, MutationPlatform.MACOS_ARM64, "${target.name}Test")
-                else -> continue
+            target is KotlinNativeTarget -> {
+                val platform = when (target.konanTarget) {
+                    KonanTarget.MACOS_ARM64 if macArm -> MutationPlatform.MACOS_ARM64
+                    KonanTarget.IOS_SIMULATOR_ARM64 if macArm -> MutationPlatform.IOS_SIMULATOR_ARM64
+                    else -> continue
+                }
+                MutationTarget(target.name, platform, "${target.name}Test")
             }
             // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
             target.compilations.findByName(ANDROID_HOST_TEST) != null ->
