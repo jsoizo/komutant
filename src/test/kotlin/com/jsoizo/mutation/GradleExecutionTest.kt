@@ -10,7 +10,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class GradleDeadlineTest {
+class GradleExecutionTest {
     @TempDir
     lateinit var hits: Path
 
@@ -19,17 +19,20 @@ class GradleDeadlineTest {
         val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterwards = 60))
         val after = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterwards = 0))
 
-        assertEquals(GradleRun.TimedOut(0, emptySet()), before.await(onTimeout = ::reachMutant) { false })
-        assertEquals(GradleRun.TimedOut(0, setOf(1)), after.await(onTimeout = {}) { false })
+        assertEquals(
+            GradleRun.TimedOut(0, emptySet()),
+            awaitGradleTimeout(before, hits, onTimeout = ::reachMutant) { false },
+        )
+        assertEquals(GradleRun.TimedOut(0, setOf(1)), awaitGradleTimeout(after, hits, onTimeout = {}) { false })
     }
 
     @Test
-    fun cancelsTheBuildEvenIfTheHitDirectoryIsUnreadable() {
+    fun cancelsTheBuildEvenIfReadingHitIdsFails() {
         hits.resolve("invalid").createFile()
         val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterwards = 60))
         var cancelled = false
 
-        assertFailsWith<IOException> { before.await(onTimeout = { cancelled = true }) { false } }
+        assertFailsWith<IOException> { awaitGradleTimeout(before, hits, onTimeout = { cancelled = true }) { false } }
 
         assertTrue(cancelled)
     }
@@ -38,7 +41,8 @@ class GradleDeadlineTest {
     fun startsTheTimeLimitWhenTheMutantIsReached() {
         var calls = 0
 
-        val timedOut = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterwards = 1)).await(onTimeout = {}) {
+        val deadline = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterwards = 1))
+        val timedOut = awaitGradleTimeout(deadline, hits, onTimeout = {}) {
             calls++
             if (calls == 1) {
                 Thread.sleep(1_200)
@@ -50,7 +54,7 @@ class GradleDeadlineTest {
         assertNull(timedOut)
     }
 
-    private fun deadline(limit: TimeLimit) = GradleDeadline(limit, hits, activeId = 1)
+    private fun deadline(limit: TimeLimit) = GradleDeadline(limit, hits.resolve("1"))
 
     private fun reachMutant() {
         hits.resolve("1").createFile()
