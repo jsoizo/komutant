@@ -46,7 +46,7 @@ class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("mutation", MutationExtension::class.java)
         listOf(
-            extension.includedFiles, extension.excludedFiles, extension.excludedTests,
+            extension.platforms, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
         extension.failFast.convention(false)
@@ -70,7 +70,7 @@ class MutationPlugin : Plugin<Project> {
             task.enabled = worker == null
             task.doLast { action() }
         }
-        register("testMutant", "Run mutation testing on the supported targets (JVM and macOS Arm64).") {
+        register("testMutant", "Run mutation testing on the selected targets.") {
             runMutations(project, extension)
         }
         register("planMutant", "Show how many mutants testMutant would run in each file.") { planMutations(project, extension) }

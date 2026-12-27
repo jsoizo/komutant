@@ -16,4 +16,4 @@ Find child Gradle logs in `integration-test/build/` and the latest JSON report a
 
 ## Apple Silicon scenario
 
-On Apple Silicon with the Kotlin/Native toolchain, run `./gradlew checkGradleIntegration -Pintegration.probe=cross-target` to check that JVM mutation testing works when `jvmTest` depends on `compileKotlinMacosArm64`. The default task and CI skip this scenario. See [issue #20](https://github.com/jsoizo/kotlin-mutation/issues/20).
+On Apple Silicon with the Kotlin/Native toolchain, run `./gradlew checkGradleIntegration -Pintegration.probe=cross-target`. The fixture selects the JVM platform in the `mutation` block and checks that `testMutant` and `planMutant` select only the JVM target when `jvmTest` depends on `compileKotlinMacosArm64`. The default task and CI skip this scenario. See [issue #20](https://github.com/jsoizo/kotlin-mutation/issues/20).

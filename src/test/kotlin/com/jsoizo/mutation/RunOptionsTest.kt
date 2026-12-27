@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class RunOptionsTest {
-    private val desktop = MutationTarget("desktop", MutationRuntime.JVM, "desktopTest")
-    private val host = MutationTarget("host", MutationRuntime.MACOS_ARM64, "hostTest")
+    private val desktop = MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")
+    private val host = MutationTarget("host", MutationPlatform.MACOS_ARM64, "hostTest")
 
     @Test
     fun readsTheOptionsAndFallsBackToTheBuildScript() {
@@ -26,6 +26,37 @@ class RunOptionsTest {
             ),
             options("sample" to "1"),
         )
+    }
+
+    @Test
+    fun selectsCustomNamedTargetsByPlatform() {
+        assertEquals(listOf(desktop), options(platforms = setOf(MutationPlatform.JVM)).targets)
+        assertEquals(listOf(host), options(platforms = setOf(MutationPlatform.MACOS_ARM64)).targets)
+
+        val both = setOf(MutationPlatform.MACOS_ARM64, MutationPlatform.JVM)
+        assertEquals(listOf(desktop, host), options(platforms = both).targets)
+        assertEquals(listOf(desktop), options(platforms = both, available = listOf(desktop)).targets)
+    }
+
+    @Test
+    fun targetNamesOverrideThePlatformsForEitherPropertySource() {
+        val property = "mutation.targets" to "host"
+        val jvm = setOf(MutationPlatform.JVM)
+
+        assertEquals(listOf(host), options(property, platforms = jvm).targets)
+        assertEquals(listOf(host), options(property, platforms = jvm, commandLineNames = emptySet()).targets)
+    }
+
+    @Test
+    fun explainsWhenNoRunnableTargetsMatchThePlatforms() {
+        val mac = setOf(MutationPlatform.MACOS_ARM64)
+        for ((available, description) in listOf(listOf(desktop) to "[desktop (JVM)]", emptyList<MutationTarget>() to "[]")) {
+            val error = assertFailsWith<GradleException> { options(platforms = mac, available = available) }
+            assertEquals(
+                "No runnable mutation targets match mutation.platforms [MACOS_ARM64]. Available targets: $description",
+                error.message,
+            )
+        }
     }
 
     @Test
@@ -49,8 +80,12 @@ class RunOptionsTest {
         }
     }
 
-    private fun options(vararg properties: Pair<String, String>): RunOptions =
-        mapOf(*properties).let {
-            runOptions(listOf(desktop, host), it.keys, baselineTimeoutByDefault = 300, failFastByDefault = true, it::get)
-        }
+    private fun options(
+        vararg properties: Pair<String, String>,
+        platforms: Set<MutationPlatform> = emptySet(),
+        available: List<MutationTarget> = listOf(desktop, host),
+        commandLineNames: Set<String> = properties.map { it.first }.toSet(),
+    ): RunOptions = runOptions(
+        available, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true, mapOf(*properties)::get,
+    )
 }

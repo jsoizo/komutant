@@ -136,7 +136,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
 
-            val options = listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=$scenario") +
+            val targetOption = if (scenario in setOf("verdicts", "cross-target")) emptyList() else listOf("-Pmutation.targets=jvm")
+            val options = targetOption + "-Pintegration.scenario=$scenario" +
                 when (scenario) {
                     "timeout" -> listOf("-Pmutation.timeoutSeconds=40")
                     "fail-fast-overridden" -> listOf("-Pmutation.failFast=false")
@@ -265,7 +266,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
-        fun verifyPlan() {
+        fun verifyPlan(successScenario: String) {
             fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
                 .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
 
@@ -292,21 +293,20 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
             for ((scenario, expectedExit, expectedLines) in listOf(
                 Triple(
-                    "verdicts", 0,
+                    successScenario, 0,
                     listOf("jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt"),
                 ),
                 Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
                 Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
             )) {
                 val log = fixture.resolve("build/plan-$scenario.log")
-                val exitCode = runFixture(
-                    ":shared:planMutant", log, listOf("-Pmutation.targets=jvm", "-Pintegration.scenario=$scenario"),
-                )
+                val exitCode = runFixture(":shared:planMutant", log, listOf("-Pintegration.scenario=$scenario"))
                 val console = log.readLines()
                 check(exitCode == expectedExit && console.containsAll(expectedLines)) {
                     "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
                         console.takeLast(30).joinToString("\n")
                 }
+                check(!planLogs.resolve("macosArm64").exists()) { "plan created logs for the unselected macosArm64 target. See $planLogs." }
                 check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
             }
         }
@@ -399,7 +399,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
             logger.lifecycle("Passed Gradle integration case $scenario.")
             if (scenario == "verdicts" || scenario == "cross-target") {
-                verifyPlan()
+                verifyPlan(scenario)
                 logger.lifecycle("Passed Gradle integration case plan.")
             }
         }

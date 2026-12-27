@@ -6,6 +6,12 @@ import org.gradle.api.provider.SetProperty
 /** The `mutation` block of a build script. */
 interface MutationExtension {
     /**
+     * Platforms for `testMutant` and `planMutant`. If empty, both tasks use every supported target runnable on the host.
+     * The Gradle property `mutation.targets` overrides this selection with exact target names.
+     */
+    val platforms: SetProperty<MutationPlatform>
+
+    /**
      * Source files that get mutations. If empty, every file does. Uses the patterns of Gradle's `include`, such as
      * `src/commonMain/kotlin/domain/`, for paths relative to the module directory.
      */
