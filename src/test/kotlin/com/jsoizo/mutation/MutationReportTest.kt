@@ -290,6 +290,37 @@ class MutationReportTest {
     }
 
     @Test
+    fun distinguishesAnInterruptedRunFromACompletedJvmOnlyRun() {
+        val target = manifestLoaded(
+            BaselineResult.Passed("jvm/baseline.log", tests, emptySet()),
+            emptyList(),
+            unmatchedIncludes = listOf("**/Native.kt"),
+        )
+        val targets = mapOf("jvm" to target)
+        val filters = MutationFilters(includedFiles = listOf("**/Native.kt"))
+
+        MutationReport.write(directory, directory, targets, filters, complete = false)
+
+        val partial = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject
+        val partialHtml = File(directory, "report.html").readText()
+
+        MutationReport.write(directory, directory, targets, filters, complete = true)
+
+        val completed = Json.parseToJsonElement(File(directory, "report.json").readText()).jsonObject
+        val completedHtml = File(directory, "report.html").readText()
+
+        assertEquals(completed.getValue("targets"), partial.getValue("targets"))
+        assertEquals(Json.parseToJsonElement("false"), partial["complete"])
+        assertEquals(Json.parseToJsonElement("""["jvm", "macosArm64"]"""), partial["requestedTargets"])
+        assertEquals(Json.parseToJsonElement("true"), completed["complete"])
+        assertEquals(Json.parseToJsonElement("""["jvm"]"""), completed["requestedTargets"])
+        assertTrue("Incomplete run. Missing results for macosArm64." in partialHtml)
+        assertFalse("Incomplete run" in completedHtml)
+        assertFalse("No source file matches" in partialHtml)
+        assertTrue("No source file matches these include patterns: **/Native.kt" in completedHtml)
+    }
+
+    @Test
     fun doesNotSayThatNothingWasSelectedBeforeEveryTargetFinished() {
         val noMutants = manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList())
         fun saysNothingWasSelected(complete: Boolean): Boolean {
