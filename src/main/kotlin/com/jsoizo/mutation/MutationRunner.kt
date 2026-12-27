@@ -64,7 +64,7 @@ internal class MutationRunner(
         val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
         val mutants = plan.mutations.map { (id, mutation) ->
             val verdict = when {
-                baseline !is BaselineResult.Passed -> MutationVerdict.Error(listOf(Reason.BaselineDidNotPass))
+                baseline !is BaselineResult.Passed -> MutationVerdict.Error(Reason.BaselineDidNotPass)
                 id !in plan.mutationsToRun -> MutationVerdict.NoCoverage
                 else -> {
                     val run = runTests(id, "$id", mutantLimit, failFast)

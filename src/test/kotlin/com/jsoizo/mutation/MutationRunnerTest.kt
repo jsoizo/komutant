@@ -169,6 +169,16 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun rejectsUnexpectedHitsAfterATimeout() {
+        val result = runTarget(first = "hang+extraHit", timeout = 3)
+        val mutant = result.toReport().mutants.first()
+
+        assertEquals(MutantStatus.ERROR, mutant.status)
+        assertEquals("Gradle exceeded 3s; expected hit for 1, found [1, 999]", mutant.reason)
+        assertTrue(result.failed)
+    }
+
+    @Test
     fun rejectsVerdictsAfterMutationSitesChange() {
         for (change in listOf("editSource", "deleteManifest")) {
             val result = runTarget(first = "fail+$change", second = "pass")
@@ -518,6 +528,7 @@ internal object RunnerTestProcess {
             else -> listOf(activeId)
         }
         hits.forEach { hitDirectory.resolve(it).createNewFile() }
+        if ("extraHit" in behavior) hitDirectory.resolve("999").createNewFile()
         if ("symlinkHit" in behavior) {
             Files.createSymbolicLink(hitDirectory.resolve("link").toPath(), directory.resolve("sentinel").toPath())
         }

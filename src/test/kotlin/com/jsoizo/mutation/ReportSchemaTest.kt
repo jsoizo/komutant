@@ -58,15 +58,15 @@ class ReportSchemaTest {
     @Test
     fun acceptsReportsWithEveryKindOfResult() {
         val log = "jvm/run.log"
-        val failedTests = listOf("Boundary.equal")
+        val failures = KillCause.TestFailures("Boundary.equal")
         val verdicts = listOf(
             MutationVerdict.NoCoverage,
             MutationVerdict.Survived(log, testInventoryChanged = true),
-            MutationVerdict.Killed(log, KillCause.TestFailures(failedTests), testInventoryChanged = false),
+            MutationVerdict.Killed(log, failures, testInventoryChanged = false),
             MutationVerdict.Killed(log, KillCause.TestTaskFailure, testInventoryChanged = false),
             MutationVerdict.Timeout(log, 3),
-            MutationVerdict.Error(listOf(Reason.BaselineDidNotPass)),
-            MutationVerdict.Error(listOf(Reason.NoExecutedTests), log, failedTests),
+            MutationVerdict.Error(Reason.BaselineDidNotPass),
+            MutationVerdict.Error(Reason.NoExecutedTests, log = log, testFailures = failures),
         )
         val mutants = verdicts.mapIndexed { index, verdict ->
             MutantResult(index + 1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), verdict)
@@ -74,7 +74,7 @@ class ReportSchemaTest {
         val baselines = listOf(
             BaselineResult.Passed(log, emptyMap(), emptySet()),
             BaselineResult.Timeout(log, 900),
-            BaselineResult.Error(Reason.BaselineTestsFailed(failedTests), log),
+            BaselineResult.Error(Reason.BaselineTestsFailed(failures), log),
         )
         val targets = baselines.withIndex().associate { (index, baseline) ->
             "target$index" to TargetResult.ManifestLoaded(baseline, mutants, listOf("../Shared.kt"), emptyList(), baseline)

@@ -43,7 +43,7 @@ class MutationReportTest {
                     ),
                     MutantResult(
                         1, Mutation(source.name, 1, 14, 1, 19, MutatorName.EqualityOperator, "a < b", "a <= b"),
-                        MutationVerdict.Killed("jvm/1.log", KillCause.TestFailures(listOf("Boundary.equal")), false),
+                        MutationVerdict.Killed("jvm/1.log", KillCause.TestFailures("Boundary.equal"), false),
                     ),
                 ),
             ),
@@ -52,7 +52,7 @@ class MutationReportTest {
                 listOf(
                     MutantResult(
                         3, Mutation(source.name, 1, 14, 1, 19, MutatorName.EqualityOperator, "a < b", "a <= b"),
-                        MutationVerdict.Error(listOf(Reason.RunUnreadable("expected <hit>")), log = "native/3.log"),
+                        MutationVerdict.Error(Reason.RunUnreadable("expected <hit>"), log = "native/3.log"),
                     ),
                 ),
                 skippedSources = listOf("../shared/<Linked>.kt"),
@@ -137,7 +137,7 @@ class MutationReportTest {
     @Test
     fun groupsByPositionRangeOperatorAndReplacementAcrossTargets() {
         File(directory, "Logic.kt").writeText("a ?: b ?: c\n")
-        val failedTests = listOf("Boundary.equal")
+        val failures = KillCause.TestFailures("Boundary.equal")
         fun mutant(
             id: Int, endColumn: Int, mutatorName: MutatorName, original: String, replacement: String,
             verdict: MutationVerdict, endLine: Int = 1,
@@ -148,11 +148,11 @@ class MutationReportTest {
                 listOf(
                     mutant(
                         1, 12, MutatorName.LogicalOperator, "a ?: b ?: c", "c",
-                        MutationVerdict.Killed("jvm/1.log", KillCause.TestFailures(failedTests), testInventoryChanged = false),
+                        MutationVerdict.Killed("jvm/1.log", failures, testInventoryChanged = false),
                     ),
                     mutant(
                         2, 12, MutatorName.LogicalOperator, "a ?: b ?: c", "b",
-                        MutationVerdict.Killed("jvm/2.log", KillCause.TestFailures(failedTests), testInventoryChanged = false),
+                        MutationVerdict.Killed("jvm/2.log", failures, testInventoryChanged = false),
                     ),
                     mutant(3, 7, MutatorName.LogicalOperator, "a ?: b", "b", MutationVerdict.Survived("jvm/3.log", false)),
                     mutant(5, 7, MutatorName.LogicalOperator, "a ?:\nb", "b", MutationVerdict.Timeout("jvm/5.log", 3), endLine = 2),
@@ -186,7 +186,8 @@ class MutationReportTest {
 
     @Test
     fun warnsAboutUnreliableResults() {
-        val finalBaseline = BaselineResult.Error(Reason.BaselineTestsFailed(listOf("Boundary.equal")), "jvm/final-baseline.log")
+        val finalBaseline =
+            BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "jvm/final-baseline.log")
         val target = manifestLoaded(BaselineResult.Passed("jvm/baseline.log", tests, setOf(1)), emptyList(), finalBaseline = finalBaseline)
 
         MutationReport.write(directory, directory, mapOf("jvm" to target))
@@ -241,7 +242,8 @@ class MutationReportTest {
             ),
             report["unavailable"],
         )
-        assertEquals(setOf("baseline", "mutants"), report.getValue("empty").jsonObject.keys)
+        assertEquals(listOf("mutants", "manifestError"), report.getValue("unavailable").jsonObject.keys.toList())
+        assertEquals(listOf("baseline", "mutants"), report.getValue("empty").jsonObject.keys.toList())
     }
 
     @Test
@@ -366,7 +368,7 @@ class MutationReportTest {
             listOf("jvm baseline: ERROR (baseline tests failed)"),
             plan(
                 mutations("Price.kt", 1),
-                baseline = BaselineResult.Error(Reason.BaselineTestsFailed(listOf("Boundary.equal")), "baseline.log"),
+                baseline = BaselineResult.Error(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), "baseline.log"),
                 testTimes = listOf(TestTime("Boundary.equal", 50)),
             ),
         )

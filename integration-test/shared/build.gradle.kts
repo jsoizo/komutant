@@ -74,6 +74,7 @@ tasks.named<Test>("jvmTest") {
         "junit4" -> doFirst {
             check(systemProperties.put("fixture.started", "true") == null) { "Reused test task" }
         }
+        "fail-fast-overridden" -> failFast = true
         "failing-finalizer" -> finalizedBy("cleanupFixture")
         "reset-environment" -> doFirst { setEnvironment(System.getenv()) }
         "kover" -> doFirst {

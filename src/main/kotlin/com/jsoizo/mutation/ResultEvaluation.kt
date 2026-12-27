@@ -10,7 +10,7 @@ internal fun evaluateCompletedTestRun(
     val (tests, failedTests) = testResults
     return when {
         exitCode == 1 && failedTests.isNotEmpty() ->
-            TestExecution.Failed(log, hits, tests, KillCause.TestFailures(failedTests))
+            TestExecution.Failed(log, hits, tests, KillCause.TestFailures(failedTests.first(), failedTests.drop(1)))
         exitCode == 1 && testRunFailed ->
             TestExecution.Failed(log, hits, tests, KillCause.TestTaskFailure)
         exitCode != 0 || failedTests.isNotEmpty() ->
@@ -28,7 +28,7 @@ internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutatio
         else -> BaselineResult.Passed(run.log, run.tests, run.hits)
     }
     is TestExecution.Failed -> when (run.cause) {
-        is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause.tests), run.log)
+        is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause), run.log)
         KillCause.TestTaskFailure -> BaselineResult.Error(Reason.TestTaskFailed, run.log)
     }
     is TestExecution.Error -> BaselineResult.Error(run.reason, run.log)
@@ -46,7 +46,7 @@ internal fun evaluateMutant(
     fun inventoryChanged(tests: Map<TestCase, Int>) = unexpectedHits == null && tests != baseline.tests
 
     val verdict = when (run) {
-        is TestExecution.Error -> MutationVerdict.Error(listOf(run.reason), run.log)
+        is TestExecution.Error -> MutationVerdict.Error(run.reason, log = run.log)
         is TestExecution.Passed -> MutationVerdict.Survived(run.log, inventoryChanged(run.tests))
         is TestExecution.Failed -> MutationVerdict.Killed(run.log, run.cause, !failFast && inventoryChanged(run.tests))
         is TestExecution.Timeout -> MutationVerdict.Timeout(run.log, run.timeoutSeconds)
@@ -58,7 +58,8 @@ internal fun evaluateMutant(
     return if (invalidations.isEmpty()) {
         verdict
     } else {
-        MutationVerdict.Error(verdict.reasons() + invalidations, run.log, verdict.failedTests())
+        val reasons = verdict.reasons() + invalidations
+        MutationVerdict.Error(reasons.first(), reasons.drop(1), run.log, verdict.testFailures())
     }
 }
 
@@ -73,8 +74,10 @@ internal fun MutationVerdict.reasons(): List<Reason> = when (this) {
     is MutationVerdict.Error -> reasons
 }
 
-internal fun MutationVerdict.failedTests(): List<String>? = when (this) {
-    is MutationVerdict.Killed -> (cause as? KillCause.TestFailures)?.tests
-    is MutationVerdict.Error -> failedTests
+internal fun MutationVerdict.failedTests(): List<String>? = testFailures()?.tests
+
+private fun MutationVerdict.testFailures(): KillCause.TestFailures? = when (this) {
+    is MutationVerdict.Killed -> cause as? KillCause.TestFailures
+    is MutationVerdict.Error -> testFailures
     is MutationVerdict.Survived, is MutationVerdict.Timeout, MutationVerdict.NoCoverage -> null
 }
