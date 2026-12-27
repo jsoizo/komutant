@@ -33,7 +33,7 @@ internal fun AbstractTestTask.configureMutationTest(files: MutationFiles, exclud
 }
 
 private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFast: Boolean) {
-    if (failFast) this.failFast = true
+    this.failFast = failFast
     environment(settings)
     // JVM arguments survive a doFirst action that calls setEnvironment.
     jvmArgumentProviders.add(
