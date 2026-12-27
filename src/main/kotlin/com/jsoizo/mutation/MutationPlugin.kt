@@ -49,9 +49,13 @@ class MutationPlugin : Plugin<Project> {
             extension.platforms, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
+        extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
         extension.baselineTimeoutSeconds.convention(900)
-        for (kotlinPlugin in listOf("org.jetbrains.kotlin.multiplatform", "org.jetbrains.kotlin.jvm")) {
+        if (project.findProperty(WORKER_PROPERTY) == project.path && project.hasProperty(CREATE_HOST_TEST_PROPERTY)) {
+            configureAndroidHostTests(project)
+        }
+        for (kotlinPlugin in listOf(KOTLIN_MULTIPLATFORM_PLUGIN, "org.jetbrains.kotlin.jvm")) {
             project.pluginManager.withPlugin(kotlinPlugin) { registerTasks(project, extension) }
         }
     }

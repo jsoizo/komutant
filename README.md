@@ -18,7 +18,7 @@ For JVM only, run `./gradlew testMutant -Pmutation.targets=jvm`.
 
 Open `sample/build/mutation/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
 
-For Android host tests, run `./gradlew testMutantAndroid`. It needs the Android SDK, but no emulator or device. Open `sample-android/build/mutation/report.html`.
+For Android host tests, run `./gradlew testMutantAndroid`. The [Android sample](sample-android/build.gradle.kts) needs the Android SDK, but no emulator or device. Open `sample-android/build/mutation/report.html`.
 
 For the iOS simulator, run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `sample-ios/build/mutation/report.html`.
 
@@ -80,17 +80,30 @@ To select exact target names for a run, pass `-Pmutation.targets=desktop,macosAr
 
 ### Test Android code
 
-The plugin runs mutations against the host tests of a module that applies `com.android.kotlin.multiplatform.library`. These tests run on the JVM, without an emulator or device. Turn them on with `withHostTest`:
+If your module applies `com.android.kotlin.multiplatform.library`, add this to its `build.gradle.kts` to run `commonTest` and `androidHostTest` on the host JVM during mutation testing:
 
 ```kotlin
-kotlin {
-    android {
-        withHostTest {}
+mutation {
+    enableAndroidHostTests.set(true)
+}
+```
+
+This option is off by default. When enabled, `testMutant` and `planMutant` create the host test compilation in a separate Gradle build. Even if you run `check` or `allTests` in the same invocation, they run their usual tests. The Android Gradle plugin may warn that host tests are disabled in the main build. This is expected.
+
+Use `configureEach` for host-only dependencies. Gradle will add them when the worker creates the `androidHostTest` source set:
+
+```kotlin
+kotlin.sourceSets.configureEach {
+    if (name == "androidHostTest") {
+        dependencies { implementation(kotlin("test-junit")) }
     }
 }
 ```
 
+To select only Android for a run, pass `-Pmutation.targets=android`:
+
 ```sh
+./gradlew :shared:planMutant -Pmutation.targets=android
 ./gradlew :shared:testMutant -Pmutation.targets=android
 ```
 

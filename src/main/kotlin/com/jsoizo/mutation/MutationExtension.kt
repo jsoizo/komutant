@@ -11,6 +11,9 @@ interface MutationExtension {
      */
     val platforms: SetProperty<MutationPlatform>
 
+    /** Enable Android host tests in Android mutation workers only. Off by default. */
+    val enableAndroidHostTests: Property<Boolean>
+
     /**
      * Source files that get mutations. If empty, every file does. Uses the patterns of Gradle's `include`, such as
      * `src/commonMain/kotlin/domain/`, for paths relative to the module directory.

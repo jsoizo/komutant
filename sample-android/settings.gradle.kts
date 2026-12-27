@@ -8,6 +8,15 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = uri(rootDir.resolve("../build/compiler-repo")) } }
+            filter { includeModuleByRegex("""com\.jsoizo""", "kotlin-mutation-compiler-.*") }
+        }
+        google()
+        mavenCentral()
+    }
+
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
@@ -17,3 +26,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "sample-android"
+
+if (providers.gradleProperty("sample.androidFirst").isPresent) {
+    rootProject.buildFileName = "android-first.gradle.kts"
+}

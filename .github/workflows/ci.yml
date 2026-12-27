@@ -66,6 +66,16 @@ jobs:
         if: matrix.gradle == '9.9.4' && matrix.java == 25
         run: gradle checkAndroidSample -Psample.kotlinVersion=${{ matrix.kotlin }}
 
+      - name: Check Android host test isolation and reuse
+        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        working-directory: sample-android
+        run: |
+          gradle check allTests planMutant -Pmutation.targets=android
+          test -f build/test-results/jvmTest/TEST-sample.MessageTest.xml
+          test ! -d build/test-results/testAndroidHostTest
+          gradle planMutant -Psample.androidFirst
+          gradle planMutant -Psample.androidFirst -Psample.existingHostTests
+
       - name: Check multi-project Gradle integration
         if: matrix.java == 17
         run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}
