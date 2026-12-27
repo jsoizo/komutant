@@ -8,8 +8,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RunOptionsTest {
-    private val desktop = MutationTarget("desktop", MutationPlatform.JVM, "desktopTest")
-    private val host = MutationTarget("host", MutationPlatform.MACOS_ARM64, "hostTest")
+    private val desktop = MutationTarget.Jvm("desktop", "desktopTest")
+    private val host = MutationTarget.Native("host", MutationPlatform.MACOS_ARM64, "hostTest")
 
     @Test
     fun readsTheOptionsAndFallsBackToTheBuildScript() {

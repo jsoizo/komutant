@@ -57,12 +57,8 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
-        val buildArguments = buildList {
-            addAll(arguments)
-            add("-P$TARGET_PROPERTY=${target.name}")
-            if (target.createAndroidHostTest) add("-P$CREATE_HOST_TEST_PROPERTY")
-            for (task in excludedTasks - testTask) addAll(listOf("--exclude-task", task))
-        }
+        val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" + target.workerArguments +
+            (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
         // The Tooling API ignores org.gradle.daemon=false
         return if (target.platform.backend == Backend.JVM && daemonEnabled) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
