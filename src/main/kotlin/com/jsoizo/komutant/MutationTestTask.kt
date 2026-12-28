@@ -38,7 +38,17 @@ internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excl
         // simctl passes only variables with this prefix to the tests, without the prefix
         is KotlinNativeSimulatorTest ->
             configureNativeMutationTest(environment.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" }, files.hits, failFast, failureRecorder)
-        is KotlinNativeHostTest -> configureNativeMutationTest(environment, files.hits, failFast, failureRecorder)
+        is KotlinNativeHostTest -> {
+            val windowsJob = project.providers.gradleProperty(WINDOWS_JOB_PROPERTY).orNull
+            if (windowsJob != null) {
+                doFirst {
+                    environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
+                    args = WindowsTestJob.launcherArguments(windowsJob) + args
+                    executable(File(WindowsTestJob.javaExecutable()))
+                }
+            }
+            configureNativeMutationTest(environment, files.hits, failFast, failureRecorder, windowsJob)
+        }
         else -> throw GradleException("Unsupported test task: $path")
     }
 }
@@ -61,10 +71,15 @@ private fun KotlinNativeTest.configureNativeMutationTest(
     hits: Path,
     failFast: Boolean,
     failureRecorder: TestRunFailureRecorder,
+    windowsJob: String? = null,
 ) {
     settings.forEach { (key, value) -> environment(key, value) }
     addRunListener(failureRecorder)
-    if (failFast) addTestListener(NativeFailFast(hits))
+    if (failFast) {
+        addTestListener(NativeFailFast {
+            if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)
+        })
+    }
     doLast {
         if (settings.any { (key, value) -> environment[key] != value }) {
             throw GradleException(
@@ -97,12 +112,12 @@ private class TestRunFailureRecorder(private val marker: File) : TestListener, K
 }
 
 /** Kotlin/Native test tasks do not support Gradle's `failFast` ([KT-32108](https://youtrack.jetbrains.com/issue/KT-32108)). */
-private class NativeFailFast(private val hits: Path) : TestListener {
+private class NativeFailFast(private val stopTests: () -> Unit) : TestListener {
     override fun beforeSuite(suite: TestDescriptor) = Unit
     override fun afterSuite(suite: TestDescriptor, result: TestResult) = Unit
     override fun beforeTest(testDescriptor: TestDescriptor) = Unit
 
     override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {
-        if (result.resultType == TestResult.ResultType.FAILURE) stopTestProcesses(hits)
+        if (result.resultType == TestResult.ResultType.FAILURE) stopTests()
     }
 }

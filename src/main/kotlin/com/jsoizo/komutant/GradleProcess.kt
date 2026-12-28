@@ -38,7 +38,15 @@ internal fun <T> runGradle(
                 builder.environment().keys.removeAll(mutationEnvironmentKeys)
                 awaitExit(builder.start(), hits, log, deadline)
             }
-            is GradleCommand.Tooling -> runToolingBuild(command, arguments, log, hits, deadline)
+            is GradleCommand.Tooling -> {
+                val job = if (command.windowsNative && deadline != null) WindowsTestJob.create() else null
+                job.use {
+                    val workerArguments = if (job == null) arguments else arguments + "-P$WINDOWS_JOB_PROPERTY=${job.name()}"
+                    runToolingBuild(command, workerArguments, log, hits, deadline) {
+                        if (command.windowsNative) job?.close() else stopTestProcesses(hits)
+                    }
+                }
+            }
         }
         return consume(run, files)
     } finally {

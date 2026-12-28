@@ -1,6 +1,6 @@
 # Komutant
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
 See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
@@ -11,10 +11,11 @@ See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets 
 | 2.3.10, 2.4.10, 2.4.21, 2.5.0 | 9.9.4 |
 | 2.3.21 | 9.3.0 |
 
-- Stable Kotlin 2.3, 2.4, and 2.5 releases on Unix hosts.
+- Stable Kotlin 2.3, 2.4, and 2.5 releases on Unix hosts. On Windows x64, only `jvm` and `mingwX64` targets with Kotlin 2.5.0, Gradle 9.9.4, and JDK 25.
 - JDK 25 (JDK 17 works for JVM-only runs).
 - Android host tests: Android SDK (`com.android.kotlin.multiplatform.library`; AGP 9.5 requires Gradle 9.6+, AGP 8.13 requires Gradle < 9.6). No emulator or device required.
 - `linuxX64` requires a Linux x86-64 host.
+- `mingwX64` requires a Windows x64 host.
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
 - `iosSimulatorArm64`, `tvosSimulatorArm64`, and `watchosSimulatorArm64`: Apple Silicon, Xcode, and a simulator runtime and device for each target you run.
 
@@ -105,6 +106,19 @@ On Linux x86-64, pass `-Pkomutant.targets=linuxX64` to select this target by nam
 ```
 
 Use `platforms.add(MutationPlatform.LINUX_X64)` in the `komutant` block to select Linux x86-64 targets by platform, including targets with custom names.
+
+### Windows x64
+
+Declare `mingwX64()` in the `kotlin` block and run these commands in PowerShell.
+
+```powershell
+.\gradlew.bat planMutant '-Pkomutant.targets=mingwX64'
+.\gradlew.bat testMutant '-Pkomutant.targets=mingwX64'
+```
+
+The mutation test worker uses a Gradle daemon, even with `org.gradle.daemon=false`. You can run both tasks with a standard Windows user account.
+
+For `mingwX64`, the paths of `TEMP` and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After you change `TEMP`, run `.\gradlew.bat --stop`, because running daemons keep the old path.
 
 ### Apple simulators
 

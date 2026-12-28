@@ -28,7 +28,7 @@ gradlePlugin {
             implementationClass = "com.jsoizo.komutant.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
             displayName = "Komutant"
-            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, Linux x86-64, macOS Arm64, and iOS, tvOS, and watchOS simulators."
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, Linux x86-64, Windows x64, macOS Arm64, and iOS, tvOS, and watchOS simulators."
             compatibility {
                 features {
                     configurationCache = false
@@ -76,6 +76,7 @@ dependencies {
     compileOnly(gradleKotlinDsl())
     compileOnly(libs.kotlin.gradle.plugin)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jna.platform)
     testImplementation(libs.kotlin.gradle.plugin)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit.api)
@@ -121,7 +122,8 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         group = "verification"
         description = "Publish both plugins locally and run the $name sample."
         dependsOn("publishLocalPlugins")
-        commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", directory, "testMutant")
+        val launcher = if (System.getProperty("os.name").startsWith("Windows")) "gradle.bat" else "gradle"
+        commandLine(gradle.gradleHomeDir!!.resolve("bin/$launcher"), "-p", directory, "testMutant")
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
             "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",

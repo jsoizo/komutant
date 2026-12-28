@@ -5,6 +5,10 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
+internal val runsOnWindows = System.getProperty("os.name").startsWith("Windows")
+
+private const val PROCESS_TOKEN_ENV = "KOMUTANT_PROCESS_TOKEN"
+
 internal fun stopTestProcesses(hits: Path) {
     // A Gradle daemon can exit while its test process is still running.
     try {
@@ -18,12 +22,14 @@ private fun testProcesses(hits: Path): List<ProcessHandle> {
     val setting = "$HITS_ENV=${hits.toAbsolutePath()}"
     // The environment may have been replaced, but a JVM system property stays in the arguments
     val tokens = setOf(setting, "-D$setting")
-    return if (System.getProperty("os.name") == "Linux") {
-        ProcessHandle.allProcesses().use { it.toList() }.filter { process ->
+    return when {
+        System.getProperty("os.name") == "Linux" -> ProcessHandle.allProcesses().use { it.toList() }.filter { process ->
             listOf("environ", "cmdline").any { file -> linuxProcessEntries(process.pid(), file).any(tokens::contains) }
         }
-    } else {
-        processesListedWith(tokens)
+        // Processes started by the tests do not have the token in their arguments
+        runsOnWindows -> windowsProcessesListedWith("-D$setting")
+            .flatMap { process -> process.descendants().use { it.toList() } + process }
+        else -> processesListedWith(tokens)
     }
 }
 
@@ -38,11 +44,27 @@ private fun processesListedWith(tokens: Set<String>): List<ProcessHandle> {
     val builder = ProcessBuilder("ps", "axeww", "-o", "pid=,command=").redirectError(ProcessBuilder.Redirect.DISCARD)
     // ps escapes non-ASCII paths in the C locale
     builder.environment()["LC_ALL"] = "en_US.UTF-8"
-    val ps = builder.start()
-    val lines = ps.inputStream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
-    // Unlike waitFor, join lets the cleanup finish when the thread is interrupted
-    val exitCode = ps.onExit().join().exitValue()
-    if (exitCode != 0) throw IOException("ps exited with $exitCode")
-    return lines.filter { line -> tokens.any { " $it " in "$line " } }
+    return outputLines(builder).filter { line -> tokens.any { " $it " in "$line " } }
         .mapNotNull { line -> ProcessHandle.of(line.trim().substringBefore(' ').toLong()).orElse(null) }
+}
+
+private fun windowsProcessesListedWith(token: String): List<ProcessHandle> {
+    val query = "\$ErrorActionPreference = 'Stop'; Get-CimInstance Win32_Process | " +
+        "Where-Object { \$_.CommandLine -and \$_.CommandLine.Contains(\$env:$PROCESS_TOKEN_ENV) } | ForEach-Object { \$_.ProcessId }"
+    val builder = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query)
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+    // In the arguments, the token would match PowerShell itself
+    builder.environment()[PROCESS_TOKEN_ENV] = token
+    return outputLines(builder).mapNotNull { pid -> ProcessHandle.of(pid.trim().toLong()).orElse(null) }
+}
+
+private fun outputLines(builder: ProcessBuilder): List<String> {
+    val process = builder.start()
+    // PowerShell waits for the end of a redirected input
+    process.outputStream.close()
+    val lines = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
+    // Unlike waitFor, join lets the cleanup finish when the thread is interrupted
+    val exitCode = process.onExit().join().exitValue()
+    if (exitCode != 0) throw IOException("${builder.command().first()} exited with $exitCode")
+    return lines
 }

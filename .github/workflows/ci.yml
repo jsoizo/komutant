@@ -111,21 +111,63 @@ jobs:
           path: ~/.gradle/caches
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
+  windows-native:
+    name: Windows x64 (Kotlin 2.5.0)
+    runs-on: windows-2025
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check test process cleanup and publish the plugins locally
+        run: .\gradlew.bat :test --tests com.jsoizo.komutant.WindowsTestJobTest --tests com.jsoizo.komutant.TestProcessesTest publishLocalPlugins
+
+      - name: Check the JVM sample
+        run: .\gradlew.bat checkSample '-Pkomutant.targets=jvm'
+
+      - name: Check Windows mutation testing as a standard user
+        run: .\.github\workflows\windows-native.ps1
+
+      - name: Upload Windows test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-native-logs
+          path: |
+            build/test-results/test/TEST-*.xml
+            samples/kmp/build/komutant/report.json
+            ${{ runner.temp }}/komutant-standard-user/*.log
+            ${{ runner.temp }}/komutant-standard-user/*/samples/kmp/build/komutant/report.json
+            ${{ runner.temp }}/komutant-standard-user/*/samples/kmp/build/komutant/**/mingwX64/*.log
+
   ci-result:
     name: CI Result
-    # A skipped job satisfies a required check, so this must run even when the JVM jobs fail
+    # A skipped job satisfies a required check, so evaluate the results even when a dependency fails
     if: always()
-    needs: jvm
+    needs: [jvm, windows-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
     steps:
-      - name: Require every JVM job to succeed
+      - name: Require JVM and Windows jobs to succeed
         env:
-          RESULT: ${{ needs.jvm.result }}
+          JVM_RESULT: ${{ needs.jvm.result }}
+          WINDOWS_RESULT: ${{ needs.windows-native.result }}
         run: |
-          if [ "$RESULT" != "success" ]; then
-            echo "::error::JVM jobs finished with '$RESULT'"
+          if [[ "$JVM_RESULT" != success || "$WINDOWS_RESULT" != success ]]; then
+            echo "::error::JVM jobs finished with '$JVM_RESULT' and Windows finished with '$WINDOWS_RESULT'"
             exit 1
           fi
 

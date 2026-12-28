@@ -67,7 +67,7 @@ private fun Project.configureMutationCompilation(
             jar.copyTo(compiler, overwrite = true)
             ZipFile(jar).use { archive ->
                 archive.extractRuntime("common.kt", runtime.resolve("Select.kt"))
-                archive.extractRuntime(mutationTarget.platform.backend.runtimeSource, runtime.resolve("Env.kt"))
+                archive.extractRuntime(mutationTarget.platform.runtimeSource, runtime.resolve("Env.kt"))
             }
         }
     }

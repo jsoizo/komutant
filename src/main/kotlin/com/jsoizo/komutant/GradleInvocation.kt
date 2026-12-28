@@ -13,6 +13,7 @@ internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "komutant.failFast"
 internal const val ACTIVE_ID_PROPERTY = "komutant.activeId"
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
+internal const val WINDOWS_JOB_PROPERTY = "komutant.windowsJob"
 internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
 internal const val HITS_ENV = "KOMUTANT_HITS"
 
@@ -24,6 +25,7 @@ internal class GradleInvocation(
     output: File,
     filters: MutationFilters,
     private val daemonEnabled: Boolean,
+    private val windows: Boolean = runsOnWindows,
 ) {
     private val rootDir = project.rootDir
     private val workerPath = project.path
@@ -59,9 +61,10 @@ internal class GradleInvocation(
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
         val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" + target.workerArguments +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
-        // The Tooling API ignores org.gradle.daemon=false
-        return if (target.platform.backend == Backend.JVM && daemonEnabled) {
-            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
+        // A command line for gradle.bat would lose the quotes of the filters JSON
+        return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
+            val windowsNative = target.platform == MutationPlatform.MINGW_X64
+            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, windowsNative)
         } else {
             GradleCommand.Cli(
                 listOf(
@@ -88,5 +91,11 @@ private fun Project.resolveTaskPath(path: String): String {
 
 internal sealed interface GradleCommand {
     data class Cli(val command: List<String>) : GradleCommand
-    data class Tooling(val gradleHome: File, val userHome: File, val rootDir: File, val arguments: List<String>) : GradleCommand
+    data class Tooling(
+        val gradleHome: File,
+        val userHome: File,
+        val rootDir: File,
+        val arguments: List<String>,
+        val windowsNative: Boolean = false,
+    ) : GradleCommand
 }
