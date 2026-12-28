@@ -1,6 +1,6 @@
 # Komutant
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, macOS Arm64 tests, and iOS simulator tests.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
 See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
@@ -16,7 +16,7 @@ See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets 
 - Android host tests: Android SDK (`com.android.kotlin.multiplatform.library`; AGP 9.5 requires Gradle 9.6+, AGP 8.13 requires Gradle < 9.6). No emulator or device required.
 - `linuxX64` requires a Linux x86-64 host.
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
-- `iosSimulatorArm64`: Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device (does not need to be booted).
+- `iosSimulatorArm64`, `tvosSimulatorArm64`, and `watchosSimulatorArm64`: Apple Silicon, Xcode, and a simulator runtime and device for each target you run.
 
 ## Quick start
 
@@ -106,14 +106,26 @@ On Linux x86-64, pass `-Pkomutant.targets=linuxX64` to select this target by nam
 
 Use `platforms.add(MutationPlatform.LINUX_X64)` in the `komutant` block to select Linux x86-64 targets by platform, including targets with custom names.
 
-### iOS simulator
+### Apple simulators
+
+Install the runtime for the target you want to test.
+
+| Target | Install the runtime |
+| --- | --- |
+| `iosSimulatorArm64` | `xcodebuild -downloadPlatform iOS` |
+| `tvosSimulatorArm64` | `xcodebuild -downloadPlatform tvOS` |
+| `watchosSimulatorArm64` | `xcodebuild -downloadPlatform watchOS` |
+
+Run `xcrun simctl list devices available`. If it lists no device for the target's runtime, add one in Xcode under **Window > Devices and Simulators**. The device can be shut down when Gradle starts.
+
+Pass the target name to run one simulator at a time:
 
 ```sh
-./gradlew planMutant -Pkomutant.targets=iosSimulatorArm64
-./gradlew testMutant -Pkomutant.targets=iosSimulatorArm64
+./gradlew planMutant -Pkomutant.targets=tvosSimulatorArm64
+./gradlew testMutant -Pkomutant.targets=tvosSimulatorArm64
 ```
 
-If the runtime is missing, run `xcodebuild -downloadPlatform iOS`. If `xcrun simctl list devices available` lists no device, add one in Xcode under **Window > Devices and Simulators**. Because `testMutant` uses every runnable target by default, it fails on a Mac with an `iosSimulatorArm64` target and no simulator unless you exclude it via `platforms`.
+If the project declares a simulator target whose runtime is unavailable, select just the targets you can run with `-Pkomutant.targets` or `platforms`.
 
 ## Configuration
 
@@ -168,7 +180,7 @@ The task fails if either baseline fails or any mutation ends in `ERROR`. See [do
 
 - [KMP (`jvm`, `macosArm64`, `linuxX64`)](samples/kmp/README.md): `./gradlew testMutant`
 - [Android host tests](samples/android/README.md): `./gradlew testMutantAndroid`
-- [iOS simulator](samples/ios/README.md): `./gradlew testMutantIos`
+- [Apple simulators](samples/ios/README.md): `./gradlew testMutantIos`
 
 ## Limitations
 

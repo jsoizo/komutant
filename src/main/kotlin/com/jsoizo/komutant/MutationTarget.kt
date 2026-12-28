@@ -90,6 +90,8 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
                 val platform = when (target.konanTarget) {
                     KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.MACOS_ARM64
                     KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.IOS_SIMULATOR_ARM64
+                    KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.TVOS_SIMULATOR_ARM64
+                    KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.WATCHOS_SIMULATOR_ARM64
                     KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> MutationPlatform.LINUX_X64
                     else -> continue
                 }

@@ -7,7 +7,7 @@ Extract both runtime sources from the JAR into the build directory and compile t
 | Target | Entries under `com/jsoizo/komutant/runtime/` |
 | --- | --- |
 | JVM, Android host tests | `common.kt`, `jvm.kt` |
-| macOS Arm64, iOS simulator Arm64 | `common.kt`, `native.kt` |
+| Linux x86-64, macOS Arm64, and simulators for iOS, tvOS, and watchOS | `common.kt`, `native.kt` |
 
 Pass absolute paths in the compiler options:
 

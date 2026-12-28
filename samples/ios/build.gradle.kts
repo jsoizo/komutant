@@ -1,3 +1,5 @@
+import com.jsoizo.komutant.MutationPlatform
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.mutation)
@@ -13,8 +15,14 @@ repositories {
 
 kotlin {
     iosSimulatorArm64()
+    tvosSimulatorArm64()
+    watchosSimulatorArm64()
 
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }
     }
+}
+
+komutant {
+    platforms.add(MutationPlatform.IOS_SIMULATOR_ARM64)
 }
