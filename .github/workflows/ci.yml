@@ -62,7 +62,7 @@ jobs:
         run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pkomutant.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
 
       - name: Check Linux x86-64 mutation testing
-        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        if: matrix.java == 25
         shell: bash
         run: |
           gradle checkSample -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }}
