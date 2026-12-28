@@ -13,13 +13,13 @@ import com.sun.jna.win32.StdCallLibrary;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public final class WindowsTestJob implements AutoCloseable {
@@ -40,6 +40,7 @@ public final class WindowsTestJob implements AutoCloseable {
     }
 
     static WindowsTestJob create() throws IOException {
+        requireLoadablePaths();
         String name = "Local\\Komutant-" + UUID.randomUUID();
         var limits = new ExtendedLimits();
         limits.basic.limitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -90,11 +91,30 @@ public final class WindowsTestJob implements AutoCloseable {
     }
 
     static List<String> launcherArguments(String name) {
-        String classpath = Stream.of(WindowsTestJob.class, Native.class, Kernel32.class)
-            .map(WindowsTestJob::classpathEntry)
-            .distinct()
-            .collect(Collectors.joining(File.pathSeparator));
-        return List.of("-cp", classpath, WindowsTestJob.class.getName(), name);
+        // JNA loads a native library, which a future JDK blocks without this option
+        return List.of(
+            "--enable-native-access=ALL-UNNAMED", "-cp", String.join(File.pathSeparator, classpath()), WindowsTestJob.class.getName(), name
+        );
+    }
+
+    /** The Java launcher reads its class path, and the JVM loads native libraries, in the system code page. */
+    private static void requireLoadablePaths() throws IOException {
+        Charset codePage = Charset.forName(System.getProperty("sun.jnu.encoding"));
+        requireEncodable(System.getProperty("java.io.tmpdir"), codePage, "Set TEMP and TMP to an ASCII path, then stop the running daemons with gradlew --stop.");
+        for (String entry : classpath()) {
+            requireEncodable(entry, codePage, "Use an ASCII path for the Gradle user home.");
+        }
+    }
+
+    static void requireEncodable(String path, Charset codePage, String advice) throws IOException {
+        if (codePage.newEncoder().canEncode(path)) return;
+        throw new IOException(
+            "Cannot start the Windows tests because the system code page " + codePage + " does not support all characters in " + path + ". " + advice
+        );
+    }
+
+    private static List<String> classpath() {
+        return Stream.of(WindowsTestJob.class, Native.class, Kernel32.class).map(WindowsTestJob::classpathEntry).distinct().toList();
     }
 
     private static String classpathEntry(Class<?> type) {

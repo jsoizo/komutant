@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledOnOs(OS.WINDOWS)
@@ -29,6 +30,19 @@ class WindowsTestJobTest {
 
             other.close();
             otherChild.onExit().get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void explainsTemporaryDirectoriesOutsideTheSystemCodePage() {
+        String original = System.getProperty("java.io.tmpdir");
+        String unsupported = "C:\\\uD83D\uDE00";
+        System.setProperty("java.io.tmpdir", unsupported);
+        try {
+            IOException error = assertThrows(IOException.class, WindowsTestJob::create);
+            assertTrue(error.getMessage().contains(unsupported), error.getMessage());
+        } finally {
+            System.setProperty("java.io.tmpdir", original);
         }
     }
 
