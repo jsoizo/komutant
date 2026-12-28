@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.konan.target.KonanTarget
 
 internal const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
@@ -81,14 +82,15 @@ private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget?
 }
 
 private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
-    val macArm = System.getProperty("os.name") == "Mac OS X" && System.getProperty("os.arch") == "aarch64"
+    val host = HostManager.hostOrNull
     for (target in targets) {
         val mutationTarget = when {
             target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
             target is KotlinNativeTarget -> {
                 val platform = when (target.konanTarget) {
-                    KonanTarget.MACOS_ARM64 if macArm -> MutationPlatform.MACOS_ARM64
-                    KonanTarget.IOS_SIMULATOR_ARM64 if macArm -> MutationPlatform.IOS_SIMULATOR_ARM64
+                    KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.MACOS_ARM64
+                    KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.IOS_SIMULATOR_ARM64
+                    KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> MutationPlatform.LINUX_X64
                     else -> continue
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")

@@ -8,6 +8,7 @@ enum class MutationPlatform(internal val backend: Backend) {
     ANDROID(Backend.JVM),
     MACOS_ARM64(Backend.NATIVE),
     IOS_SIMULATOR_ARM64(Backend.NATIVE),
+    LINUX_X64(Backend.NATIVE),
 }
 
 internal enum class Backend(val runtimeSource: String) {
