@@ -53,7 +53,7 @@ Preview the run with `planMutant`, then run `testMutant`:
 ./gradlew testMutant          # or :shared:testMutant
 ```
 
-`planMutant` compiles the mutants and runs the baseline without testing any mutants, then prints per-file mutant counts and the slowest baseline tests. Use it to pick targets or exclude slow tests before a long `testMutant` run.
+`planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
 
 Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
@@ -69,9 +69,11 @@ komutant {
 }
 ```
 
+`MutationPlatform.JVM` selects all JVM targets, including custom names such as `jvm("desktop")`. For Kotlin/Native test availability by target and host, see the **Running tests** column in [Kotlin/Native supported targets and hosts](https://kotlinlang.org/docs/native-target-support.html#target-tiers).
+
 ### Android host tests
 
-For modules applying `com.android.kotlin.multiplatform.library`, opt in to host tests and add host-only dependencies inside `configureEach`:
+For modules applying `com.android.kotlin.multiplatform.library`, opt in to run `commonTest` and `androidHostTest` on the host JVM and add host-only dependencies inside `configureEach`:
 
 ```kotlin
 komutant {
@@ -122,20 +124,18 @@ komutant {
 }
 ```
 
-- `include` / `exclude` patterns are case-sensitive, Gradle file-filter syntax, relative to the module directory.
-- `excludedTests` patterns follow Gradle test filter syntax. Start each with a package name or `*.` so Kotlin/Native can match it.
-- `excludedCalls` uses qualified names (`*` matches any text including dots) and matches overrides. Arguments are still mutated.
-- `failFast` stops mutant runs at the first failure; the baseline still runs all selected tests.
+- **`include` / `exclude`:** Case-sensitive, Gradle [`include` and `exclude` syntax](https://docs.gradle.org/current/userguide/working_with_files.html#sec:filtering_files), relative to the module directory, applied to all targets.
+- **`excludedTests`:** Gradle [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering), applied to all targets. Start each pattern with a package name or `*.` so Kotlin/Native can match it. For nested classes, use `*` between class names (for example, `com.example.CsvTest*Large.readsManyRows`). Exclude the whole class for Kotest specs, and for JUnit `@Nested` classes on Gradle 9.3.0.
+- **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
+- **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
 
 | Flag | Purpose |
 | --- | --- |
 | `-Pkomutant.targets=<names>` | Override `platforms` with comma-separated target names (e.g. `jvm,macosArm64`). |
-| `-Pkomutant.diffBase=<ref>` | Mutate only Kotlin files changed since the merge base with `<ref>`. In GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
+| `-Pkomutant.diffBase=<ref>` | Mutate only entire Kotlin files added or modified since the merge base with `<ref>`, including uncommitted and untracked files. Fails if history to the merge base is missing; in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
 | `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
-| `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout for mutant runs (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). |
-
-See [docs/usage.md](docs/usage.md) for test filter and `excludedCalls` matching rules, diff mode, and timeouts.
+| `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout for both mutant phases (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
 
 ## Reports
 

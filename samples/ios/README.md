@@ -4,7 +4,7 @@ Demonstrates Komutant on an `iosSimulatorArm64` target.
 
 ## Prerequisites
 
-- Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device (see [docs/usage.md](../../docs/usage.md#ios-simulator)).
+- Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device (see [README](../../README.md#ios-simulator)).
 
 ## Run
 
