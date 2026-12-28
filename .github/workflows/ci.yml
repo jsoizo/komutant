@@ -61,6 +61,25 @@ jobs:
       - name: Run unit tests and check the JVM sample
         run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pkomutant.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
 
+      - name: Check Linux x86-64 mutation testing
+        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        shell: bash
+        run: |
+          gradle checkSample -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }}
+          jq -e '.targets.linuxX64.baseline.status == "PASSED"' samples/kmp/build/komutant/report.json
+
+          native_bin="$(pwd -P)/samples/kmp/build/komutant/work/bin/linuxX64"
+          for link in /proc/[0-9]*/exe; do
+            if executable=$(readlink "$link") && [[ "$executable" == "$native_bin/"* ]]; then
+              echo "::error::Native test process is still running after a mutant timeout: $link -> $executable"
+              exit 1
+            fi
+          done
+
+          plan_log="$RUNNER_TEMP/komutant-linux-plan.log"
+          gradle -p samples/kmp planMutant --console=plain -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }} | tee "$plan_log"
+          grep -E '^linuxX64: [1-9][0-9]* mutants to run, [0-9]+ without coverage$' "$plan_log"
+
       # Android Gradle plugin 9.5 needs Gradle 9.6 or later
       - name: Check the Android sample
         if: matrix.gradle == '9.9.4' && matrix.java == 25

@@ -32,6 +32,16 @@ class MutationPluginTest {
     }
 
     @Test
+    fun findsLinuxX64TargetOnlyOnLinuxX64() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).linuxX64("linux")
+        val linuxX64 = System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") in listOf("amd64", "x86_64")
+        val expected = if (linuxX64) listOf(MutationTarget.Native("linux", MutationPlatform.LINUX_X64, "linuxTest")) else emptyList()
+
+        assertEquals(expected, mutationTargets(project))
+    }
+
+    @Test
     fun collectsSourceFilePatterns() {
         val extension = multiplatformProject().extensions.getByType(MutationExtension::class.java)
 

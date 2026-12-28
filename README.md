@@ -1,6 +1,6 @@
 # Komutant
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, macOS Arm64 tests, and iOS simulator tests.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, macOS Arm64 tests, and iOS simulator tests.
 
 See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
@@ -14,6 +14,7 @@ See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets 
 - Stable Kotlin 2.3, 2.4, and 2.5 releases on Unix hosts.
 - JDK 25 (JDK 17 works for JVM-only runs).
 - Android host tests: Android SDK (`com.android.kotlin.multiplatform.library`; AGP 9.5 requires Gradle 9.6+, AGP 8.13 requires Gradle < 9.6). No emulator or device required.
+- `linuxX64`: Linux x86-64.
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
 - `iosSimulatorArm64`: Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device (does not need to be booted).
 
@@ -94,6 +95,17 @@ kotlin.sourceSets.configureEach {
 
 `check` and `allTests` are unaffected. `com.android.library` with `androidTarget()` and emulator/device tests are not supported.
 
+### Linux x86-64
+
+On a Linux x86-64 host, select the `linuxX64` target by name:
+
+```sh
+./gradlew planMutant -Pkomutant.targets=linuxX64
+./gradlew testMutant -Pkomutant.targets=linuxX64
+```
+
+Use `platforms.add(MutationPlatform.LINUX_X64)` in the `komutant` block to select Linux x86-64 targets by platform, including targets with custom names.
+
 ### iOS simulator
 
 ```sh
@@ -154,7 +166,7 @@ The task fails if either baseline fails or any mutation ends in `ERROR`. See [do
 
 ## Samples
 
-- [KMP (`jvm`, `macosArm64`)](samples/kmp/README.md): `./gradlew testMutant`
+- [KMP (`jvm`, `macosArm64`, `linuxX64`)](samples/kmp/README.md): `./gradlew testMutant`
 - [Android host tests](samples/android/README.md): `./gradlew testMutantAndroid`
 - [iOS simulator](samples/ios/README.md): `./gradlew testMutantIos`
 

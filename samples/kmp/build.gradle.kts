@@ -14,6 +14,7 @@ repositories {
 kotlin {
     jvm()
     macosArm64()
+    linuxX64()
 
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }
