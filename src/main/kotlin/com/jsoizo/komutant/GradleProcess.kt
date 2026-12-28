@@ -37,7 +37,7 @@ internal fun <T> runGradle(
                 val job = if (command.windowsNative && deadline != null) WindowsTestJob.create() else null
                 job.use {
                     val jobArgument = job?.let { listOf("-P$WINDOWS_JOB_PROPERTY=${it.name()}") }.orEmpty()
-                    val builder = ProcessBuilder(command.command + arguments + jobArgument)
+                    val builder = ProcessBuilder(command.commandLine(arguments + jobArgument, directory))
                         .redirectErrorStream(true)
                         .redirectOutput(log)
                     builder.environment().keys.removeAll(mutationEnvironmentKeys)

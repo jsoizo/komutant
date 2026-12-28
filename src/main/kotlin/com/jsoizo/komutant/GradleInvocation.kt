@@ -5,6 +5,9 @@ import org.gradle.api.Project
 import org.gradle.util.GradleVersion
 import org.gradle.util.internal.NameMatcher
 import java.io.File
+import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.Path
 
 internal const val WORKER_PROPERTY = "komutant.worker"
 internal const val FILTERS_PROPERTY = "komutant.filters"
@@ -65,20 +68,20 @@ internal class GradleInvocation(
         return if (target.platform.backend == Backend.JVM && daemonEnabled) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
         } else {
+            val windowsNative = target.platform == MutationPlatform.MINGW_X64
             GradleCommand.Cli(
-                gradleExecutable() + listOf("-p", rootDir.absolutePath, "--gradle-user-home", userHome.absolutePath) +
+                gradleExecutable(windowsNative) + listOf("-p", rootDir.absolutePath, "--gradle-user-home", userHome.absolutePath) +
                     buildArguments,
-                windowsNative = target.platform == MutationPlatform.MINGW_X64,
+                windowsNative = windowsNative,
             )
         }
     }
 
-    private fun gradleExecutable(): List<String> {
-        if (!System.getProperty("os.name").startsWith("Windows")) {
+    private fun gradleExecutable(windowsNative: Boolean): List<String> {
+        if (!windowsNative) {
             return listOf(gradleHome.resolve("bin/gradle").absolutePath)
         }
         val cli = gradleHome.resolve("lib/gradle-gradle-cli-main-${GradleVersion.current().version}.jar")
-        // Launch directly because cmd.exe would reinterpret quotes in the worker's JSON arguments.
         return listOf(WindowsTestJob.javaExecutable(), "-Dorg.gradle.appname=gradle", "-jar", cli.absolutePath)
     }
 }
@@ -97,6 +100,29 @@ private fun Project.resolveTaskPath(path: String): String {
 }
 
 internal sealed interface GradleCommand {
-    data class Cli(val command: List<String>, val windowsNative: Boolean = false) : GradleCommand
+    data class Cli(val command: List<String>, val windowsNative: Boolean = false) : GradleCommand {
+        fun commandLine(arguments: List<String>, directory: Path): List<String> {
+            if (!windowsNative) return command + arguments
+            // Windows ProcessBuilder's default quoting drops embedded quotes in the worker's filters JSON.
+            val content = (command.drop(1) + arguments).joinToString("\n", transform = ::javaArgFileArgument)
+            val encoding = Charset.forName(System.getProperty("native.encoding"))
+            val argumentFile = Files.writeString(directory.resolve("gradle.args"), content, encoding)
+            return listOf(command.first(), "@$argumentFile")
+        }
+    }
+
     data class Tooling(val gradleHome: File, val userHome: File, val rootDir: File, val arguments: List<String>) : GradleCommand
+}
+
+private fun javaArgFileArgument(argument: String): String = buildString {
+    append('"')
+    for (character in argument) {
+        when (character) {
+            '\\', '"' -> append('\\').append(character)
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            else -> append(character)
+        }
+    }
+    append('"')
 }
