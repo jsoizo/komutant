@@ -1,7 +1,10 @@
 package com.jsoizo.komutant
 
 /** A Kotlin platform supported by mutation testing. */
-enum class MutationPlatform(internal val backend: Backend) {
+enum class MutationPlatform(
+    internal val backend: Backend,
+    internal val runtimeSource: String = backend.runtimeSource,
+) {
     JVM(Backend.JVM),
 
     /** Host tests of a module that applies `com.android.kotlin.multiplatform.library`. */
@@ -11,7 +14,7 @@ enum class MutationPlatform(internal val backend: Backend) {
     LINUX_X64(Backend.NATIVE),
     TVOS_SIMULATOR_ARM64(Backend.NATIVE),
     WATCHOS_SIMULATOR_ARM64(Backend.NATIVE),
-    MINGW_X64(Backend.NATIVE),
+    MINGW_X64(Backend.NATIVE, "mingw.kt"),
 }
 
 internal enum class Backend(val runtimeSource: String) {

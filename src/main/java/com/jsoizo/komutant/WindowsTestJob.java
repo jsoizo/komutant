@@ -14,13 +14,16 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public final class WindowsTestJob implements AutoCloseable {
+    static final String EXECUTABLE_ENV = "KOMUTANT_WINDOWS_TEST_EXE";
     private static final int JOB_OBJECT_ASSIGN_PROCESS = 0x0001;
     private static final int JOB_OBJECT_TERMINATE = 0x0008;
     private static final int JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
@@ -86,12 +89,12 @@ public final class WindowsTestJob implements AutoCloseable {
         return Path.of(System.getProperty("java.home"), "bin", "java.exe").toString();
     }
 
-    static List<String> launcherArguments(String name, String executable) {
+    static List<String> launcherArguments(String name) {
         String classpath = Stream.of(WindowsTestJob.class, Native.class, Kernel32.class)
             .map(WindowsTestJob::classpathEntry)
             .distinct()
             .collect(Collectors.joining(File.pathSeparator));
-        return List.of("-cp", classpath, WindowsTestJob.class.getName(), name, executable);
+        return List.of("-cp", classpath, WindowsTestJob.class.getName(), name);
     }
 
     private static String classpathEntry(Class<?> type) {
@@ -112,8 +115,12 @@ public final class WindowsTestJob implements AutoCloseable {
             }
         }
         // Close the launcher's handle before starting the test so the owning Gradle can kill the job by closing its handle.
-        Process test = new ProcessBuilder(Arrays.copyOfRange(args, 1, args.length)).inheritIO().start();
-        System.exit(test.waitFor());
+        var command = new ArrayList<String>();
+        command.add(Objects.requireNonNull(System.getenv(EXECUTABLE_ENV), EXECUTABLE_ENV));
+        command.addAll(Arrays.asList(args).subList(1, args.length));
+        var builder = new ProcessBuilder(command).inheritIO();
+        builder.environment().remove(EXECUTABLE_ENV);
+        System.exit(builder.start().waitFor());
     }
 
     private static IOException failure(String operation, int error) {

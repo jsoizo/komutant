@@ -36,10 +36,12 @@ class WindowsTestJobTest {
         String java = WindowsTestJob.javaExecutable();
         var command = new ArrayList<String>();
         command.add(java);
-        command.addAll(WindowsTestJob.launcherArguments(job.name(), java));
+        command.addAll(WindowsTestJob.launcherArguments(job.name()));
         command.addAll(probeArguments("spawn", marker));
         Path output = marker.resolveSibling(marker.getFileName() + ".log");
-        Process launcher = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        var builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile());
+        builder.environment().put(WindowsTestJob.EXECUTABLE_ENV, java);
+        Process launcher = builder.start();
         try {
             assertTrue(launcher.waitFor(30, TimeUnit.SECONDS), () -> readOutput(output));
             assertEquals(0, launcher.exitValue(), () -> readOutput(output));

@@ -42,7 +42,8 @@ internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excl
             val windowsJob = project.providers.gradleProperty(WINDOWS_JOB_PROPERTY).orNull
             if (windowsJob != null) {
                 doFirst {
-                    args = WindowsTestJob.launcherArguments(windowsJob, executable.absolutePath) + args
+                    environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
+                    args = WindowsTestJob.launcherArguments(windowsJob) + args
                     executable(File(WindowsTestJob.javaExecutable()))
                 }
             }
