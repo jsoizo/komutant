@@ -2,14 +2,6 @@
 
 This document specifies the mutants Komutant creates, their runtime behavior, and how tests determine their status. For setup, see the [README](../README.md) and [usage guide](usage.md).
 
-- [Operators at a glance](#operators-at-a-glance)
-- [Mutants](#mutants)
-- [Where mutants are created](#where-mutants-are-created)
-- [Operators](#operators)
-- [Smart casts](#smart-casts)
-- [Several operators on the same code](#several-operators-on-the-same-code)
-- [How mutants are tested](#how-mutants-are-tested)
-
 ## Operators at a glance
 
 All 14 operators run unless you [select operators](usage.md#operators-and-excluded-calls). In build scripts, use enum constants such as `MutationOperator.BOOLEAN_LITERAL` for `boolean-literal`.
@@ -45,7 +37,7 @@ All mutants for a target are compiled into one build. At most one is active per 
 
 Mutants come from the target's `main` compilation. For Kotlin Multiplatform, this includes the target's platform source set and its dependencies, such as `commonMain`. For Kotlin/JVM, this is the `main` source set. The plugin skips test sources.
 
-The plugin skips the following code.
+Skipped:
 
 - `const val` initializers, annotation arguments, and annotation parameter defaults. Their values must be known at compile time.
 - Default arguments of `expect` declarations. The compiler copies them into `actual` declarations, which have no default arguments in the source.
@@ -178,7 +170,7 @@ Skips a call whose value is unused, along with its receiver and arguments. The r
 
 This operator handles `f()`, `a.f()`, `a f b`, calls of function values, and writes such as `a[k] = v` that call `set`. It also handles `a += b`, `a -= b`, `a *= b`, `a /= b`, and `a %= b` when they call functions such as `plusAssign`.
 
-The operator skips calls in the following cases.
+Skipped calls:
 
 - The function matches [`excludedCalls`](usage.md#operators-and-excluded-calls).
 - The value is used or returned, including in expression bodies such as `fun close() = connection.close()`.
@@ -187,9 +179,9 @@ The operator skips calls in the following cases.
 - The call initializes an outer variable, as in `run { y = 1 }` for `val y: Int`.
 - Removing the call could leave a value-returning function without a return.
 - The call is a constructor.
-- The code assigns a variable or property. This includes compound assignments such as `n += x` that work like `n = n + x`, as well as `list[0] += x` or `+=` on a `var` with a read-only list. `increment` handles those assignments.
-- The code assigns an array element, as in `array[n++] = x` or `array.set(n++, x)`. Skipping `n++` could cause an infinite loop. This rule covers `Array`, `IntArray`, `UIntArray`, and other array types.
-- The call returns a value class such as `Result` or `UInt` and is the last expression of a `try`, `catch`, or branch. This rule covers branches of an `if` with `else` and branches of a `when` that has `else` or is exhaustive. Indexed assignments such as `a[k] = v` are exempt from this rule.
+- Assignment to a variable or property (including compound assignments such as `n += x` and `list[0] += x`, which `increment` handles).
+- Assignment to an array element, as in `array[n++] = x` or `array.set(n++, x)`. Skipping `n++` could cause an infinite loop. This covers `Array`, `IntArray`, `UIntArray`, and other array types.
+- A call returning a value class (such as `Result` or `UInt`) as the last expression of a `try`, `catch`, `if`/`else`, or exhaustive `when` branch (indexed assignments such as `a[k] = v` are exempt).
 
 ### `boolean-literal`
 
@@ -236,7 +228,7 @@ The operator works on types such as `UInt`, `Duration`, `List`, `BigDecimal`, an
 
 `t / t` is skipped because it returns `Double` and no `Duration * Duration` returns `Double`. Functions taking an inlined lambda are also skipped.
 
-The plugin selects the replacement from the original function's parameter types. If `-` has a more specific overload than `+`, the mutant can call a different `-` overload from what the replacement text would call. The replacement text can also fail to compile if the file imports only `lib.plus`.
+Replacements are chosen from the original function's parameter types, so the mutant may call a different overload than the replacement text suggests, and the replacement text itself may not compile if only the original operator function (for example `lib.plus`) is imported.
 
 The operator removes unary `-` when its operand has the expression's type or a subtype. Negating `Byte` or `Short` produces an `Int`, so the mutant converts those operands to `Int`. A literal keeps its sign because the sign is part of the literal.
 
@@ -294,7 +286,7 @@ Omits one argument from a data class `copy` call. The property keeps its origina
 | `u.copy(name = n, age = a)` | `u.copy(age = a)`, `u.copy(name = n)` |
 | `u.copy(n, a)` | `u.copy(age = a)`, `u.copy(n)` |
 
-The operator skips the call in the following cases.
+Skipped calls:
 
 - The class has another `copy` overload. A call with the argument omitted could resolve to it.
 - The result is unused. `call-removal` handles unused calls.
@@ -316,7 +308,11 @@ The operator skips the call in the following cases.
 
 - Covers code after an `if` when the skipped branch exits the function/loop or assigns the variable, or when the taken branch contains `break`.
 - The rule recognizes checks stored in a `val` and calls with contracts such as `s.isNullOrEmpty()`. Calls without contracts, such as `list.contains(s)`, do not count as checks of `s`.
-- After a check that only rules out `null`, the plugin treats certain uses as independent of the smart cast. These include string templates where the value comes after the first part, such as `"name: $s"`, arguments to nullable Kotlin parameters, such as `s.isNullOrEmpty()`, `return s` from a function with a nullable return type, and later type checks such as `s is String`. Other uses that accept `null`, such as `val t: String? = s`, still count as relying on the check.
+- After a check that only rules out `null`, the following uses are treated as independent of the smart cast (other nullable uses such as `val t: String? = s` still count as relying on it):
+  - string templates after the first part (e.g., `"name: $s"`)
+  - arguments to nullable Kotlin parameters (e.g., `s.isNullOrEmpty()`)
+  - `return s` from a function with a nullable return type
+  - later type checks (e.g., `s is String`)
 - `call-removal` can remove calls that provide a smart-cast check, such as `require(s != null)`. A later use of `s` can then fail and may crash the test process on Kotlin/Native.
 
 ## Several operators on the same code
@@ -332,7 +328,7 @@ Operators run independently, so one line can produce multiple mutants:
 | `s?.trim()` | `null` |
 | `if (true) 1 else 2` | `false` |
 
-Some operators skip sites that another operator handles. The sections for `negation`, `safe-call`, `safe-cast`, `call-removal`, `boolean-literal`, and `copy-argument` describe these cases. The exclusions still apply when the operator that handles the site is disabled.
+Some operators skip sites handled by another operator (see the operator sections above). These exclusions still apply even when the other operator is disabled.
 
 ## How mutants are tested
 
@@ -345,9 +341,9 @@ Some operators skip sites that another operator handles. The sections for `negat
 
 All runs use tests from the same module and target and skip tests matched by [`excludedTests`](usage.md#excluding-tests).
 
-JVM targets invoke Gradle via the Tooling API to avoid launching a command-line client for each mutant. Gradle still configures the project and runs task dependencies and finalizers. Kotlin/Native targets use the Gradle CLI, as do all targets when `org.gradle.daemon=false`. On timeout, the plugin stops the daemon if a Tooling API build does not exit within 10 seconds, or immediately for CLI builds.
+Each mutant runs in a separate Gradle build, so project configuration, task dependencies, and finalizers run each time (including when `org.gradle.daemon=false`).
 
-With [`failFast`](usage.md#fail-fast), mutant runs stop after the first failure. The baseline still runs all selected tests. On JVM, the plugin uses Gradle's `failFast`. On Kotlin/Native, it stops the test process directly. The Kotlin Gradle plugin records the interrupted test as failed, and the mutation report omits that test from the failures.
+With [`failFast`](usage.md#fail-fast), Kotlin/Native stops the test process directly. The Kotlin Gradle plugin records the interrupted test as failed, and the mutation report omits that test from the failures.
 
 ### Reached mutants
 
@@ -378,7 +374,7 @@ The first matching row determines the status.
 | Test results missing or invalid | `ERROR` |
 | All tests passed | `SURVIVED` |
 
-`KILLED` and `TIMEOUT` count as detected. `SURVIVED` does not fail the task. The following conditions fail `testMutant`.
+`KILLED` and `TIMEOUT` count as detected. `SURVIVED` does not fail the task. `testMutant` fails when:
 
 - The build fails or the mutant list cannot be read.
 - The baseline fails. The plugin skips the selected mutants and reports them as `ERROR`.

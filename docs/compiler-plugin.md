@@ -20,6 +20,6 @@ Pass absolute paths in the compiler options:
 
 `manifest` names the output file for mutation IDs and locations. The plugin records source paths relative to `sourceRoot` and skips sources under `buildRoot`, including the extracted runtime. The Kotlin compiler splits `-P` values on commas, so encode commas as `%2C` and percent signs as `%25`.
 
-Set `KOMUTANT_HITS` to an existing writable directory for every run. Without it, tests fail when they reach a mutation. Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant. See the [mutation specification](mutations.md).
+Set `KOMUTANT_HITS` to an existing writable directory (use a fresh directory for each run). Without it, tests fail when they reach a mutation. Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant.
 
-Read the manifest's `mutations` array. Each entry contains a positive `id` and a `mutation` object with the source location, operator name, and source text. Use a fresh hit directory for each run. The runtime records a hit as an empty file named after the decimal mutation ID.
+Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For operator behavior and reachability rules, see the [mutation specification](mutations.md).

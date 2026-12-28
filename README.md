@@ -122,11 +122,9 @@ komutant {
 }
 ```
 
-Key gotchas:
-
 - `include` / `exclude` patterns are case-sensitive, Gradle file-filter syntax, relative to the module directory.
 - `excludedTests` patterns follow Gradle test filter syntax. Start each with a package name or `*.` so Kotlin/Native can match it.
-- `excludedCalls` uses qualified names (`*` matches any text including dots). Arguments are still mutated.
+- `excludedCalls` uses qualified names (`*` matches any text including dots) and matches overrides. Arguments are still mutated.
 - `failFast` stops mutant runs at the first failure; the baseline still runs all selected tests.
 
 | Flag | Purpose |
@@ -137,11 +135,11 @@ Key gotchas:
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
 | `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout for mutant runs (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). |
 
-See [docs/usage.md](docs/usage.md) for nested classes, Kotest/JUnit `@Nested`, companion/extension/typealias names, and other details.
+See [docs/usage.md](docs/usage.md) for test filter and `excludedCalls` matching rules, diff mode, and timeouts.
 
 ## Reports
 
-`report.html` lists each mutation with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json) (`https://raw.githubusercontent.com/jsoizo/komutant/main/schemas/report-v1.schema.json`).
+`report.html` lists each mutation with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json).
 
 | Status | Meaning |
 | --- | --- |
@@ -162,8 +160,6 @@ The task fails if either baseline fails or any mutation ends in `ERROR`. See [do
 
 ## Limitations
 
-- Supports JVM, Android host tests, `macosArm64`, and `iosSimulatorArm64` only.
-- Unix hosts only.
 - Run one `testMutant` or `planMutant` at a time per checkout, and avoid editing the module while it runs.
 
 ## License

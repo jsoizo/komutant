@@ -2,15 +2,7 @@
 
 Run `./gradlew checkGradleIntegration` from the repository root. The task publishes the plugin to `build/repo` and runs mutation tests in the fixture. Add `--offline` once dependencies are cached.
 
-Scenarios cover:
-
-- JSON verdicts, forwarding of properties and environment variables, project isolation, and test task settings.
-- Baseline failures, compiler errors, process and daemon crashes, timeouts, finalizer failures, and stale reports.
-- Kover, mutation of `init` blocks copied by serialization, generated sources, file patterns, test and operator selection, and fail-fast settings.
-- Worker log levels, `org.gradle.daemon=false`, and `--configuration-cache`.
-- Kotlin/JVM projects, including `-x test` and the single `jvm` target.
-- `planMutant` output and failure, keeping the last report and its logs.
-- Diff selection in a temporary Git repo, including linked-worktree hook env vars.
+Covers verdict reporting, property/env forwarding, error and timeout handling, filtering and fail-fast options, Kotlin/JVM projects, `planMutant`, and diff mode (including linked worktrees).
 
 Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/komutant/` directory.
 
