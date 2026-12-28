@@ -159,8 +159,8 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
     }
 }
 
-registerSample("sample", "KMP", runTask = "testMutant", checkTask = "checkSample")
-registerSample("sample-android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
-registerSample("sample-ios", "iOS", runTask = "testMutantIos", checkTask = "checkIosSample")
+registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+registerSample("samples/android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
+registerSample("samples/ios", "iOS", runTask = "testMutantIos", checkTask = "checkIosSample")
 
 apply(from = "gradle/check-integration.gradle.kts")

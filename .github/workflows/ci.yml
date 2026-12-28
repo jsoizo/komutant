@@ -72,7 +72,7 @@ jobs:
 
       - name: Check Android host test isolation and reuse
         if: matrix.kotlin == '2.5.0' && matrix.java == 25
-        working-directory: sample-android
+        working-directory: samples/android
         run: |
           gradle check allTests planMutant -Pkomutant.targets=android
           test -f build/test-results/jvmTest/TEST-sample.MessageTest.xml

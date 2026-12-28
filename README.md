@@ -6,9 +6,9 @@ A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM project
 
 See the [list of mutation operators](docs/mutations.md#operators-at-a-glance).
 
-## Try the sample
+## Try the samples
 
-Use JDK 25. For JVM-only runs, JDK 17 also works. The `macosArm64` target requires Apple Silicon and Xcode Command Line Tools.
+The [KMP sample](samples/kmp) runs on the JVM and macOS Arm64. Use JDK 25. For JVM-only runs, JDK 17 also works. The `macosArm64` target requires Apple Silicon and Xcode Command Line Tools.
 
 ```sh
 ./gradlew testMutant
@@ -16,11 +16,11 @@ Use JDK 25. For JVM-only runs, JDK 17 also works. The `macosArm64` target requir
 
 For JVM only, run `./gradlew testMutant -Pkomutant.targets=jvm`.
 
-Open `sample/build/komutant/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](sample/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
+Open `samples/kmp/build/komutant/report.html`. On Apple Silicon, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`CarryOnTest.kt`](samples/kmp/src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun the task. The `macosArm64` status for `weight < 10 → weight <= 10` changes from `SURVIVED` to `KILLED`.
 
-For Android host tests, run `./gradlew testMutantAndroid`. The [Android sample](sample-android/build.gradle.kts) needs the Android SDK, but no emulator or device. Open `sample-android/build/komutant/report.html`.
+For Android host tests, run `./gradlew testMutantAndroid`. The [Android sample](samples/android) needs the Android SDK, but no emulator or device. Open `samples/android/build/komutant/report.html`.
 
-For the iOS simulator, run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `sample-ios/build/komutant/report.html`.
+For the [iOS sample](samples/ios), run `./gradlew testMutantIos` on Apple Silicon with Xcode and an [iOS simulator](#test-ios-code). Open `samples/ios/build/komutant/report.html`.
 
 ## Use the plugin in your project
 

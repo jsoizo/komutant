@@ -1,6 +1,6 @@
 pluginManagement {
     repositories {
-        maven { url = uri("../build/repo") }
+        maven { url = uri("../../build/repo") }
         gradlePluginPortal()
         mavenCentral()
     }
@@ -9,10 +9,10 @@ pluginManagement {
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
-            from(files("../gradle/libs.versions.toml"))
+            from(files("../../gradle/libs.versions.toml"))
             providers.gradleProperty("sample.kotlinVersion").orNull?.let { version("kotlin", it) }
         }
     }
 }
 
-rootProject.name = "sample"
+rootProject.name = "sample-ios"
