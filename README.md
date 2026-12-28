@@ -49,8 +49,8 @@ plugins {
 Preview the run with `planMutant`, then run `testMutant`:
 
 ```sh
-./gradlew planMutant          # or :shared:planMutant
-./gradlew testMutant          # or :shared:testMutant
+./gradlew planMutant
+./gradlew testMutant
 ```
 
 `planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
@@ -88,8 +88,8 @@ kotlin.sourceSets.configureEach {
 ```
 
 ```sh
-./gradlew :shared:planMutant -Pkomutant.targets=android
-./gradlew :shared:testMutant -Pkomutant.targets=android
+./gradlew planMutant -Pkomutant.targets=android
+./gradlew testMutant -Pkomutant.targets=android
 ```
 
 `check` and `allTests` are unaffected. `com.android.library` with `androidTarget()` and emulator/device tests are not supported.
@@ -97,8 +97,8 @@ kotlin.sourceSets.configureEach {
 ### iOS simulator
 
 ```sh
-./gradlew :shared:planMutant -Pkomutant.targets=iosSimulatorArm64
-./gradlew :shared:testMutant -Pkomutant.targets=iosSimulatorArm64
+./gradlew planMutant -Pkomutant.targets=iosSimulatorArm64
+./gradlew testMutant -Pkomutant.targets=iosSimulatorArm64
 ```
 
 If the runtime is missing, run `xcodebuild -downloadPlatform iOS`. If `xcrun simctl list devices available` lists no device, add one in Xcode under **Window > Devices and Simulators**. Because `testMutant` uses every runnable target by default, it fails on a Mac with an `iosSimulatorArm64` target and no simulator unless you exclude it via `platforms`.
