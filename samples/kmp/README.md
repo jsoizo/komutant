@@ -20,4 +20,4 @@ From the repository root:
 
 Open `samples/kmp/build/komutant/report.html`.
 
-To watch a mutant turn from `SURVIVED` to `KILLED`, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`src/macosArm64Test/kotlin/CarryOnTest.kt`](src/macosArm64Test/kotlin/CarryOnTest.kt) and rerun `testMutant`.
+To watch a mutant turn from `SURVIVED` to `KILLED`, change `fitsCarryOn(11)` to `fitsCarryOn(10)` in [`src/nativeTest/kotlin/CarryOnTest.kt`](src/nativeTest/kotlin/CarryOnTest.kt) and rerun `testMutant`.
