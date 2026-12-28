@@ -8,6 +8,7 @@ Extract both runtime sources from the JAR into the build directory and compile t
 | --- | --- |
 | JVM, Android host tests | `common.kt`, `jvm.kt` |
 | Linux x86-64, macOS Arm64, and simulators for iOS, tvOS, and watchOS | `common.kt`, `native.kt` |
+| Windows x64 | `common.kt`, `mingw.kt` |
 
 Pass absolute paths in the compiler options:
 
