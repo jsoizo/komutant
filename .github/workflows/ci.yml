@@ -111,6 +111,72 @@ jobs:
           path: ~/.gradle/caches
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
+  windows-native:
+    name: Windows x64 (Kotlin 2.5.0)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check Job Object isolation and publish the plugins locally
+        run: .\gradlew.bat :test --tests com.jsoizo.komutant.WindowsTestJobTest publishLocalPlugins
+
+      - name: Check Kotlin/Native and the mutation plan
+        run: |
+          .\gradlew.bat -p samples/kmp mingwX64Test '-Psample.windowsProbe=true'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $plan = .\gradlew.bat -p samples/kmp planMutant --console=plain '-Psample.windowsProbe=true' '-Pkomutant.targets=mingwX64'
+          $plan
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($plan -match '^mingwX64: [1-9][0-9]* mutants to run, [0-9]+ without coverage$')) {
+            throw "No runnable Windows mutants in the plan"
+          }
+
+      - name: Check Windows mutation outcomes and cleanup
+        run: |
+          .\gradlew.bat -p samples/kmp testMutant '-Psample.windowsProbe=true' '-Pkomutant.targets=mingwX64' '-Pkomutant.timeoutSeconds=20' '-Pkomutant.failFast=true'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content samples/kmp/build/komutant/report.json -Raw | ConvertFrom-Json
+          $target = $report.targets.mingwX64
+          if ($target.baseline.status -ne "PASSED" -or $target.finalBaseline.status -ne "PASSED") {
+            throw "The Windows baselines did not both pass"
+          }
+          foreach ($verdict in @("KILLED", "SURVIVED", "TIMEOUT")) {
+            if ($verdict -notin $target.mutants.status) { throw "Missing Windows verdict: $verdict" }
+          }
+          if ("ERROR" -in $target.mutants.status) { throw "The Windows report contains an ERROR verdict" }
+          if (-not ($target.mutants | Where-Object { $_.status -eq "KILLED" -and $_.failedTests.Count -eq 1 })) {
+            throw "Windows fail-fast did not report a failed test"
+          }
+
+          $bin = (Resolve-Path samples/kmp/build/komutant/work/bin/mingwX64).Path
+          $leftover = Get-CimInstance Win32_Process | Where-Object {
+            $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$bin\", [StringComparison]::OrdinalIgnoreCase)
+          }
+          if ($leftover) { throw "Windows test process still running: $($leftover.ExecutablePath)" }
+
+      - name: Upload Windows test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-native-logs
+          path: |
+            build/test-results/test/TEST-com.jsoizo.komutant.WindowsTestJobTest.xml
+            samples/kmp/build/komutant/report.json
+            samples/kmp/build/komutant/**/mingwX64/*.log
+
   ci-result:
     name: CI Result
     # A skipped job satisfies a required check, so this must run even when the JVM jobs fail

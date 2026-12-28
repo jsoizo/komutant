@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import kotlinx.serialization.json.Json
 import org.gradle.api.Project
+import org.gradle.util.GradleVersion
 import org.gradle.util.internal.NameMatcher
 import java.io.File
 
@@ -13,6 +14,7 @@ internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "komutant.failFast"
 internal const val ACTIVE_ID_PROPERTY = "komutant.activeId"
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
+internal const val WINDOWS_JOB_PROPERTY = "komutant.windowsJob"
 internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
 internal const val HITS_ENV = "KOMUTANT_HITS"
 
@@ -64,12 +66,20 @@ internal class GradleInvocation(
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments)
         } else {
             GradleCommand.Cli(
-                listOf(
-                    gradleHome.resolve("bin/gradle").absolutePath, "-p", rootDir.absolutePath,
-                    "--gradle-user-home", userHome.absolutePath,
-                ) + buildArguments,
+                gradleExecutable() + listOf("-p", rootDir.absolutePath, "--gradle-user-home", userHome.absolutePath) +
+                    buildArguments,
+                windowsNative = target.platform == MutationPlatform.MINGW_X64,
             )
         }
+    }
+
+    private fun gradleExecutable(): List<String> {
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            return listOf(gradleHome.resolve("bin/gradle").absolutePath)
+        }
+        val cli = gradleHome.resolve("lib/gradle-gradle-cli-main-${GradleVersion.current().version}.jar")
+        // Launch directly because cmd.exe would reinterpret quotes in the worker's JSON arguments.
+        return listOf(WindowsTestJob.javaExecutable(), "-Dorg.gradle.appname=gradle", "-jar", cli.absolutePath)
     }
 }
 
@@ -87,6 +97,6 @@ private fun Project.resolveTaskPath(path: String): String {
 }
 
 internal sealed interface GradleCommand {
-    data class Cli(val command: List<String>) : GradleCommand
+    data class Cli(val command: List<String>, val windowsNative: Boolean = false) : GradleCommand
     data class Tooling(val gradleHome: File, val userHome: File, val rootDir: File, val arguments: List<String>) : GradleCommand
 }

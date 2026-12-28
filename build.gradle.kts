@@ -76,6 +76,7 @@ dependencies {
     compileOnly(gradleKotlinDsl())
     compileOnly(libs.kotlin.gradle.plugin)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jna.platform)
     testImplementation(libs.kotlin.gradle.plugin)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit.api)

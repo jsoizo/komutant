@@ -93,6 +93,7 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
                     KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.TVOS_SIMULATOR_ARM64
                     KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.WATCHOS_SIMULATOR_ARM64
                     KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> MutationPlatform.LINUX_X64
+                    KonanTarget.MINGW_X64 if host == KonanTarget.MINGW_X64 -> MutationPlatform.MINGW_X64
                     else -> continue
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")

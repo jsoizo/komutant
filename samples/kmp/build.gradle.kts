@@ -1,3 +1,5 @@
+import com.jsoizo.komutant.MutationOperator
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.mutation)
@@ -11,10 +13,13 @@ repositories {
     mavenCentral()
 }
 
+val windowsProbe = providers.gradleProperty("sample.windowsProbe").orNull.toBoolean()
+
 kotlin {
     jvm()
     macosArm64()
     linuxX64()
+    if (windowsProbe) mingwX64()
 
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }
@@ -28,6 +33,10 @@ kotlin {
 komutant {
     excludedTests.add("sample.LongPassengerListTest")
     excludedCalls.add("kotlin.check")
+    if (windowsProbe) {
+        include("src/commonMain/kotlin/Logic.kt")
+        includedOperators.add(MutationOperator.BOUNDARY)
+    }
 }
 
 tasks.withType<Test>().configureEach { useJUnitPlatform() }

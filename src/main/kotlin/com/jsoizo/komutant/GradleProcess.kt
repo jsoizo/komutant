@@ -34,9 +34,17 @@ internal fun <T> runGradle(
         val arguments = tasks + listOf("-P$ACTIVE_ID_PROPERTY=$activeId", "-P$INVOCATION_DIR_PROPERTY=$directory")
         val run = when (command) {
             is GradleCommand.Cli -> {
-                val builder = ProcessBuilder(command.command + arguments).redirectErrorStream(true).redirectOutput(log)
-                builder.environment().keys.removeAll(mutationEnvironmentKeys)
-                awaitExit(builder.start(), hits, log, deadline)
+                val job = if (command.windowsNative && deadline != null) WindowsTestJob.create() else null
+                job.use {
+                    val jobArgument = job?.let { listOf("-P$WINDOWS_JOB_PROPERTY=${it.name()}") }.orEmpty()
+                    val builder = ProcessBuilder(command.command + arguments + jobArgument)
+                        .redirectErrorStream(true)
+                        .redirectOutput(log)
+                    builder.environment().keys.removeAll(mutationEnvironmentKeys)
+                    awaitExit(builder.start(), hits, log, deadline) {
+                        if (job != null) job.close() else if (!command.windowsNative) stopTestProcesses(hits)
+                    }
+                }
             }
             is GradleCommand.Tooling -> runToolingBuild(command, arguments, log, hits, deadline)
         }
@@ -51,20 +59,27 @@ internal fun <T> runGradle(
     }
 }
 
-private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun = try {
-    awaitGradleTimeout(deadline, hits, onTimeout = { terminate(process, hits, log) }) {
+private fun awaitExit(
+    process: Process,
+    hits: Path,
+    log: File,
+    deadline: GradleDeadline?,
+    stopTests: () -> Unit,
+): GradleRun = try {
+    awaitGradleTimeout(deadline, hits, onTimeout = { terminate(process, hits, log, stopTests) }) {
         process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
     } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
 } catch (interrupted: InterruptedException) {
     try {
-        terminate(process, hits, log)
-    } catch (error: GradleException) {
+        terminate(process, hits, log, stopTests)
+    } catch (error: Exception) {
+        if (error !is GradleException && error !is IOException) throw error
         interrupted.addSuppressed(error)
     }
     throw interrupted
 }
 
-private fun terminate(process: Process, hits: Path, log: File) {
+private fun terminate(process: Process, hits: Path, log: File, stopTests: () -> Unit) {
     val descendants = process.descendants().use { it.toList() }
     process.destroyForcibly()
     descendants.asReversed().forEach { it.destroyForcibly() }
@@ -72,6 +87,6 @@ private fun terminate(process: Process, hits: Path, log: File) {
         // The daemon of a command-line build is not a descendant. It has no file if it did not configure the project yet.
         if (Files.exists(daemonPidFile(hits))) stopDaemon(hits, log)
     } finally {
-        stopTestProcesses(hits)
+        stopTests()
     }
 }

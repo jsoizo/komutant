@@ -1,0 +1,160 @@
+package com.jsoizo.komutant;
+
+import com.sun.jna.Native;
+import com.sun.jna.Pointer;
+import com.sun.jna.Structure;
+import com.sun.jna.WString;
+import com.sun.jna.platform.win32.BaseTSD.SIZE_T;
+import com.sun.jna.platform.win32.BaseTSD.ULONG_PTR;
+import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.WinNT.HANDLE;
+import com.sun.jna.win32.StdCallLibrary;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public final class WindowsTestJob implements AutoCloseable {
+    private static final int JOB_OBJECT_ASSIGN_PROCESS = 0x0001;
+    private static final int JOB_OBJECT_TERMINATE = 0x0008;
+    private static final int JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+    private static final int JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9;
+    private static final int ERROR_FILE_NOT_FOUND = 2;
+    private static final int ERROR_ALREADY_EXISTS = 183;
+
+    private final String name;
+    private HANDLE handle;
+
+    private WindowsTestJob(String name, HANDLE handle) {
+        this.name = name;
+        this.handle = handle;
+    }
+
+    static WindowsTestJob create() throws IOException {
+        String name = "Local\\Komutant-" + UUID.randomUUID();
+        var limits = new ExtendedLimits();
+        limits.basic.limitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        JobApi api = JobApi.INSTANCE;
+        Native.setLastError(0);
+        HANDLE handle = api.CreateJobObjectW(null, new WString(name));
+        int error = Native.getLastError();
+        if (handle == null) throw failure("CreateJobObjectW", error);
+        if (error == ERROR_ALREADY_EXISTS) {
+            Kernel32.INSTANCE.CloseHandle(handle);
+            throw failure("CreateJobObjectW", error);
+        }
+        if (!api.SetInformationJobObject(handle, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, limits, limits.size())) {
+            var failure = failure("SetInformationJobObject", Native.getLastError());
+            Kernel32.INSTANCE.CloseHandle(handle);
+            throw failure;
+        }
+        return new WindowsTestJob(name, handle);
+    }
+
+    String name() {
+        return name;
+    }
+
+    @Override
+    public void close() throws IOException {
+        if (handle == null) return;
+        if (!Kernel32.INSTANCE.CloseHandle(handle)) throw failure("CloseHandle", Native.getLastError());
+        handle = null;
+    }
+
+    static void stop(String name) throws IOException {
+        HANDLE handle = JobApi.INSTANCE.OpenJobObjectW(JOB_OBJECT_TERMINATE, false, new WString(name));
+        if (handle == null) {
+            int error = Native.getLastError();
+            if (error == ERROR_FILE_NOT_FOUND) return;
+            throw failure("OpenJobObjectW", error);
+        }
+        try (var job = new WindowsTestJob(name, handle)) {
+            if (!JobApi.INSTANCE.TerminateJobObject(job.handle, 1)) {
+                throw failure("TerminateJobObject", Native.getLastError());
+            }
+        }
+    }
+
+    static String javaExecutable() {
+        return Path.of(System.getProperty("java.home"), "bin", "java.exe").toString();
+    }
+
+    static List<String> launcherArguments(String name, String executable) {
+        String classpath = Stream.of(WindowsTestJob.class, Native.class, Kernel32.class)
+            .map(WindowsTestJob::classpathEntry)
+            .distinct()
+            .collect(Collectors.joining(File.pathSeparator));
+        return List.of("-cp", classpath, WindowsTestJob.class.getName(), name, executable);
+    }
+
+    private static String classpathEntry(Class<?> type) {
+        try {
+            return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
+        } catch (URISyntaxException error) {
+            throw new IllegalStateException("Could not locate " + type.getName(), error);
+        }
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        String name = args[0];
+        HANDLE handle = JobApi.INSTANCE.OpenJobObjectW(JOB_OBJECT_ASSIGN_PROCESS, false, new WString(name));
+        if (handle == null) throw failure("OpenJobObjectW", Native.getLastError());
+        try (var job = new WindowsTestJob(name, handle)) {
+            if (!JobApi.INSTANCE.AssignProcessToJobObject(job.handle, Kernel32.INSTANCE.GetCurrentProcess())) {
+                throw failure("AssignProcessToJobObject", Native.getLastError());
+            }
+        }
+        // Close the launcher's handle before starting the test so the owning Gradle can kill the job by closing its handle.
+        Process test = new ProcessBuilder(Arrays.copyOfRange(args, 1, args.length)).inheritIO().start();
+        System.exit(test.waitFor());
+    }
+
+    private static IOException failure(String operation, int error) {
+        return new IOException(operation + " failed for the Windows test job (Windows error " + error + ")");
+    }
+
+    private interface JobApi extends StdCallLibrary {
+        JobApi INSTANCE = Native.load("kernel32", JobApi.class);
+
+        HANDLE CreateJobObjectW(Pointer attributes, WString name);
+        HANDLE OpenJobObjectW(int access, boolean inherit, WString name);
+        boolean SetInformationJobObject(HANDLE job, int informationClass, ExtendedLimits limits, int size);
+        boolean AssignProcessToJobObject(HANDLE job, HANDLE process);
+        boolean TerminateJobObject(HANDLE job, int exitCode);
+    }
+
+    @Structure.FieldOrder({
+        "perProcessUserTimeLimit", "perJobUserTimeLimit", "limitFlags", "minimumWorkingSetSize",
+        "maximumWorkingSetSize", "activeProcessLimit", "affinity", "priorityClass", "schedulingClass"
+    })
+    public static class BasicLimits extends Structure {
+        public long perProcessUserTimeLimit;
+        public long perJobUserTimeLimit;
+        public int limitFlags;
+        public SIZE_T minimumWorkingSetSize = new SIZE_T();
+        public SIZE_T maximumWorkingSetSize = new SIZE_T();
+        public int activeProcessLimit;
+        public ULONG_PTR affinity = new ULONG_PTR();
+        public int priorityClass;
+        public int schedulingClass;
+    }
+
+    @Structure.FieldOrder({
+        "basic", "ioCounters", "processMemoryLimit", "jobMemoryLimit", "peakProcessMemoryUsed", "peakJobMemoryUsed"
+    })
+    public static class ExtendedLimits extends Structure {
+        public BasicLimits basic = new BasicLimits();
+        public long[] ioCounters = new long[6];
+        public SIZE_T processMemoryLimit = new SIZE_T();
+        public SIZE_T jobMemoryLimit = new SIZE_T();
+        public SIZE_T peakProcessMemoryUsed = new SIZE_T();
+        public SIZE_T peakJobMemoryUsed = new SIZE_T();
+    }
+}

@@ -11,6 +11,7 @@ enum class MutationPlatform(internal val backend: Backend) {
     LINUX_X64(Backend.NATIVE),
     TVOS_SIMULATOR_ARM64(Backend.NATIVE),
     WATCHOS_SIMULATOR_ARM64(Backend.NATIVE),
+    MINGW_X64(Backend.NATIVE),
 }
 
 internal enum class Backend(val runtimeSource: String) {
