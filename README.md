@@ -14,7 +14,7 @@ See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets 
 - Stable Kotlin 2.3, 2.4, and 2.5 releases on Unix hosts.
 - JDK 25 (JDK 17 works for JVM-only runs).
 - Android host tests: Android SDK (`com.android.kotlin.multiplatform.library`; AGP 9.5 requires Gradle 9.6+, AGP 8.13 requires Gradle < 9.6). No emulator or device required.
-- `linuxX64`: Linux x86-64.
+- `linuxX64` requires a Linux x86-64 host.
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
 - `iosSimulatorArm64`: Apple Silicon, Xcode, an iOS simulator runtime, and a simulator device (does not need to be booted).
 
@@ -97,7 +97,7 @@ kotlin.sourceSets.configureEach {
 
 ### Linux x86-64
 
-On a Linux x86-64 host, select the `linuxX64` target by name:
+On Linux x86-64, pass `-Pkomutant.targets=linuxX64` to select this target by name.
 
 ```sh
 ./gradlew planMutant -Pkomutant.targets=linuxX64
