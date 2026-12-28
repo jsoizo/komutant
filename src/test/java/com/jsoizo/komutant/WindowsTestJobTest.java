@@ -73,10 +73,14 @@ class WindowsTestJobTest {
             }
             Path marker = Path.of(args[1]);
             var command = new ArrayList<String>();
-            command.add(Path.of(System.getProperty("java.home"), "bin", "java.exe").toString());
+            command.add(ProcessHandle.current().info().command().orElseThrow());
             command.addAll(probeArguments("hold", marker));
             Process child = new ProcessBuilder(command).inheritIO().start();
             Files.writeString(marker, Long.toString(child.pid()));
+            if (args[0].equals("spawnAndHold")) {
+                System.out.println(child.pid());
+                child.waitFor();
+            }
         }
     }
 }

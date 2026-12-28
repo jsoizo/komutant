@@ -87,7 +87,7 @@ class GradleInvocationTest {
             )
         }
 
-        val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), MutationFilters(), daemonEnabled = false)
+        val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), MutationFilters(), daemonEnabled = false, windows = false)
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("jvm", "jvmTest")))
 
         assertEquals(
@@ -101,7 +101,7 @@ class GradleInvocationTest {
         val gradleHome = File("Gradle home")
         val root = ProjectBuilder.builder().build()
         val rootDir = root.rootDir
-        val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/komutant"), MutationFilters(), daemonEnabled = true)
+        val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/komutant"), MutationFilters(), daemonEnabled = true, windows = false)
 
         val native = assertIs<GradleCommand.Cli>(
             invocation.commandFor(MutationTarget.Native("host", MutationPlatform.MACOS_ARM64, "hostTest")),
@@ -123,9 +123,19 @@ class GradleInvocationTest {
     }
 
     @Test
+    fun avoidsTheGradleScriptOnWindowsEvenWhenTheDaemonIsDisabled() {
+        val root = ProjectBuilder.builder().build()
+        val invocation = GradleInvocation(
+            File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = false, windows = true,
+        )
+
+        assertIs<GradleCommand.Tooling>(invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")))
+    }
+
+    @Test
     fun usesTheCommandLineForJvmTargetsWhenTheDaemonIsDisabled() {
         val root = ProjectBuilder.builder().build()
-        val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = false)
+        val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = false, windows = false)
 
         assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")))
     }

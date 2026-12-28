@@ -25,6 +25,7 @@ internal class GradleInvocation(
     output: File,
     filters: MutationFilters,
     private val daemonEnabled: Boolean,
+    private val windows: Boolean = runsOnWindows,
 ) {
     private val rootDir = project.rootDir
     private val workerPath = project.path
@@ -60,9 +61,9 @@ internal class GradleInvocation(
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
         val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" + target.workerArguments +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
-        val windowsNative = target.platform == MutationPlatform.MINGW_X64
-        // Keep Windows paths and the filters JSON out of the Java launcher's command line.
-        return if (windowsNative || (target.platform.backend == Backend.JVM && daemonEnabled)) {
+        // A command line for gradle.bat would lose the quotes of the filters JSON
+        return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
+            val windowsNative = target.platform == MutationPlatform.MINGW_X64
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, windowsNative)
         } else {
             GradleCommand.Cli(

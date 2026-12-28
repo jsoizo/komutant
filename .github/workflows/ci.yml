@@ -131,8 +131,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Check Job Object isolation and publish the plugins locally
-        run: .\gradlew.bat :test --tests com.jsoizo.komutant.WindowsTestJobTest publishLocalPlugins
+      - name: Check test process cleanup and publish the plugins locally
+        run: .\gradlew.bat :test --tests com.jsoizo.komutant.WindowsTestJobTest --tests com.jsoizo.komutant.TestProcessesTest publishLocalPlugins
+
+      - name: Check the JVM sample
+        run: .\gradlew.bat checkSample '-Pkomutant.targets=jvm'
 
       - name: Check Windows mutation testing as a standard user
         run: .\.github\workflows\windows-native.ps1
@@ -143,7 +146,8 @@ jobs:
         with:
           name: windows-native-logs
           path: |
-            build/test-results/test/TEST-com.jsoizo.komutant.WindowsTestJobTest.xml
+            build/test-results/test/TEST-*.xml
+            samples/kmp/build/komutant/report.json
             ${{ runner.temp }}/komutant-standard-user/*.log
             ${{ runner.temp }}/komutant-standard-user/*/samples/kmp/build/komutant/report.json
             ${{ runner.temp }}/komutant-standard-user/*/samples/kmp/build/komutant/**/mingwX64/*.log

@@ -122,7 +122,8 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         group = "verification"
         description = "Publish both plugins locally and run the $name sample."
         dependsOn("publishLocalPlugins")
-        commandLine(gradle.gradleHomeDir!!.resolve("bin/gradle"), "-p", directory, "testMutant")
+        val launcher = if (System.getProperty("os.name").startsWith("Windows")) "gradle.bat" else "gradle"
+        commandLine(gradle.gradleHomeDir!!.resolve("bin/$launcher"), "-p", directory, "testMutant")
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
             "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",
