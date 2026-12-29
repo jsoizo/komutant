@@ -2,7 +2,7 @@
 
 A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
-See [mutation operators](docs/mutations.md#operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
+See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
 ## Requirements
 
@@ -192,22 +192,22 @@ komutant {
 | `-Pkomutant.diffBase=<ref>` | Mutate only entire Kotlin files added or modified since the merge base with `<ref>`, including uncommitted and untracked files. Fails if history to the merge base is missing; in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
 | `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
-| `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout for both mutant phases (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
+| `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout before and after reaching the mutation (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
 
 ## Reports
 
-`report.html` lists each mutation with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json).
+`report.html` lists each mutant with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json).
 
 | Status | Meaning |
 | --- | --- |
 | `KILLED` | At least one test failed, or the test process crashed after reaching the mutation. |
 | `SURVIVED` | All tests passed. |
-| `NO_COVERAGE` | The baseline never reached a state where the mutation could change behavior. |
+| `NO_COVERAGE` | The baseline never reached a state where the mutation could change behavior. This is reachability, not line coverage; see [reached mutants](docs/mutations.md#reached-mutants). |
 | `TIMEOUT` | Exceeded the time limit after reaching the mutation (counts as detection). |
-| `ERROR` | Baseline failed, Gradle failed outside tests, mutation sites changed, or run data was invalid. See `build/komutant/<target>/`. |
+| `ERROR` | Baseline failed, Gradle failed outside tests, the mutant list changed, or run data was invalid. See `build/komutant/<target>/`. |
 | `ABSENT` | Not present in this target's manifest (`report.html` only). |
 
-The task fails if either baseline fails or any mutation ends in `ERROR`. See [docs/mutations.md](docs/mutations.md#how-mutants-are-tested) for execution flow and [status precedence](docs/mutations.md#status).
+The task fails if either baseline fails or any mutant ends in `ERROR`. See [docs/mutations.md](docs/mutations.md#how-mutants-are-tested) for execution flow and [status precedence](docs/mutations.md#status).
 
 ## Samples
 

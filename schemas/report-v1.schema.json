@@ -173,7 +173,7 @@
           "minimum": 1
         },
         "mutatorName": {
-          "description": "Operator category. Later releases can add names without changing schemaVersion.",
+          "description": "Mutation operator category of the mutant. Later releases can add names without changing schemaVersion.",
           "type": "string",
           "examples": ["EqualityOperator", "LogicalOperator"]
         },
