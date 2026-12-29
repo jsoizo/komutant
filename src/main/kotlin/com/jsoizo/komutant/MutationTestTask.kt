@@ -50,6 +50,7 @@ internal fun AbstractTestTask.configureMutationTest(
         }
         is KotlinJsTest -> {
             this.environment.putAll(environment)
+            checkRunnerExit()
             configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
                 stopTestProcesses(files.hits)
             }
