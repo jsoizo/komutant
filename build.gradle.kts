@@ -84,6 +84,14 @@ publishing {
 }
 
 if (isSnapshot) {
+    val publishPlugin = "publishPluginMavenPublicationToMavenCentralRepository"
+    val publishMarker = "publishKotlinMutationPluginMarkerMavenPublicationToMavenCentralRepository"
+    tasks.matching { it.name == publishPlugin || it.name == publishMarker }.configureEach {
+        mustRunAfter(":compiler:publishToMavenCentral")
+    }
+    tasks.matching { it.name == publishMarker }.configureEach {
+        mustRunAfter(publishPlugin)
+    }
     tasks.register("publishToMavenCentral") {
         group = "publishing"
         description = "Publish the plugin snapshot to Maven Central."

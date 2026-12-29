@@ -63,8 +63,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Validate and verify local publication
+        run: ./gradlew validatePlugins publishLocalPlugins --no-configuration-cache
+
       - name: Publish snapshot
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-        run: ./gradlew publishToMavenCentral --no-configuration-cache
+        run: |
+          : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Set MAVEN_CENTRAL_USERNAME in the maven-central environment}"
+          : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Set MAVEN_CENTRAL_PASSWORD in the maven-central environment}"
+          ./gradlew :compiler:publishToMavenCentral --no-configuration-cache
+          ./gradlew :publishToMavenCentral --no-configuration-cache
