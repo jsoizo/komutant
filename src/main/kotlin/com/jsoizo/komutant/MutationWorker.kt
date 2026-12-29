@@ -13,8 +13,7 @@ import org.gradle.api.tasks.testing.AbstractTestTask
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.targets.js.ir.DefaultIncrementalSyncTask
 import org.jetbrains.kotlin.gradle.targets.js.npm.LockStoreTask
-import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
-import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+import org.jetbrains.kotlin.gradle.tasks.BaseKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import java.io.File
 import java.nio.file.Files
@@ -97,14 +96,11 @@ private fun Project.configureMutationCompilation(
     // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and
     // serialization copies code into generated functions, so both must run after the mutants are embedded.
     when (mutationTarget.platform.backend) {
-        Backend.JVM -> tasks.named(compilation.compileKotlinTaskName, KotlinJvmCompile::class.java).configure { task ->
+        Backend.JVM, Backend.JS -> tasks.named(compilation.compileKotlinTaskName, BaseKotlinCompile::class.java).configure { task ->
             task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
         }
         Backend.NATIVE -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
-        }
-        Backend.JS -> tasks.named(compilation.compileKotlinTaskName, Kotlin2JsCompile::class.java).configure { task ->
-            task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
         }
     }
     checkMutatedCodeStaysIn(work, compilation.compileTaskProvider)
@@ -159,9 +155,8 @@ private fun Project.checkMutatedCodeStaysIn(work: File, compileTask: TaskProvide
 }
 
 private fun Task.codeOutput(): File? = when (this) {
-    is KotlinJvmCompile -> destinationDirectory.get().asFile
+    is BaseKotlinCompile -> destinationDirectory.get().asFile
     is KotlinNativeCompile -> outputFile.get()
-    is Kotlin2JsCompile -> destinationDirectory.get().asFile
     is DefaultIncrementalSyncTask -> destinationDirectory.get()
     is AbstractArchiveTask -> archiveFile.get().asFile
     else -> null
