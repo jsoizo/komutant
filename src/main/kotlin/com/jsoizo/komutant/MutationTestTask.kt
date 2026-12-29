@@ -49,6 +49,7 @@ internal fun AbstractTestTask.configureMutationTest(
             configureNativeMutationTest(environment, files.hits, failFast, failureRecorder, windowsJob)
         }
         is KotlinJsTest -> {
+            ignoreRunFailures = false
             this.environment.putAll(environment)
             checkRunnerExit()
             configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
