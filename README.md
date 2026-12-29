@@ -96,33 +96,18 @@ kotlin.sourceSets.configureEach {
 
 `check` and `allTests` are unaffected. `com.android.library` with `androidTarget()` and emulator/device tests are not supported.
 
-### Linux x86-64
-
-On Linux x86-64, pass `-Pkomutant.targets=linuxX64` to select this target by name.
-
-```sh
-./gradlew planMutant -Pkomutant.targets=linuxX64
-./gradlew testMutant -Pkomutant.targets=linuxX64
-```
-
-Use `platforms.add(MutationPlatform.LINUX_X64)` in the `komutant` block to select Linux x86-64 targets by platform, including targets with custom names.
-
 ### Windows x64
 
-Declare `mingwX64()` in the `kotlin` block and run these commands in PowerShell.
+Run in PowerShell:
 
 ```powershell
 .\gradlew.bat planMutant '-Pkomutant.targets=mingwX64'
 .\gradlew.bat testMutant '-Pkomutant.targets=mingwX64'
 ```
 
-The mutation test worker uses a Gradle daemon, even with `org.gradle.daemon=false`. You can run both tasks with a standard Windows user account.
-
-For `mingwX64`, the paths of `TEMP` and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After you change `TEMP`, run `.\gradlew.bat --stop`, because running daemons keep the old path.
+For `mingwX64`, the paths of `TEMP`, `TMP`, and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After changing `TEMP` or `TMP`, run `.\gradlew.bat --stop` because on Windows mutation workers use a Gradle daemon even with `org.gradle.daemon=false`, so running daemons keep the old path.
 
 ### Apple simulators
-
-Install the runtime for the target you want to test.
 
 | Target | Install the runtime |
 | --- | --- |
@@ -139,7 +124,7 @@ Pass the target name to run one simulator at a time:
 ./gradlew testMutant -Pkomutant.targets=tvosSimulatorArm64
 ```
 
-If the project declares a simulator target whose runtime is unavailable, select just the targets you can run with `-Pkomutant.targets` or `platforms`.
+Because `testMutant` runs every declared simulator target on macOS by default, it fails if one lacks a runtime unless you restrict selection with `-Pkomutant.targets` or `platforms`.
 
 ## Configuration
 
