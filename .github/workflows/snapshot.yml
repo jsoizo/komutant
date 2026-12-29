@@ -1,7 +1,11 @@
 name: Publish Snapshot
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
     branches:
       - main
 
@@ -16,6 +20,11 @@ concurrency:
 jobs:
   check-version:
     name: Check version is a SNAPSHOT
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     outputs:
       is-snapshot: ${{ steps.version.outputs.is-snapshot }}
@@ -24,6 +33,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Check mutation version
@@ -52,6 +62,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Set up JDK
@@ -68,10 +79,17 @@ jobs:
 
       - name: Publish snapshot
         env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: |
           : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Set MAVEN_CENTRAL_USERNAME in the maven-central environment}"
           : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Set MAVEN_CENTRAL_PASSWORD in the maven-central environment}"
+          current_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')
+          if [[ "$current_sha" != "$TESTED_SHA" ]]; then
+            echo "::notice::Skipping snapshot publication because main advanced from $TESTED_SHA to $current_sha"
+            exit 0
+          fi
           ./gradlew :compiler:publishToMavenCentral --no-configuration-cache
           ./gradlew :publishToMavenCentral --no-configuration-cache
