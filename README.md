@@ -129,6 +129,25 @@ Komutant runs only the Node.js task when the target also has browser tests.
 ./gradlew testMutant -Pkomutant.targets=js
 ```
 
+### Wasmtime
+
+On Linux or macOS with Kotlin 2.5, configure `wasmtime()` for your Kotlin/Wasm WASI target. The Kotlin Gradle plugin downloads Wasmtime by default.
+
+```kotlin
+@OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+kotlin {
+    wasmWasi { wasmtime() }
+    sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
+}
+```
+
+Use `MutationPlatform.WASM_WASI` to select these targets by platform. The default test task is `wasmWasiWasmtimeTest`. For a custom target name, pass the name you declared in the `kotlin` block.
+
+```sh
+./gradlew planMutant -Pkomutant.targets=wasmWasi
+./gradlew testMutant -Pkomutant.targets=wasmWasi
+```
+
 ### Android host tests
 
 For modules applying `com.android.kotlin.multiplatform.library`, opt in to run `commonTest` and `androidHostTest` on the host JVM and add host-only dependencies inside `configureEach`:

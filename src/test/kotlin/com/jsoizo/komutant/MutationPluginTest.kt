@@ -3,6 +3,7 @@ package com.jsoizo.komutant
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -61,6 +62,24 @@ class MutationPluginTest {
         val registeredTasks = project.tasks.names.toSet()
 
         assertEquals(emptyList(), mutationTargets(project))
+        assertEquals(registeredTasks, project.tasks.names)
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    @Suppress("DEPRECATION")
+    @Test
+    fun selectsWasmtimeTestsForCustomWasiTargets() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            wasmWasi("guest") { wasmtime() }
+            wasmWasi("nodeGuest") { nodejs() }
+        }
+        val registeredTasks = project.tasks.names.toSet()
+        val expected = if (runsOnWindows) emptyList() else listOf(
+            MutationTarget.Web("guest", MutationPlatform.WASM_WASI, "guestWasmtimeTest"),
+        )
+
+        assertEquals(expected, mutationTargets(project))
         assertEquals(registeredTasks, project.tasks.names)
     }
 

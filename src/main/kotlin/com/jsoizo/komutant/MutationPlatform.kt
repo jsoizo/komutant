@@ -16,6 +16,7 @@ enum class MutationPlatform(
     WATCHOS_SIMULATOR_ARM64(Backend.NATIVE),
     MINGW_X64(Backend.NATIVE, "mingw.kt"),
     JS(Backend.JS),
+    WASM_WASI(Backend.JS, "wasmWasi.kt"),
 }
 
 internal enum class Backend(val runtimeSource: String) {

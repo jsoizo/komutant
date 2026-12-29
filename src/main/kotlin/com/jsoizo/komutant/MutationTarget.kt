@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.js.KotlinWasmTargetType
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
@@ -112,6 +113,11 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
                     else -> continue
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")
+            }
+            supportsWeb && target is KotlinJsIrTarget && target.wasmTargetType == KotlinWasmTargetType.WASI -> {
+                val testTask = "${target.name}WasmtimeTest"
+                if (testTask !in project.tasks.withType(KotlinJsTest::class.java).names) continue
+                MutationTarget.Web(target.name, MutationPlatform.WASM_WASI, testTask)
             }
             supportsWeb && target is KotlinJsIrTarget -> project.webMutationTarget(target) ?: continue
             // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
