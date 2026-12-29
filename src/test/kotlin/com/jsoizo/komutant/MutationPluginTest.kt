@@ -84,6 +84,15 @@ class MutationPluginTest {
     }
 
     @Test
+    fun rejectsHitDirectoriesThatWouldPreopenAnotherDirectoryInWasmtime() {
+        val hits = "/tmp/build::other/hits"
+        val error = assertFailsWith<GradleException> {
+            wasmtimeOptions(mapOf(HITS_ENV to hits, ACTIVE_ID_ENV to "0"))
+        }
+        assertTrue(error.message.orEmpty().contains(hits))
+    }
+
+    @Test
     fun collectsSourceFilePatterns() {
         val extension = multiplatformProject().extensions.getByType(MutationExtension::class.java)
 

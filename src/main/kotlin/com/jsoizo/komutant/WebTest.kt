@@ -8,6 +8,18 @@ import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
 private const val FIRST_WASI_PREOPEN = 3
 
+internal fun wasmtimeOptions(environment: Map<String, String>): List<String> {
+    val hits = environment.getValue(HITS_ENV)
+    if ("::" in hits) {
+        throw GradleException("Wasmtime cannot mount '$hits'. Use a build path without the '::' separator.")
+    }
+    return listOf(
+        "--dir", "$hits::/komutant-hits",
+        "--env", "$ACTIVE_ID_ENV=${environment.getValue(ACTIVE_ID_ENV)}",
+        "--env", "$HITS_ENV=$FIRST_WASI_PREOPEN",
+    )
+}
+
 internal fun KotlinJsTest.configureWebMutationRunner(wasmtimeEnvironment: Map<String, String>?) {
     doFirst {
         val original = testFramework ?: throw GradleException("Missing Kotlin test framework on $path.")
@@ -31,14 +43,7 @@ private class MutationTestFramework(
         val spec = original.createTestExecutionSpec(task, launchOpts, nodeJsArgs, debug) as? TCServiceMessagesTestExecutionSpec
             ?: throw GradleException("Unsupported Kotlin test execution specification on ${task.path}.")
         val processArgs = wasmtimeEnvironment?.let { environment ->
-            val hits = environment.getValue(HITS_ENV)
-            val activeId = environment.getValue(ACTIVE_ID_ENV)
-            val options = listOf(
-                "--dir", "$hits::/komutant-hits",
-                "--env", "$ACTIVE_ID_ENV=$activeId",
-                "--env", "$HITS_ENV=$FIRST_WASI_PREOPEN",
-            )
-            options + withWasiArgvPlaceholder(task, spec.processArgs)
+            wasmtimeOptions(environment) + withWasiArgvPlaceholder(task, spec.processArgs)
         } ?: spec.processArgs
 
         return TCServiceMessagesTestExecutionSpec(
