@@ -1,0 +1,70 @@
+name: Publish Snapshot
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Serialize uploads so a newer push never interleaves with, or cancels, a half-finished one
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check version is a SNAPSHOT
+    runs-on: ubuntu-24.04
+    outputs:
+      is-snapshot: ${{ steps.version.outputs.is-snapshot }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check mutation version
+        id: version
+        run: |
+          version=$(sed -nE 's/^mutation = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          if [[ -z "$version" ]]; then
+            echo "::error::Could not extract mutation version from gradle/libs.versions.toml"
+            exit 1
+          fi
+          echo "version=$version"
+          case "$version" in
+            *-SNAPSHOT) echo "is-snapshot=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "is-snapshot=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  publish-snapshot:
+    name: Publish snapshot to Maven Central
+    needs: check-version
+    if: needs.check-version.outputs.is-snapshot == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: maven-central
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Publish snapshot
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: ./gradlew publishToMavenCentral --no-configuration-cache
