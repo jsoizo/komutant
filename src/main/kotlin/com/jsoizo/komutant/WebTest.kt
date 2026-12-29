@@ -24,14 +24,13 @@ private class ExitCheckingFramework(
     ): TCServiceMessagesTestExecutionSpec {
         val spec = original.createTestExecutionSpec(task, launchOpts, nodeJsArgs, debug) as? TCServiceMessagesTestExecutionSpec
             ?: throw GradleException("Unsupported Kotlin test execution specification on ${task.path}.")
-        if (spec.checkExitCode) return spec
-
         return TCServiceMessagesTestExecutionSpec(
             processLaunchOptions = launchOpts,
             processArgs = spec.processArgs,
             checkExitCode = true,
             clientSettings = spec.clientSettings,
-            dryRunArgs = spec.dryRunArgs,
+            // Kotlin's dry run loads the mutated module before runner failures can be recorded.
+            dryRunArgs = null,
         )
     }
 }
