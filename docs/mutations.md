@@ -4,7 +4,7 @@ This document specifies the mutants Komutant creates, their runtime behavior, an
 
 ## Mutation operators at a glance
 
-All 14 mutation operators run unless you [select mutation operators](../README.md#configuration). In build scripts, use enum constants such as `MutationOperator.BOOLEAN_LITERAL` for `boolean-literal`. Reports record a `mutatorName` for each mutant, the mutation operator (mutator) category. This is a reporting label and does not map one-to-one to the mutation operator IDs in this table.
+All 14 mutation operators run unless you [select mutation operators](../README.md#configuration). In build scripts, use enum constants such as `MutationOperator.BOOLEAN_LITERAL` for `boolean-literal`. Reports record a `mutatorName` for each mutant, the mutation operator category. This is a reporting label and does not map one-to-one to the mutation operator IDs in this table.
 
 | Mutation operator | Code | Change | `mutatorName` in reports |
 | --- | --- | --- | --- |

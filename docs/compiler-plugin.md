@@ -23,4 +23,4 @@ Pass absolute paths in the compiler options:
 
 Set `KOMUTANT_HITS` to an existing writable directory (use a fresh directory for each run). Without it, tests fail when they reach a mutation. Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant.
 
-Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator (mutator) name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
+Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
