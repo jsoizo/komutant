@@ -11,9 +11,13 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.testing.AbstractTestTask
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.targets.js.ir.DefaultIncrementalSyncTask
+import org.jetbrains.kotlin.gradle.targets.js.npm.LockStoreTask
+import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import java.io.File
+import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
@@ -30,6 +34,9 @@ private fun configureMutationTasks(project: Project, buildRoot: File, work: File
     val targetName = project.property(TARGET_PROPERTY)
     val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
     val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
+    if (mutationTarget is MutationTarget.Web) {
+        project.isolateNodeOutputs(work)
+    }
     val files = MutationFiles(work, mutationTarget.name)
     val invocation = InvocationFiles(File(project.providers.gradleProperty(INVOCATION_DIR_PROPERTY).get()))
     daemonPidFile(invocation.hits).writeText(ProcessHandle.current().pid().toString())
@@ -96,8 +103,29 @@ private fun Project.configureMutationCompilation(
         Backend.NATIVE -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
         }
+        Backend.JS -> tasks.named(compilation.compileKotlinTaskName, Kotlin2JsCompile::class.java).configure { task ->
+            task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
+        }
     }
     checkMutatedCodeStaysIn(work, compilation.compileTaskProvider)
+}
+
+private fun Project.isolateNodeOutputs(work: File) {
+    if (this != rootProject) rootProject.layout.buildDirectory.set(work.resolve("root"))
+    rootProject.tasks.withType(LockStoreTask::class.java).configureEach { task ->
+        val originalLock = task.outputDirectory.file(task.fileName).get().asFile
+        val lockDirectory = work.resolve("node-locks/${task.name}")
+        task.outputDirectory.set(lockDirectory)
+        task.inputs.files(originalLock)
+        task.doFirst {
+            val workerLock = lockDirectory.resolve(task.fileName.get())
+            if (originalLock.isFile) {
+                originalLock.copyTo(workerLock, overwrite = true)
+            } else {
+                Files.deleteIfExists(workerLock.toPath())
+            }
+        }
+    }
 }
 
 /** Modules that depend on [project] compile against mutated code, so their output must not reach their normal build directory. */
@@ -133,6 +161,8 @@ private fun Project.checkMutatedCodeStaysIn(work: File, compileTask: TaskProvide
 private fun Task.codeOutput(): File? = when (this) {
     is KotlinJvmCompile -> destinationDirectory.get().asFile
     is KotlinNativeCompile -> outputFile.get()
+    is Kotlin2JsCompile -> destinationDirectory.get().asFile
+    is DefaultIncrementalSyncTask -> destinationDirectory.get()
     is AbstractArchiveTask -> archiveFile.get().asFile
     else -> null
 }

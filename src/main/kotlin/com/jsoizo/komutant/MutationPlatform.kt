@@ -15,9 +15,11 @@ enum class MutationPlatform(
     TVOS_SIMULATOR_ARM64(Backend.NATIVE),
     WATCHOS_SIMULATOR_ARM64(Backend.NATIVE),
     MINGW_X64(Backend.NATIVE, "mingw.kt"),
+    JS(Backend.JS),
 }
 
 internal enum class Backend(val runtimeSource: String) {
     JVM("jvm.kt"),
     NATIVE("native.kt"),
+    JS("node.kt"),
 }

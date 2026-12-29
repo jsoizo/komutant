@@ -42,6 +42,29 @@ class MutationPluginTest {
     }
 
     @Test
+    fun selectsOnlyNodeForJsWithBrowserTests() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).js("scripts") {
+            browser()
+            nodejs()
+        }
+        val expected = if (runsOnWindows) emptyList() else listOf(
+            MutationTarget.Web("scripts", MutationPlatform.JS, "scriptsNodeTest"),
+        )
+        assertEquals(expected, mutationTargets(project))
+    }
+
+    @Test
+    fun ignoresBrowserOnlyTargetsWithoutAddingRunners() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).js { browser() }
+        val registeredTasks = project.tasks.names.toSet()
+
+        assertEquals(emptyList(), mutationTargets(project))
+        assertEquals(registeredTasks, project.tasks.names)
+    }
+
+    @Test
     fun collectsSourceFilePatterns() {
         val extension = multiplatformProject().extensions.getByType(MutationExtension::class.java)
 

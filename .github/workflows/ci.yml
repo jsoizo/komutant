@@ -99,6 +99,34 @@ jobs:
           gradle planMutant -Psample.androidFirst
           gradle planMutant -Psample.androidFirst -Psample.existingHostTests
 
+      - name: Check mutation testing in the web sample
+        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        shell: bash
+        run: |
+          plan_log="$RUNNER_TEMP/komutant-web-plan.log"
+          gradle -p samples/web planMutant --console=plain | tee "$plan_log"
+          targets=(
+            js
+          )
+          for target in "${targets[@]}"; do
+            grep -Fx "$target: 3 mutants to run, 1 without coverage" "$plan_log"
+          done
+
+          gradle -p samples/web testMutant -Pkomutant.timeoutSeconds=15
+          jq -e --arg targets "${targets[*]}" '
+            .complete and
+            (.targets | keys == ($targets | split(" ") | sort)) and
+            all(.targets[];
+              .baseline.status == "PASSED" and
+              .finalBaseline.status == "PASSED" and
+              (.mutants | length == 4 and (map({key: .original, value: .status}) | from_entries) == {
+                "temperature < 0": "KILLED",
+                "quantity < 10": "SURVIVED",
+                "attempts < 3": "NO_COVERAGE",
+                "remaining < 0": "TIMEOUT"
+              })
+            )' samples/web/build/komutant/report.json
+
       - name: Check multi-project Gradle integration
         if: matrix.java == 17
         run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}

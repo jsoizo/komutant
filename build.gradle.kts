@@ -29,7 +29,7 @@ gradlePlugin {
             implementationClass = "com.jsoizo.komutant.MutationPlugin"
             tags.set(listOf("kotlin", "multiplatform", "mutation-testing"))
             displayName = "Komutant"
-            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, Linux x86-64, Windows x64, macOS Arm64, and iOS, tvOS, and watchOS simulators."
+            description = "Run mutation testing for Kotlin Multiplatform and Kotlin/JVM projects on JVM, Android host tests, Kotlin/JS on Node.js, Linux x86-64, Windows x64, macOS Arm64, and iOS, tvOS, and watchOS simulators."
             compatibility {
                 features {
                     configurationCache = false

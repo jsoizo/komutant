@@ -133,6 +133,23 @@ class GradleInvocationTest {
     }
 
     @Test
+    fun disablesBothWebKlibIncrementalCompilationModes() {
+        val project = ProjectBuilder.builder().build()
+        val properties = listOf("kotlin.incremental.js", "kotlin.incremental.js.klib")
+        project.gradle.startParameter.projectProperties = properties.associateWith { "true" }
+        val invocation = GradleInvocation(
+            File("Gradle home"), project, project.rootDir.resolve("build"), MutationFilters(), daemonEnabled = true, windows = false,
+        )
+        val command = assertIs<GradleCommand.Cli>(
+            invocation.commandFor(MutationTarget.Web("web", MutationPlatform.JS, "webNodeTest")),
+        )
+
+        for (property in properties) {
+            assertEquals("-P$property=false", command.command.last { it.startsWith("-P$property=") })
+        }
+    }
+
+    @Test
     fun usesTheCommandLineForJvmTargetsWhenTheDaemonIsDisabled() {
         val root = ProjectBuilder.builder().build()
         val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = false, windows = false)
