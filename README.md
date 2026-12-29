@@ -2,6 +2,8 @@
 
 A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Kotlin/JS on Node.js, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
+For Kotlin/Wasm WASI targets, `testMutant` runs the tests with [Wasmtime](#wasmtime).
+
 See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
 ## Requirements
