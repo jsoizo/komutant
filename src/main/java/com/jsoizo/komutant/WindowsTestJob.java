@@ -100,9 +100,9 @@ public final class WindowsTestJob implements AutoCloseable {
     /** The Java launcher reads its class path, and the JVM loads native libraries, in the system code page. */
     private static void requireLoadablePaths() throws IOException {
         Charset codePage = Charset.forName(System.getProperty("sun.jnu.encoding"));
-        requireEncodable(System.getProperty("java.io.tmpdir"), codePage, "Set TEMP and TMP to an ASCII path, then stop the running daemons with gradlew --stop.");
+        requireEncodable(System.getProperty("java.io.tmpdir"), codePage, "Set TEMP and TMP to a path supported by that code page, then stop the running daemons with gradlew --stop.");
         for (String entry : classpath()) {
-            requireEncodable(entry, codePage, "Use an ASCII path for the Gradle user home.");
+            requireEncodable(entry, codePage, "Use a Gradle user home path supported by that code page.");
         }
     }
 
