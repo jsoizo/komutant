@@ -1,4 +1,5 @@
 import com.jsoizo.komutant.MutationOperator
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -13,7 +14,9 @@ repositories {
     mavenCentral()
 }
 
+@OptIn(ExperimentalWasmDsl::class)
 kotlin {
+    wasmJs { nodejs() }
     js { nodejs() }
 
     sourceSets {

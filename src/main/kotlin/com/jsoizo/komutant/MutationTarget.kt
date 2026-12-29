@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.js.KotlinWasmTargetType
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
@@ -124,8 +125,13 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
 }
 
 private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
-    if (target.wasmTargetType != null || !target.isNodejsConfigured) return null
+    if (!target.isNodejsConfigured) return null
+    val platform = when (target.wasmTargetType) {
+        null -> MutationPlatform.JS
+        KotlinWasmTargetType.JS -> MutationPlatform.WASM_JS
+        KotlinWasmTargetType.WASI -> return null
+    }
     val testTask = "${target.name}NodeTest"
     if (testTask !in tasks.withType(KotlinJsTest::class.java).names) return null
-    return MutationTarget.Web(target.name, MutationPlatform.JS, testTask)
+    return MutationTarget.Web(target.name, platform, testTask)
 }

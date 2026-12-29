@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package com.jsoizo.komutant.runtime
 
 internal fun environment(name: String): String? = js("process.env[name] == null ? null : process.env[name]")
