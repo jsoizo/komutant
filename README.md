@@ -61,7 +61,7 @@ Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
 ### SNAPSHOT builds
 
-On each push to `main`, when the `mutation` version in `gradle/libs.versions.toml` ends with `-SNAPSHOT`, the plugins are published to [Sonatype Central Portal Snapshots](https://central.sonatype.com/repository/maven-snapshots/). Snapshots are unstable and may change at any time.
+After CI succeeds for a push to `main`, when the `mutation` version in `gradle/libs.versions.toml` ends with `-SNAPSHOT`, the plugins are published to [Sonatype Central Portal Snapshots](https://central.sonatype.com/repository/maven-snapshots/), unless `main` has advanced since that CI run. Snapshots are unstable and may change at any time.
 
 Add the snapshot repository to `pluginManagement.repositories` for the Gradle plugin and to the module repositories for the compiler plugin, then apply the `-SNAPSHOT` version:
 
