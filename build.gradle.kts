@@ -10,6 +10,7 @@ plugins {
 
 group = "com.jsoizo"
 version = libs.versions.mutation.get()
+val isSnapshot = version.toString().endsWith("-SNAPSHOT")
 
 repositories { mavenCentral() }
 
@@ -42,6 +43,8 @@ gradlePlugin {
 publishing {
     publications.withType<MavenPublication>().configureEach {
         pom {
+            name.set("Komutant")
+            description.set("Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects.")
             url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {
@@ -49,14 +52,50 @@ publishing {
                     url.set("https://opensource.org/license/mit")
                 }
             }
+            developers {
+                developer {
+                    id.set("jsoizo")
+                    name.set("Jun Sekine")
+                    url.set("https://github.com/jsoizo")
+                }
+            }
+            scm {
+                url.set("https://github.com/jsoizo/komutant")
+                connection.set("scm:git:https://github.com/jsoizo/komutant.git")
+                developerConnection.set("scm:git:ssh://git@github.com/jsoizo/komutant.git")
+            }
         }
     }
 
     repositories {
+        if (isSnapshot) {
+            // The Gradle Plugin Portal does not accept SNAPSHOT versions
+            maven {
+                name = "mavenCentral"
+                url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+                credentials(PasswordCredentials::class)
+            }
+        }
         maven {
             name = "sample"
             url = uri(layout.buildDirectory.dir("repo"))
         }
+    }
+}
+
+if (isSnapshot) {
+    val publishPlugin = "publishPluginMavenPublicationToMavenCentralRepository"
+    val publishMarker = "publishKotlinMutationPluginMarkerMavenPublicationToMavenCentralRepository"
+    tasks.matching { it.name == publishPlugin || it.name == publishMarker }.configureEach {
+        mustRunAfter(":compiler:publishToMavenCentral")
+    }
+    tasks.matching { it.name == publishMarker }.configureEach {
+        mustRunAfter(publishPlugin)
+    }
+    tasks.register("publishToMavenCentral") {
+        group = "publishing"
+        description = "Publish the plugin snapshot to Maven Central."
+        dependsOn("publishAllPublicationsToMavenCentralRepository")
     }
 }
 

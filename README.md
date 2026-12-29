@@ -59,6 +59,40 @@ Preview the run with `planMutant`, then run `testMutant`:
 
 Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
+### SNAPSHOT builds
+
+On each push to `main`, when the `mutation` version in `gradle/libs.versions.toml` ends with `-SNAPSHOT`, the plugins are published to [Sonatype Central Portal Snapshots](https://central.sonatype.com/repository/maven-snapshots/). Snapshots are unstable and may change at any time.
+
+Add the snapshot repository to `pluginManagement.repositories` for the Gradle plugin and to the module repositories for the compiler plugin, then apply the `-SNAPSHOT` version:
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        maven("https://central.sonatype.com/repository/maven-snapshots/") {
+            mavenContent { snapshotsOnly() }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+```
+
+```kotlin
+// build.gradle.kts
+plugins {
+    kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
+    id("com.jsoizo.komutant") version "0.1.0-SNAPSHOT"
+}
+
+repositories {
+    mavenCentral()
+    maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        mavenContent { snapshotsOnly() }
+    }
+}
+```
+
 ## Platforms
 
 By default, `planMutant` and `testMutant` run every supported target that can execute on the current host. Restrict them with `platforms` in `build.gradle.kts`, or override for a single run with `-Pkomutant.targets=<names>`:
