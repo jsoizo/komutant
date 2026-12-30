@@ -103,7 +103,6 @@ jobs:
           gradle planMutant -Psample.androidFirst
           gradle planMutant -Psample.androidFirst -Psample.existingHostTests
 
-      # Pull requests can read caches saved on main, but caches they save are not shared
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
