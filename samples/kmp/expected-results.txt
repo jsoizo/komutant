@@ -1,5 +1,7 @@
 jvm src/commonMain/kotlin/Boarding.kt:10:55 KILLED false → true
+jvm src/commonMain/kotlin/Boarding.kt:10:73 KILLED member || guest → true
 jvm src/commonMain/kotlin/Boarding.kt:10:73 NO_COVERAGE member || guest → guest
+jvm src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → false
 jvm src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → member
 jvm src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 + seat → (row - 1) * 6 - seat
 jvm src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 → (row - 1) / 6
@@ -13,9 +15,13 @@ jvm src/commonMain/kotlin/Boarding.kt:5:5 KILLED names.forEach { order.add(it) }
 jvm src/commonMain/kotlin/Boarding.kt:6:5 SURVIVED order.sort() → Unit
 jvm src/commonMain/kotlin/Conditions.kt:3:54 KILLED hasPriority → false
 jvm src/commonMain/kotlin/Conditions.kt:3:54 NO_COVERAGE hasPriority → true
+jvm src/commonMain/kotlin/Conditions.kt:5:67 KILLED hasTicket && hasPassport → false
 jvm src/commonMain/kotlin/Conditions.kt:5:67 NO_COVERAGE hasTicket && hasPassport → hasPassport
 jvm src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → hasTicket
+jvm src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → true
 jvm src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → origin != destination
+jvm src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → true
+jvm src/commonMain/kotlin/Conditions.kt:7:65 SURVIVED origin == destination → false
 jvm src/commonMain/kotlin/Conditions.kt:9:44 KILLED gate == null → true
 jvm src/commonMain/kotlin/Logic.kt:17:12 KILLED index < limit → index <= limit
 jvm src/commonMain/kotlin/Logic.kt:18:13 KILLED !occupiedSeats[index] → false
@@ -30,21 +36,39 @@ jvm src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → false
 jvm src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → stop <= lastStop
 jvm src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → true
 jvm src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → suitcase.weight >= 23
+jvm src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → true
+jvm src/commonMain/kotlin/Logic.kt:39:53 SURVIVED suitcase.weight > 23 → false
 jvm src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → hour <= 17
+jvm src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → true
+jvm src/commonMain/kotlin/Logic.kt:3:44 SURVIVED hour < 17 → false
+jvm src/commonMain/kotlin/Logic.kt:41:68 KILLED passengers.count() >= seats → true
+jvm src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → false
 jvm src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → passengers.count() > seats
 jvm src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → name <= other
+jvm src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → true
+jvm src/commonMain/kotlin/Logic.kt:43:58 SURVIVED name < other → false
+jvm src/commonMain/kotlin/Logic.kt:5:48 KILLED age < 12 → false
 jvm src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → age <= 12
+jvm src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → true
+jvm src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → false
+jvm src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → true
 jvm src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → weight <= 10
+jvm src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → false
 jvm src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → temperature <= 15
+jvm src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → true
 jvm src/commonMain/kotlin/Passenger.kt:11:43 KILLED passenger?.seat?.dropLast(1)?.toInt() ?: 0 → 0
 jvm src/commonMain/kotlin/Passenger.kt:13:48 NO_COVERAGE passenger?.name?.uppercase() → null
 jvm src/commonMain/kotlin/Passenger.kt:15:40 SURVIVED scanned as? Int → null
 jvm src/commonMain/kotlin/Passenger.kt:5:47 KILLED passenger.seat ?: "unassigned" → "unassigned"
 jvm src/commonMain/kotlin/Passenger.kt:7:41 NO_COVERAGE request ?: "standard" → "standard"
 jvm src/commonMain/kotlin/Passenger.kt:9:47 SURVIVED requested ?: 9 → 9
+jvm src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → false
 jvm src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → hour !in 0..<6
+jvm src/commonMain/kotlin/Route.kt:11:39 SURVIVED hour in 0..<6 → true
 jvm src/commonMain/kotlin/Route.kt:11:47 SURVIVED 0..<6 → 0..6
+jvm src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → false
 jvm src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → length in 1..158
+jvm src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → true
 jvm src/commonMain/kotlin/Route.kt:13:52 NO_COVERAGE 1..158 → 1..<158
 jvm src/commonMain/kotlin/Route.kt:18:13 KILLED seat == "aisle" → false
 jvm src/commonMain/kotlin/Route.kt:18:30 KILLED break → continue
@@ -60,8 +84,12 @@ jvm src/commonMain/kotlin/Route.kt:7:17 KILLED 0 until rows → 0 .. rows
 jvm src/commonMain/kotlin/Route.kt:7:31 KILLED numbers += row → Unit
 jvm src/jvmMain/kotlin/CoatCheck.kt:4:11 NO_COVERAGE !needsCoat(15) → needsCoat(15)
 jvm src/jvmMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → latency <= 100
+jvm src/jvmMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → true
+jvm src/jvmMain/kotlin/Connection.kt:3:54 SURVIVED latency < 100 → false
 macosArm64 src/commonMain/kotlin/Boarding.kt:10:55 KILLED false → true
+macosArm64 src/commonMain/kotlin/Boarding.kt:10:73 KILLED member || guest → true
 macosArm64 src/commonMain/kotlin/Boarding.kt:10:73 NO_COVERAGE member || guest → guest
+macosArm64 src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → false
 macosArm64 src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → member
 macosArm64 src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 + seat → (row - 1) * 6 - seat
 macosArm64 src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 → (row - 1) / 6
@@ -75,9 +103,13 @@ macosArm64 src/commonMain/kotlin/Boarding.kt:5:5 KILLED names.forEach { order.ad
 macosArm64 src/commonMain/kotlin/Boarding.kt:6:5 SURVIVED order.sort() → Unit
 macosArm64 src/commonMain/kotlin/Conditions.kt:3:54 KILLED hasPriority → false
 macosArm64 src/commonMain/kotlin/Conditions.kt:3:54 NO_COVERAGE hasPriority → true
+macosArm64 src/commonMain/kotlin/Conditions.kt:5:67 KILLED hasTicket && hasPassport → false
 macosArm64 src/commonMain/kotlin/Conditions.kt:5:67 NO_COVERAGE hasTicket && hasPassport → hasPassport
 macosArm64 src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → hasTicket
+macosArm64 src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → true
 macosArm64 src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → origin != destination
+macosArm64 src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → true
+macosArm64 src/commonMain/kotlin/Conditions.kt:7:65 SURVIVED origin == destination → false
 macosArm64 src/commonMain/kotlin/Conditions.kt:9:44 KILLED gate == null → true
 macosArm64 src/commonMain/kotlin/Logic.kt:17:12 KILLED index < limit → index <= limit
 macosArm64 src/commonMain/kotlin/Logic.kt:18:13 KILLED !occupiedSeats[index] → false
@@ -92,21 +124,39 @@ macosArm64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → false
 macosArm64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → stop <= lastStop
 macosArm64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → true
 macosArm64 src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → suitcase.weight >= 23
+macosArm64 src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → true
+macosArm64 src/commonMain/kotlin/Logic.kt:39:53 SURVIVED suitcase.weight > 23 → false
 macosArm64 src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → hour <= 17
+macosArm64 src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → true
+macosArm64 src/commonMain/kotlin/Logic.kt:3:44 SURVIVED hour < 17 → false
+macosArm64 src/commonMain/kotlin/Logic.kt:41:68 KILLED passengers.count() >= seats → true
+macosArm64 src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → false
 macosArm64 src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → passengers.count() > seats
 macosArm64 src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → name <= other
+macosArm64 src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → true
+macosArm64 src/commonMain/kotlin/Logic.kt:43:58 SURVIVED name < other → false
+macosArm64 src/commonMain/kotlin/Logic.kt:5:48 KILLED age < 12 → false
 macosArm64 src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → age <= 12
+macosArm64 src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → true
+macosArm64 src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → false
+macosArm64 src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → true
 macosArm64 src/commonMain/kotlin/Logic.kt:7:41 SURVIVED weight < 10 → weight <= 10
+macosArm64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → false
 macosArm64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → temperature <= 15
+macosArm64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → true
 macosArm64 src/commonMain/kotlin/Passenger.kt:11:43 KILLED passenger?.seat?.dropLast(1)?.toInt() ?: 0 → 0
 macosArm64 src/commonMain/kotlin/Passenger.kt:13:48 NO_COVERAGE passenger?.name?.uppercase() → null
 macosArm64 src/commonMain/kotlin/Passenger.kt:15:40 SURVIVED scanned as? Int → null
 macosArm64 src/commonMain/kotlin/Passenger.kt:5:47 KILLED passenger.seat ?: "unassigned" → "unassigned"
 macosArm64 src/commonMain/kotlin/Passenger.kt:7:41 NO_COVERAGE request ?: "standard" → "standard"
 macosArm64 src/commonMain/kotlin/Passenger.kt:9:47 SURVIVED requested ?: 9 → 9
+macosArm64 src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → false
 macosArm64 src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → hour !in 0..<6
+macosArm64 src/commonMain/kotlin/Route.kt:11:39 SURVIVED hour in 0..<6 → true
 macosArm64 src/commonMain/kotlin/Route.kt:11:47 SURVIVED 0..<6 → 0..6
+macosArm64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → false
 macosArm64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → length in 1..158
+macosArm64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → true
 macosArm64 src/commonMain/kotlin/Route.kt:13:52 NO_COVERAGE 1..158 → 1..<158
 macosArm64 src/commonMain/kotlin/Route.kt:18:13 KILLED seat == "aisle" → false
 macosArm64 src/commonMain/kotlin/Route.kt:18:30 KILLED break → continue
@@ -121,8 +171,12 @@ macosArm64 src/commonMain/kotlin/Route.kt:3:43 KILLED 1..gates → 1..<gates
 macosArm64 src/commonMain/kotlin/Route.kt:7:17 KILLED 0 until rows → 0 .. rows
 macosArm64 src/commonMain/kotlin/Route.kt:7:31 KILLED numbers += row → Unit
 macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → latency <= 100
+macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → true
+macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 SURVIVED latency < 100 → false
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:55 KILLED false → true
+linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 KILLED member || guest → true
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 NO_COVERAGE member || guest → guest
+linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → false
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 SURVIVED member || guest → member
 linuxX64 src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 + seat → (row - 1) * 6 - seat
 linuxX64 src/commonMain/kotlin/Boarding.kt:12:44 KILLED (row - 1) * 6 → (row - 1) / 6
@@ -136,9 +190,13 @@ linuxX64 src/commonMain/kotlin/Boarding.kt:5:5 KILLED names.forEach { order.add(
 linuxX64 src/commonMain/kotlin/Boarding.kt:6:5 SURVIVED order.sort() → Unit
 linuxX64 src/commonMain/kotlin/Conditions.kt:3:54 KILLED hasPriority → false
 linuxX64 src/commonMain/kotlin/Conditions.kt:3:54 NO_COVERAGE hasPriority → true
+linuxX64 src/commonMain/kotlin/Conditions.kt:5:67 KILLED hasTicket && hasPassport → false
 linuxX64 src/commonMain/kotlin/Conditions.kt:5:67 NO_COVERAGE hasTicket && hasPassport → hasPassport
 linuxX64 src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → hasTicket
+linuxX64 src/commonMain/kotlin/Conditions.kt:5:67 SURVIVED hasTicket && hasPassport → true
 linuxX64 src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → origin != destination
+linuxX64 src/commonMain/kotlin/Conditions.kt:7:65 KILLED origin == destination → true
+linuxX64 src/commonMain/kotlin/Conditions.kt:7:65 SURVIVED origin == destination → false
 linuxX64 src/commonMain/kotlin/Conditions.kt:9:44 KILLED gate == null → true
 linuxX64 src/commonMain/kotlin/Logic.kt:17:12 KILLED index < limit → index <= limit
 linuxX64 src/commonMain/kotlin/Logic.kt:18:13 KILLED !occupiedSeats[index] → false
@@ -153,21 +211,39 @@ linuxX64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → false
 linuxX64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → stop <= lastStop
 linuxX64 src/commonMain/kotlin/Logic.kt:35:9 KILLED stop < lastStop → true
 linuxX64 src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → suitcase.weight >= 23
+linuxX64 src/commonMain/kotlin/Logic.kt:39:53 KILLED suitcase.weight > 23 → true
+linuxX64 src/commonMain/kotlin/Logic.kt:39:53 SURVIVED suitcase.weight > 23 → false
 linuxX64 src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → hour <= 17
+linuxX64 src/commonMain/kotlin/Logic.kt:3:44 KILLED hour < 17 → true
+linuxX64 src/commonMain/kotlin/Logic.kt:3:44 SURVIVED hour < 17 → false
+linuxX64 src/commonMain/kotlin/Logic.kt:41:68 KILLED passengers.count() >= seats → true
+linuxX64 src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → false
 linuxX64 src/commonMain/kotlin/Logic.kt:41:68 SURVIVED passengers.count() >= seats → passengers.count() > seats
 linuxX64 src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → name <= other
+linuxX64 src/commonMain/kotlin/Logic.kt:43:58 KILLED name < other → true
+linuxX64 src/commonMain/kotlin/Logic.kt:43:58 SURVIVED name < other → false
+linuxX64 src/commonMain/kotlin/Logic.kt:5:48 KILLED age < 12 → false
 linuxX64 src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → age <= 12
+linuxX64 src/commonMain/kotlin/Logic.kt:5:48 SURVIVED age < 12 → true
+linuxX64 src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → false
+linuxX64 src/commonMain/kotlin/Logic.kt:7:41 KILLED weight < 10 → true
 linuxX64 src/commonMain/kotlin/Logic.kt:7:41 SURVIVED weight < 10 → weight <= 10
+linuxX64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → false
 linuxX64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → temperature <= 15
+linuxX64 src/commonMain/kotlin/Logic.kt:9:44 NO_COVERAGE temperature < 15 → true
 linuxX64 src/commonMain/kotlin/Passenger.kt:11:43 KILLED passenger?.seat?.dropLast(1)?.toInt() ?: 0 → 0
 linuxX64 src/commonMain/kotlin/Passenger.kt:13:48 NO_COVERAGE passenger?.name?.uppercase() → null
 linuxX64 src/commonMain/kotlin/Passenger.kt:15:40 SURVIVED scanned as? Int → null
 linuxX64 src/commonMain/kotlin/Passenger.kt:5:47 KILLED passenger.seat ?: "unassigned" → "unassigned"
 linuxX64 src/commonMain/kotlin/Passenger.kt:7:41 NO_COVERAGE request ?: "standard" → "standard"
 linuxX64 src/commonMain/kotlin/Passenger.kt:9:47 SURVIVED requested ?: 9 → 9
+linuxX64 src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → false
 linuxX64 src/commonMain/kotlin/Route.kt:11:39 KILLED hour in 0..<6 → hour !in 0..<6
+linuxX64 src/commonMain/kotlin/Route.kt:11:39 SURVIVED hour in 0..<6 → true
 linuxX64 src/commonMain/kotlin/Route.kt:11:47 SURVIVED 0..<6 → 0..6
+linuxX64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → false
 linuxX64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → length in 1..158
+linuxX64 src/commonMain/kotlin/Route.kt:13:41 NO_COVERAGE length !in 1..158 → true
 linuxX64 src/commonMain/kotlin/Route.kt:13:52 NO_COVERAGE 1..158 → 1..<158
 linuxX64 src/commonMain/kotlin/Route.kt:18:13 KILLED seat == "aisle" → false
 linuxX64 src/commonMain/kotlin/Route.kt:18:30 KILLED break → continue
@@ -182,3 +258,5 @@ linuxX64 src/commonMain/kotlin/Route.kt:3:43 KILLED 1..gates → 1..<gates
 linuxX64 src/commonMain/kotlin/Route.kt:7:17 KILLED 0 until rows → 0 .. rows
 linuxX64 src/commonMain/kotlin/Route.kt:7:31 KILLED numbers += row → Unit
 linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → latency <= 100
+linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → true
+linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 SURVIVED latency < 100 → false

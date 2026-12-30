@@ -4,7 +4,9 @@ This document specifies the mutants Komutant creates, their runtime behavior, an
 
 ## Mutation operators at a glance
 
-All 14 mutation operators run unless you [select mutation operators](../README.md#configuration). In build scripts, use enum constants such as `MutationOperator.BOOLEAN_LITERAL` for `boolean-literal`. Reports record a `mutatorName` for each mutant, the mutation operator category. This is a reporting label and does not map one-to-one to the mutation operator IDs in this table.
+All 15 mutation operators run unless you [select mutation operators](../README.md#configuration). In build scripts, use enum constants such as `MutationOperator.BOOLEAN_LITERAL` for `boolean-literal`. Reports record a `mutatorName` for each mutant, the mutation operator category. This is a reporting label and does not map one-to-one to the mutation operator IDs in this table.
+
+`boolean-return` is enabled by default and can add surviving mutants to existing projects, causing `testMutant` to fail when `failOnSurvivors` is enabled (the default). To preserve the previous operator set, configure `komutant { excludedOperators.add(MutationOperator.BOOLEAN_RETURN) }`.
 
 | Mutation operator | Code | Change | `mutatorName` in reports |
 | --- | --- | --- | --- |
@@ -17,6 +19,7 @@ All 14 mutation operators run unless you [select mutation operators](../README.m
 | [`safe-cast`](#safe-cast) | `as?` | Always return `null` | `SafeCast` |
 | [`call-removal`](#call-removal) | Calls whose value is unused, including `list += x` and `map[k] = v` | Skip the call | `CallRemoval` |
 | [`boolean-literal`](#boolean-literal) | `true`, `false` | Flip | `BooleanLiteral` |
+| [`boolean-return`](#boolean-return) | Computed non-null `Boolean` function results | Replace with `true` or `false` | `BooleanReturn` |
 | [`arithmetic`](#arithmetic) | `+`, `-`, `*`, `/`, `%`, unary `-` | Use another operation | `ArithmeticOperator` |
 | [`increment`](#increment) | `++`, `--`, `+=`, `-=`, `*=`, `/=`, `%=` | Use another operation | `UpdateOperator`, or `AssignmentOperator` for `+=` and the like |
 | [`range`](#range) | `..`, `..<`, `until` | Include or exclude the end | `RangeOperator` |
@@ -200,6 +203,21 @@ Skipped for:
 - `true`/`false` branch conditions in an exhaustive `when` without `else`
 - `const val` references
 
+### `boolean-return`
+
+Replaces a computed result from a source-declared function returning non-null `Boolean` with `true` or `false`. The original expression is evaluated exactly once before the replacement is selected, preserving its side effects, evaluation order, and exceptions.
+
+| Code | Mutants |
+| --- | --- |
+| `fun isAdult(age: Int): Boolean = age >= 18` | `age >= 18`: `true`, `false` |
+| `fun enabled(): Boolean { return config.enabled }` | `config.enabled`: `true`, `false` |
+| `const val ENABLED = true; fun enabled() = ENABLED` | `ENABLED`: `true`, `false` |
+| `fun enabled() = true` | None; `boolean-literal` handles the source literal |
+
+Applies to expression bodies and explicit `return` expressions in declared functions, including local, member, top-level, extension, operator, `inline`, and `suspend` functions. It skips nullable `Boolean`, `Nothing`, `tailrec` functions, and functions declaring contracts. Contract functions are skipped because changing their result can invalidate a caller's smart-cast guarantee.
+
+Also skipped for the result expressions of lambdas and anonymous functions themselves, property getters and initializers, and returns to an `IrReturnableBlock`. A lambda inside a computed result, such as `xs.any { it > 0 }` or `run { a > 0 }`, does not prevent mutating the outer function's result; the lambda's own result expression is skipped, and a `return@run` inside it does not disable the outer mutant. A source-written `true` or `false` is left to `boolean-literal`; a `const val` reference is not a source literal and is eligible here.
+
 ### `arithmetic`
 
 Replaces the operation. The mutant evaluates both operands once, in their original order.
@@ -308,6 +326,7 @@ Skipped calls:
 
 - Covers code after an `if` when the skipped branch exits the function/loop or assigns the variable, or when the taken branch contains `break`.
 - The rule recognizes checks stored in a `val` and calls with contracts such as `s.isNullOrEmpty()`. Calls without contracts, such as `list.contains(s)`, do not count as checks of `s`.
+- `boolean-return` skips functions declaring contracts, because their return values may guarantee smart casts at call sites.
 - After a check that only rules out `null`, the following uses are treated as independent of the smart cast (other nullable uses such as `val t: String? = s` still count as relying on it):
   - string templates after the first part (e.g., `"name: $s"`)
   - arguments to nullable Kotlin parameters (e.g., `s.isNullOrEmpty()`)
@@ -326,6 +345,7 @@ Mutation operators run independently, so one line can produce multiple mutants:
 | `require(x > 0)` | `require(x > 0)`: `Unit`; `x > 0`: `x >= 0` |
 | `list[0] = x + y` | `list[0] = x + y`: `Unit`; `x + y`: `x - y` |
 | `s?.trim()` | `null` |
+| `fun isAdult(age: Int): Boolean = age >= 18` | `age > 18` (`boundary`), `true`, `false` (`boolean-return`) |
 | `if (true) 1 else 2` | `false` |
 
 Some mutation operators skip sites handled by another mutation operator (see the mutation operator sections above). These exclusions still apply even when the other mutation operator is disabled.
@@ -358,6 +378,7 @@ A mutant is reached when execution hits a point where the change can matter. Thi
 | `a \|\| b` → `a` | `a` is `false` |
 | `a \|\| b` → `b` | `a` is `true` |
 | `a ?: b`, `a?.b` | `a` is not `null` |
+| Computed Boolean function result replaced with `true` or `false` | the original result expression completes normally |
 | All others | the expression is evaluated |
 
 ### Status

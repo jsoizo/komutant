@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.fir.declarations.FirContractDescriptionOwner
 import org.jetbrains.kotlin.fir.lazy.AbstractFir2IrLazyDeclaration
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrBreak
@@ -71,7 +72,10 @@ private fun IrCall.requiredInlineLambdas(): List<IrFunctionExpression> {
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrCall.firDeclaration() = symbol.owner.let { function ->
+internal fun IrCall.firDeclaration() = symbol.owner.firDeclaration()
+
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal fun IrSimpleFunction.firDeclaration() = let { function ->
     // The declaration that a library class inherits has no contract of its own
     val target = function.resolveFakeOverride() ?: function
     (target as? AbstractFir2IrLazyDeclaration<*>)?.fir ?: (target.metadata as? FirMetadataSource.Function)?.fir
