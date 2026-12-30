@@ -17,3 +17,4 @@ private fun firstFailure(lines: Sequence<String>): List<String> =
         .take(MAX_FAILURE_LINES)
         .toList()
         .dropLastWhile { it.isBlank() }
+
