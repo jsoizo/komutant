@@ -3,6 +3,15 @@ import groovy.json.JsonSlurper
 import org.gradle.plugin.compatibility.compatibility
 import org.gradle.plugins.signing.SigningExtension
 
+buildscript {
+    if (providers.gradleProperty("selfMutation").isPresent) {
+        repositories { mavenCentral() }
+        // 0.2.0 and later fail testMutant on surviving mutants. When bumping, the PR workflow must pass
+        // -Pkomutant.failOnSurvivors=false to stay advisory; 0.1.0 rejects that option as unknown.
+        dependencies { classpath("com.jsoizo:komutant:0.1.0") }
+    }
+}
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -219,7 +228,11 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
     }
 }
 
-registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+if (providers.gradleProperty("selfMutation").isPresent) {
+    apply(plugin = "com.jsoizo.komutant")
+} else {
+    registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+}
 registerSample("samples/android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
 registerSample("samples/ios", "Apple simulator", runTask = "testMutantIos", checkTask = "checkIosSample")
 
