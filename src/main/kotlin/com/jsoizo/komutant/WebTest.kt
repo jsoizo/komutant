@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.gradle.targets.js.testing.mocha.KotlinMocha
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
 private fun KotlinJsTestFramework.requireNodeRunner(path: String) {
-    if (this !is KotlinMocha) {
+    if (this !is KotlinMocha && javaClass.name != "org.jetbrains.kotlin.gradle.targets.js.testing.KotlinWasmNode") {
         throw GradleException("Unsupported Node.js test framework on $path: ${javaClass.name}.")
     }
 }

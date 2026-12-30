@@ -15,6 +15,7 @@ enum class MutationPlatform(
     TVOS_SIMULATOR_ARM64(Backend.NATIVE),
     WATCHOS_SIMULATOR_ARM64(Backend.NATIVE),
     MINGW_X64(Backend.NATIVE, "mingw.kt"),
+    WASM_JS(Backend.JS),
     JS(Backend.JS),
 }
 

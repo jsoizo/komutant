@@ -3,6 +3,7 @@ package com.jsoizo.komutant
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -38,6 +39,20 @@ class MutationPluginTest {
         val linuxX64 = System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") in listOf("amd64", "x86_64")
         val expected = if (linuxX64) listOf(MutationTarget.Native("linux", MutationPlatform.LINUX_X64, "linuxTest")) else emptyList()
 
+        assertEquals(expected, mutationTargets(project))
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    @Test
+    fun selectsOnlyNodeForWasmJsWithBrowserTests() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).wasmJs("web") {
+            browser()
+            nodejs()
+        }
+        val expected = if (runsOnWindows) emptyList() else listOf(
+            MutationTarget.Web("web", MutationPlatform.WASM_JS, "webNodeTest"),
+        )
         assertEquals(expected, mutationTargets(project))
     }
 

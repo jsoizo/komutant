@@ -106,6 +106,7 @@ jobs:
           plan_log="$RUNNER_TEMP/komutant-web-plan.log"
           gradle -p samples/web planMutant --console=plain | tee "$plan_log"
           targets=(
+            wasmJs
             js
           )
           for target in "${targets[@]}"; do

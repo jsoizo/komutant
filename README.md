@@ -1,6 +1,6 @@
 # Komutant
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Kotlin/JS on Node.js, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Kotlin/JS and Kotlin/Wasm on Node.js, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
 See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
@@ -112,7 +112,9 @@ komutant {
 On Linux or macOS with Kotlin 2.5, configure `nodejs()` in your Kotlin Multiplatform module. The Kotlin Gradle plugin downloads Node.js by default. If you supply your own runtime, use Node.js 22.3 or later for `process.getBuiltinModule`.
 
 ```kotlin
+@OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 kotlin {
+    wasmJs { nodejs() }
     js { nodejs() }
     sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
 }
@@ -120,13 +122,14 @@ kotlin {
 
 | Target | Platform | Default test task | Runner |
 | --- | --- | --- | --- |
+| `wasmJs` | `MutationPlatform.WASM_JS` | `wasmJsNodeTest` | Kotlin/Wasm on Node.js |
 | `js` | `MutationPlatform.JS` | `jsNodeTest` | Mocha on Node.js |
 
-Komutant runs only the Node.js task when the target also has browser tests.
+Komutant runs only the Node.js task when the target also has browser tests. For a custom target such as `wasmJs("web")`, pass the declared name with `-Pkomutant.targets=web`.
 
 ```sh
-./gradlew planMutant -Pkomutant.targets=js
-./gradlew testMutant -Pkomutant.targets=js
+./gradlew planMutant -Pkomutant.targets=wasmJs,js
+./gradlew testMutant -Pkomutant.targets=wasmJs,js
 ```
 
 ### Android host tests
