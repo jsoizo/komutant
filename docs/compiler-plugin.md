@@ -36,3 +36,17 @@ wasmtime --dir "$hits::/komutant-hits" --env KOMUTANT_HITS=3 --env KOMUTANT_ID=0
 Use a host path without `::` for `$hits`. Wasmtime uses that separator between the host and guest paths. The final `startUnitTests` fills the argument slot that the Kotlin test runner skips before reading test filters.
 
 Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
+
+## Compiler plugin ordering
+
+A compiler plugin that runs before Komutant can remove source positions or copy code. This can cause missing mutants or unexpected `NO_COVERAGE` results. If this happens, consider using `-Xcompiler-plugin-order` to run Komutant before that plugin. Replace `other.plugin.id` with the ID the plugin registers with the Kotlin compiler.
+
+In a Kotlin/JVM Gradle project, add the argument to the main Kotlin compile task.
+
+```kotlin
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
+    compilerOptions.freeCompilerArgs.add("-Xcompiler-plugin-order=com.jsoizo.komutant>other.plugin.id")
+}
+```
+
+In a multiplatform project, configure the compile task for the affected target. Kotlin ignores the rule when either plugin is absent, so the same compile task configuration can be used for regular builds. If you invoke the compiler from a shell, quote the option so `>` is passed as part of the argument. See the [Kotlin compiler reference](https://kotlinlang.org/docs/compiler-reference.html#xcompiler-plugin-order-plugin-before-plugin-after) for the ordering rules.

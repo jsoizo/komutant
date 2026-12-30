@@ -21,6 +21,8 @@ See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for w
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
 - `iosSimulatorArm64`, `tvosSimulatorArm64`, and `watchosSimulatorArm64`: Apple Silicon, Xcode, and a simulator runtime and device for each target you run.
 
+If another compiler plugin transforms code before Komutant and affects the mutation report, consider [running Komutant before that plugin](docs/compiler-plugin.md#compiler-plugin-ordering) with `-Xcompiler-plugin-order`.
+
 ## Quick start
 
 Publish this snapshot to `mavenLocal()` from this repository:
