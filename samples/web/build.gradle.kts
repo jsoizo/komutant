@@ -18,6 +18,7 @@ repositories {
 kotlin {
     wasmJs { nodejs() }
     js { nodejs() }
+    wasmWasi { wasmtime() }
 
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }

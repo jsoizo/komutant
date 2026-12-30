@@ -33,7 +33,7 @@ private fun configureMutationTasks(project: Project, buildRoot: File, work: File
     val targetName = project.property(TARGET_PROPERTY)
     val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
     val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
-    if (mutationTarget is MutationTarget.Web) {
+    if (mutationTarget is MutationTarget.Web && mutationTarget.platform != MutationPlatform.WASM_WASI) {
         project.isolateNodeOutputs(work)
     }
     val files = MutationFiles(work, mutationTarget.name)
@@ -43,7 +43,7 @@ private fun configureMutationTasks(project: Project, buildRoot: File, work: File
     project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, work, files, compilerPlugin(project), filters)
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
     testTask.configure { task ->
-        task.configureMutationTest(invocation, filters.excludedTests)
+        task.configureMutationTest(invocation, filters.excludedTests, mutationTarget.platform)
     }
     project.tasks.register(BUILD_TASK) { task ->
         // Mapping the provider instead would also depend on the test task itself

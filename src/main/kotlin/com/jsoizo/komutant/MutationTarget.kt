@@ -131,6 +131,8 @@ private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.
             MutationTarget.Web(name, MutationPlatform.WASM_JS, "${name}NodeTest")
         target.wasmTargetType == null && target.isNodejsConfigured ->
             MutationTarget.Web(name, MutationPlatform.JS, "${name}NodeTest")
+        target.wasmTargetType == KotlinWasmTargetType.WASI ->
+            MutationTarget.Web(name, MutationPlatform.WASM_WASI, "${name}WasmtimeTest")
         else -> return null
     }
     return candidate.takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }

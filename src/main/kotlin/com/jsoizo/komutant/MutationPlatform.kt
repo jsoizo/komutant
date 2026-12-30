@@ -17,6 +17,7 @@ enum class MutationPlatform(
     MINGW_X64(Backend.NATIVE, "mingw.kt"),
     WASM_JS(Backend.JS),
     JS(Backend.JS),
+    WASM_WASI(Backend.JS, "wasmWasi.kt"),
 }
 
 internal enum class Backend(val runtimeSource: String) {

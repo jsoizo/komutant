@@ -79,6 +79,33 @@ class MutationPluginTest {
         assertEquals(registeredTasks, project.tasks.names)
     }
 
+    @OptIn(ExperimentalWasmDsl::class)
+    @Suppress("DEPRECATION")
+    @Test
+    fun selectsWasmtimeTestsForCustomWasiTargets() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            wasmWasi("guest") { wasmtime() }
+            wasmWasi("nodeGuest") { nodejs() }
+        }
+        val registeredTasks = project.tasks.names.toSet()
+        val expected = if (runsOnWindows) emptyList() else listOf(
+            MutationTarget.Web("guest", MutationPlatform.WASM_WASI, "guestWasmtimeTest"),
+        )
+
+        assertEquals(expected, mutationTargets(project))
+        assertEquals(registeredTasks, project.tasks.names)
+    }
+
+    @Test
+    fun rejectsHitDirectoriesThatWouldPreopenAnotherDirectoryInWasmtime() {
+        val hits = "/tmp/build::other/hits"
+        val error = assertFailsWith<GradleException> {
+            wasmtimeOptions(mapOf(HITS_ENV to hits, ACTIVE_ID_ENV to "0"))
+        }
+        assertTrue(error.message.orEmpty().contains(hits))
+    }
+
     @Test
     fun collectsSourceFilePatterns() {
         val extension = multiplatformProject().extensions.getByType(MutationExtension::class.java)

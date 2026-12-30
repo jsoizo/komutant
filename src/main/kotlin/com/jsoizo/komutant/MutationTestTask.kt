@@ -19,6 +19,7 @@ import java.nio.file.Path
 internal fun AbstractTestTask.configureMutationTest(
     files: InvocationFiles,
     excludedTests: List<String>,
+    platform: MutationPlatform,
 ) {
     reports.junitXml.required.set(true)
     reports.junitXml.outputLocation.set(files.testResults.toFile())
@@ -51,7 +52,7 @@ internal fun AbstractTestTask.configureMutationTest(
         is KotlinJsTest -> {
             ignoreRunFailures = false
             this.environment.putAll(environment)
-            checkRunnerExit()
+            configureWebMutationRunner(environment.takeIf { platform == MutationPlatform.WASM_WASI })
             configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
                 stopTestProcesses(files.hits)
             }

@@ -108,6 +108,7 @@ jobs:
           targets=(
             wasmJs
             js
+            wasmWasi
           )
           for target in "${targets[@]}"; do
             grep -Fx "$target: 3 mutants to run, 1 without coverage" "$plan_log"
