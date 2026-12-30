@@ -7,41 +7,36 @@ import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTestFramework
 import org.jetbrains.kotlin.gradle.targets.js.testing.mocha.KotlinMocha
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
-private fun KotlinJsTestFramework.requireNodeRunner(path: String) {
-    if (this !is KotlinMocha && javaClass.name != "org.jetbrains.kotlin.gradle.targets.js.testing.KotlinWasmNode") {
-        throw GradleException("Unsupported Node.js test framework on $path: ${javaClass.name}.")
-    }
-}
-
 private const val FIRST_WASI_PREOPEN = 3
 
-internal fun wasmtimeOptions(environment: Map<String, String>): List<String> {
-    val hits = environment.getValue(HITS_ENV)
-    if ("::" in hits) {
+internal fun MutationEnvironment.wasmtimeOptions(): List<String> {
+    if ("::" in hits.toString()) {
         throw GradleException("Wasmtime cannot mount '$hits'. Use a build path without the '::' separator.")
     }
     return listOf(
         "--dir", "$hits::/komutant-hits",
-        "--env", "$ACTIVE_ID_ENV=${environment.getValue(ACTIVE_ID_ENV)}",
+        "--env", "$ACTIVE_ID_ENV=$activeId",
         "--env", "$HITS_ENV=$FIRST_WASI_PREOPEN",
     )
 }
 
-internal fun KotlinJsTest.configureWebMutationRunner(wasmtimeEnvironment: Map<String, String>?) {
+internal fun KotlinJsTest.configureWebMutationRunner(runner: WebRunner, mutation: MutationEnvironment) {
     doFirst {
         val original = testFramework ?: throw GradleException("Missing Kotlin test framework on $path.")
-        if (wasmtimeEnvironment == null) {
-            original.requireNodeRunner(path)
-        } else if (original.javaClass.name != "org.jetbrains.kotlin.gradle.targets.wasm.testing.KotlinWasmtime") {
-            throw GradleException("Expected the Kotlin Wasmtime test framework on $path.")
+        val supported = when (runner) {
+            WebRunner.MOCHA -> original is KotlinMocha
+            WebRunner.WASM_NODE -> original.javaClass.name == "org.jetbrains.kotlin.gradle.targets.js.testing.KotlinWasmNode"
+            WebRunner.WASMTIME -> original.javaClass.name == "org.jetbrains.kotlin.gradle.targets.wasm.testing.KotlinWasmtime"
         }
-        testFramework = MutationTestFramework(original, wasmtimeEnvironment)
+        if (!supported) throw GradleException("Unsupported test framework for $runner on $path: ${original.javaClass.name}.")
+        testFramework = MutationTestFramework(original, runner.host, mutation)
     }
 }
 
 private class MutationTestFramework(
     private val original: KotlinJsTestFramework,
-    private val wasmtimeEnvironment: Map<String, String>?,
+    private val host: WebHost,
+    private val mutation: MutationEnvironment,
 ) : KotlinJsTestFramework by original {
     override fun createTestExecutionSpec(
         task: KotlinJsTest,
@@ -54,9 +49,10 @@ private class MutationTestFramework(
         if (spec !is TCServiceMessagesTestExecutionSpec || spec.javaClass != TCServiceMessagesTestExecutionSpec::class.java) {
             throw GradleException("Unsupported Kotlin test execution specification on ${task.path}: ${spec.javaClass.name}.")
         }
-        val processArgs = wasmtimeEnvironment?.let { environment ->
-            wasmtimeOptions(environment) + withWasiArgvPlaceholder(task, spec.processArgs)
-        } ?: spec.processArgs
+        val processArgs = when (host) {
+            WebHost.NODE -> spec.processArgs
+            WebHost.WASMTIME -> mutation.wasmtimeOptions() + withWasiArgvPlaceholder(task, spec.processArgs)
+        }
 
         return TCServiceMessagesTestExecutionSpec(
             processLaunchOptions = launchOpts,

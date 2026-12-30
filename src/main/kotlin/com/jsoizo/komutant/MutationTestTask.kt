@@ -16,10 +16,14 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 import java.io.File
 import java.nio.file.Path
 
+internal class MutationEnvironment(val activeId: Int, val hits: Path) {
+    val host = mapOf(ACTIVE_ID_ENV to activeId.toString(), HITS_ENV to hits.toString())
+}
+
 internal fun AbstractTestTask.configureMutationTest(
     files: InvocationFiles,
     excludedTests: List<String>,
-    platform: MutationPlatform,
+    target: MutationTarget,
 ) {
     reports.junitXml.required.set(true)
     reports.junitXml.outputLocation.set(files.testResults.toFile())
@@ -27,10 +31,8 @@ internal fun AbstractTestTask.configureMutationTest(
     excludedTests.forEach { filter.excludeTestsMatching(it) }
     val failureRecorder = TestRunFailureRecorder(files.testRunFailure)
     addTestListener(failureRecorder)
-    val environment = mapOf(
-        ACTIVE_ID_ENV to project.providers.gradleProperty(ACTIVE_ID_PROPERTY).get(),
-        HITS_ENV to files.hits.toString(),
-    )
+    val mutation = MutationEnvironment(project.providers.gradleProperty(ACTIVE_ID_PROPERTY).get().toInt(), files.hits)
+    val environment = mutation.host
     inputs.properties(environment)
     val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
     when (this) {
@@ -50,9 +52,10 @@ internal fun AbstractTestTask.configureMutationTest(
             configureNativeMutationTest(environment, files.hits, failFast, failureRecorder, windowsJob)
         }
         is KotlinJsTest -> {
+            check(target is MutationTarget.Web) { "Expected a web target for $path." }
             ignoreRunFailures = false
             this.environment.putAll(environment)
-            configureWebMutationRunner(environment.takeIf { platform == MutationPlatform.WASM_WASI })
+            configureWebMutationRunner(target.runner, mutation)
             configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
                 stopTestProcesses(files.hits)
             }

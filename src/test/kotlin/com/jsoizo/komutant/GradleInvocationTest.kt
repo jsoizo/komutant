@@ -141,7 +141,7 @@ class GradleInvocationTest {
             File("Gradle home"), project, project.rootDir.resolve("build"), MutationFilters(), daemonEnabled = true, windows = false,
         )
         val command = assertIs<GradleCommand.Cli>(
-            invocation.commandFor(MutationTarget.Web("web", MutationPlatform.JS, "webNodeTest")),
+            invocation.commandFor(MutationTarget.Web("web", WebRunner.MOCHA)),
         )
 
         for (property in properties) {

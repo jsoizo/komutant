@@ -5,6 +5,8 @@ import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -44,29 +46,23 @@ class MutationPluginTest {
 
     @OptIn(ExperimentalWasmDsl::class)
     @Test
-    fun selectsOnlyNodeForWasmJsWithBrowserTests() {
+    fun selectsOnlyNodeForJsAndWasmJsWithBrowserTests() {
         val project = multiplatformProject()
-        project.extensions.getByType(KotlinMultiplatformExtension::class.java).wasmJs("web") {
-            browser()
-            nodejs()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            js("scripts") {
+                browser()
+                nodejs()
+            }
+            wasmJs("web") {
+                browser()
+                nodejs()
+            }
         }
         val expected = if (runsOnWindows) emptyList() else listOf(
-            MutationTarget.Web("web", MutationPlatform.WASM_JS, "webNodeTest"),
+            MutationPlatform.WASM_JS to "webNodeTest",
+            MutationPlatform.JS to "scriptsNodeTest",
         )
-        assertEquals(expected, mutationTargets(project))
-    }
-
-    @Test
-    fun selectsOnlyNodeForJsWithBrowserTests() {
-        val project = multiplatformProject()
-        project.extensions.getByType(KotlinMultiplatformExtension::class.java).js("scripts") {
-            browser()
-            nodejs()
-        }
-        val expected = if (runsOnWindows) emptyList() else listOf(
-            MutationTarget.Web("scripts", MutationPlatform.JS, "scriptsNodeTest"),
-        )
-        assertEquals(expected, mutationTargets(project))
+        assertEquals(expected, mutationTargets(project).map { it.platform to it.testTask })
     }
 
     @Test
@@ -90,20 +86,21 @@ class MutationPluginTest {
         }
         val registeredTasks = project.tasks.names.toSet()
         val expected = if (runsOnWindows) emptyList() else listOf(
-            MutationTarget.Web("guest", MutationPlatform.WASM_WASI, "guestWasmtimeTest"),
+            MutationPlatform.WASM_WASI to "guestWasmtimeTest",
         )
 
-        assertEquals(expected, mutationTargets(project))
+        assertEquals(expected, mutationTargets(project).map { it.platform to it.testTask })
         assertEquals(registeredTasks, project.tasks.names)
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     fun rejectsHitDirectoriesThatWouldPreopenAnotherDirectoryInWasmtime() {
-        val hits = "/tmp/build::other/hits"
+        val hits = directory.toPath().resolve("build::other/hits")
         val error = assertFailsWith<GradleException> {
-            wasmtimeOptions(mapOf(HITS_ENV to hits, ACTIVE_ID_ENV to "0"))
+            MutationEnvironment(0, hits).wasmtimeOptions()
         }
-        assertTrue(error.message.orEmpty().contains(hits))
+        assertTrue(error.message.orEmpty().contains(hits.toString()))
     }
 
     @Test
