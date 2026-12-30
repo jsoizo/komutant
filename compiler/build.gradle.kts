@@ -47,10 +47,7 @@ publishing.repositories.maven {
 mavenPublishing {
     // The release workflow waits for Maven Central in a job that can be rerun. Uploading the same version again fails.
     publishToMavenCentral(automaticRelease = true, validateDeployment = DeploymentValidation.VALIDATED)
-    val hasSigningKey = project.hasProperty("signing.keyId") || project.hasProperty("signingInMemoryKey")
-    if (!version.toString().endsWith("-SNAPSHOT") && hasSigningKey) {
-        signAllPublications()
-    }
+    signAllPublications()
 }
 
 fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
@@ -74,6 +71,7 @@ fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
         pom {
             name.set("Komutant compiler plugin for Kotlin $line")
             description.set("Kotlin compiler plugin that instruments Kotlin code for mutation testing.")
+            inceptionYear.set("2026")
             url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {
