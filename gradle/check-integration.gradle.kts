@@ -1,4 +1,12 @@
 import groovy.json.JsonSlurper
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.UUID
@@ -7,6 +15,14 @@ import java.util.zip.ZipFile
 import javax.inject.Inject
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies {
+        val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+        classpath(catalog.findLibrary("kotlinx-serialization-json").get())
+    }
+}
 
 abstract class CheckGradleIntegration : DefaultTask() {
     @get:Inject
@@ -356,28 +372,33 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                         console.takeLast(30).joinToString("\n")
                 }
                 check(planFile.isFile && !Files.isSymbolicLink(planFile.toPath())) { "Expected a standalone $planFile for $scenario." }
-                val plan = JsonSlurper().parse(planFile) as Map<*, *>
-                val targets = plan["targets"] as Map<*, *>
-                check(plan["schemaVersion"] == 1 && plan["complete"] == true && plan["requestedTargets"] == listOf("jvm") &&
+                val plan = Json.parseToJsonElement(planFile.readText()).jsonObject
+                val targets = plan.getValue("targets").jsonObject
+                check(plan["schemaVersion"] == JsonPrimitive(1) && plan["complete"] == JsonPrimitive(true) &&
+                    plan["requestedTargets"] == JsonArray(listOf(JsonPrimitive("jvm"))) &&
                     targets.keys == setOf("jvm")) {
                     "Unexpected plan metadata for $scenario. See $planFile."
                 }
-                val jvm = targets["jvm"] as Map<*, *>
-                val baseline = jvm["baseline"] as? Map<*, *>
+                val jvm = targets.getValue("jvm").jsonObject
+                val baseline = jvm["baseline"]?.jsonObject
                 if (scenario == successScenario) {
                     val slowTest = Regex(""" +\d+\.\d{3}s  integration\.LimitsTest\.checksBoundary""")
                     check(console.any(slowTest::matches)) { "Expected plan to show the time of LimitsTest.checksBoundary. See $log." }
-                    val times = (jvm["testTimes"] as List<*>).map { it as Map<*, *> }
-                    check(baseline?.get("status") == "PASSED" && jvm["mutantsByFile"] == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
-                        jvm["noCoverageCount"] == 1 && times.any {
-                            it["test"] == "integration.LimitsTest.checksBoundary" && (it["milliseconds"] as Number).toLong() >= 0
-                        }) {
+                    val boundaryTest = JsonPrimitive("integration.LimitsTest.checksBoundary")
+                    val hasBoundaryTime = jvm.getValue("testTimes").jsonArray.any { result ->
+                        val timing = result.jsonObject
+                        val milliseconds = timing.getValue("milliseconds").jsonPrimitive
+                        timing["test"] == boundaryTest && !milliseconds.isString && (milliseconds.longOrNull ?: -1L) >= 0
+                    }
+                    val expectedCounts = JsonObject(mapOf("src/commonMain/kotlin/Limits.kt" to JsonPrimitive(2)))
+                    check(baseline?.get("status") == JsonPrimitive("PASSED") && jvm["mutantsByFile"] == expectedCounts &&
+                        jvm["noCoverageCount"] == JsonPrimitive(1) && hasBoundaryTime) {
                         "Expected counts and baseline test timings for $scenario. See $planFile."
                     }
                 } else {
-                    val failure = if (scenario == "compile-error") jvm["manifestError"] as? Map<*, *> else baseline
+                    val failure = if (scenario == "compile-error") jvm["manifestError"]?.jsonObject else baseline
                     val expectedLog = if (scenario == "compile-error") "plan/jvm/build.log" else "plan/jvm/baseline.log"
-                    check(failure?.get("log") == expectedLog && output.resolve(expectedLog).isFile &&
+                    check(failure?.get("log") == JsonPrimitive(expectedLog) && output.resolve(expectedLog).isFile &&
                         jvm["mutantsByFile"] == null && jvm["testTimes"] == null) {
                         "Expected failure details for $scenario. See $planFile."
                     }
@@ -453,9 +474,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             )
             val planFile = diffOutput.resolve("plan.json")
             check(planExit == 0 && planFile.isFile) { "Expected a plan for an unchanged diff. See $planLog." }
-            val plan = JsonSlurper().parse(planFile) as Map<*, *>
-            check(plan["complete"] == true && plan["targets"] == emptyMap<String, Any>() &&
-                plan["diff"] == mapOf("base" to "base", "mergeBase" to mergeBase)) {
+            val plan = Json.parseToJsonElement(planFile.readText()).jsonObject
+            val expectedDiff = JsonObject(mapOf("base" to JsonPrimitive("base"), "mergeBase" to JsonPrimitive(mergeBase)))
+            check(plan["complete"] == JsonPrimitive(true) && plan["targets"] == JsonObject(emptyMap()) && plan["diff"] == expectedDiff) {
                 "Expected a complete plan with no targets for an unchanged diff. See $planFile."
             }
             check(!diffOutput.resolve("jvm").exists() && !diffOutput.resolve("work").exists()) {
