@@ -1,0 +1,89 @@
+name: PR Mutation Testing
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: PR Mutation Testing (JVM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for changed JVM sources
+        id: diff
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only --no-renames --diff-filter=d "$PR_BASE_SHA...HEAD" -- ':(glob)src/main/kotlin/**/*.kt')
+          if [[ -n "$changed" ]]; then
+            echo 'has-changes=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No Kotlin production files changed in the root project.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up JDK
+        if: steps.diff.outputs.has-changes == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        if: steps.diff.outputs.has-changes == 'true'
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Test mutants in changed Kotlin files
+        if: steps.diff.outputs.has-changes == 'true'
+        timeout-minutes: 20
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          ./gradlew :testMutant --console=plain -PselfMutation -Pkomutant.targets=jvm \
+            -Pkomutant.diffBase="$PR_BASE_SHA" -Pkomutant.failFast=true
+
+      - name: Summarize mutation results
+        if: ${{ !cancelled() && steps.diff.outputs.has-changes == 'true' }}
+        run: |
+          report=build/komutant/report.json
+          if [[ ! -f "$report" ]]; then
+            echo 'No mutation report was generated. See the job logs for details.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          jq -r '
+            (.targets.jvm.mutants // []) as $mutants |
+            "### JVM mutation results",
+            "",
+            ($mutants | group_by(.status)[] | "- \(.[0].status): \(length)"),
+            ($mutants | map(select(.status == "SURVIVED")) |
+              if length > 0 then
+                "", "Showing \(.[0:25] | length) of \(length) surviving mutants:", "",
+                (.[:25][] | "    \(.file | @json):\(.line):\(.column) \(.original[:120] | @json) → \(.replacement[:120] | @json)")
+              else empty end),
+            "", "See the mutation-report artifact for the full HTML and JSON reports."
+          ' "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload mutation report
+        if: ${{ !cancelled() && steps.diff.outputs.has-changes == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: |
+            build/komutant/report.html
+            build/komutant/report.json
+          if-no-files-found: ignore
