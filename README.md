@@ -23,18 +23,16 @@ See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for w
 
 ## Quick start
 
-Apply the plugin from the Gradle Plugin Portal in `build.gradle.kts`. Add `mavenCentral()` to the module's dependency repositories so Komutant can resolve the compiler plugin:
+Apply the plugin from the Gradle Plugin Portal in `build.gradle.kts`:
 
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
     id("com.jsoizo.komutant") version "0.1.0"
 }
-
-repositories {
-    mavenCentral()
-}
 ```
+
+Komutant resolves the compiler plugin from Maven Central. If the module's dependency repositories do not already include `mavenCentral()`, add it.
 
 Preview the run with `planMutant`, then run `testMutant`:
 
