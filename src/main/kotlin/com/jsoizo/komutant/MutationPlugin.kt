@@ -104,10 +104,12 @@ class MutationPlugin : Plugin<Project> {
     }
 
     private fun planMutations(project: Project, extension: MutationExtension) {
-        val logs = mutationOutput(project).resolve("plan")
+        val output = mutationOutput(project)
+        val logs = output.resolve(MutationPlan.LOG_DIRECTORY)
         if (Files.isSymbolicLink(logs.toPath())) {
             throw GradleException("Cannot write plan logs through a symbolic link: $logs")
         }
+        MutationPlan.delete(output)
         val plans = runTargets(
             project, extension, logs, MutationRunner::plan,
             describe = { target, plan ->
@@ -116,6 +118,9 @@ class MutationPlugin : Plugin<Project> {
                     is TargetPlan.ManifestLoaded ->
                         if (plan.failed) plan.describeBaseline(target, logs) else plan.describe(target)
                 }
+            },
+            save = { targets, requestedTargets, _, diff ->
+                MutationPlan.write(output, targets, requestedTargets, diff)
             },
         )
         if (plans.any { it.failed }) throw GradleException("Could not plan the mutation run. See the logs in $logs")
@@ -141,7 +146,7 @@ class MutationPlugin : Plugin<Project> {
         logs: File,
         evaluate: (MutationRunner) -> T,
         describe: (target: String, T) -> List<String>,
-        save: (targets: Map<String, T>, requestedTargets: List<String>, MutationFilters, SourceDiff?) -> Unit = { _, _, _, _ -> },
+        save: (targets: Map<String, T>, requestedTargets: List<String>, MutationFilters, SourceDiff?) -> Unit,
     ): Collection<T> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")

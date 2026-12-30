@@ -45,7 +45,7 @@ Preview the run with `planMutant`, then run `testMutant`:
 
 `planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
 
-Reports are written to `<module>/build/komutant/report.html` and `report.json`.
+The plan is written to `<module>/build/komutant/plan.json`. Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
 To resolve the Gradle plugin from Maven Central, add `mavenCentral()` to `pluginManagement.repositories` in `settings.gradle.kts`.
 
@@ -230,7 +230,7 @@ komutant {
 
 ## Reports
 
-`report.html` lists each mutant with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json).
+`report.html` lists each mutant with its status per target. `report.json` follows [`schemas/report-v1.schema.json`](schemas/report-v1.schema.json). `plan.json` follows [`schemas/plan-v1.schema.json`](schemas/plan-v1.schema.json).
 
 | Status | Meaning |
 | --- | --- |

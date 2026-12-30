@@ -81,7 +81,7 @@ internal data class ReportMutant(
 
 internal fun TargetResult.toReport(): ReportTarget = ReportTarget.from(this)
 
-private fun BaselineResult.toReport(): ReportBaseline = when (this) {
+internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline = when (this) {
     is BaselineResult.Passed -> ReportBaseline(status, log = log)
     is BaselineResult.Timeout -> ReportBaseline(status, Reason.BaselineTimedOut(timeoutSeconds).describe(), log)
     is BaselineResult.Error ->
@@ -148,19 +148,27 @@ internal fun TargetOutcome.headline(name: String): String = when (this) {
 
 internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
     val total = mutationsToRun.size
-    val rows = mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
-        .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file })
+    val rows = mutantsByFile()
         .map { (file, count) -> Triple("$count", "(${(count * 100.0 / total).roundToInt()}%)", file) }
     val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
     val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
-    return listOf("$name: $total ${if (total == 1) "mutant" else "mutants"} to run, ${mutations.size - total} without coverage") +
+    return listOf("$name: $total ${if (total == 1) "mutant" else "mutants"} to run, $noCoverageCount without coverage") +
         rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" } +
         describeSlowestTests(name, testTimes)
 }
 
+internal fun TargetPlan.ManifestLoaded.mutantsByFile(): Map<String, Int> =
+    mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
+        .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file }).toMap()
+
+internal val TargetPlan.ManifestLoaded.noCoverageCount: Int get() = mutations.size - mutationsToRun.size
+
+internal fun List<TestTime>.slowestFirst(): List<TestTime> =
+    sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test))
+
 private fun describeSlowestTests(name: String, times: List<TestTime>): List<String> {
     if (times.isEmpty()) return listOf("$name: test times are not available")
-    val rows = times.sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test)).take(10)
+    val rows = times.slowestFirst().take(10)
         .map { "%.3fs".format(Locale.ROOT, it.milliseconds / 1000.0) to it.test }
     val timeWidth = rows.maxOf { (time) -> time.length }
     return listOf("$name: slowest tests in the baseline") + rows.map { (time, test) -> "  ${time.padStart(timeWidth)}  $test" }

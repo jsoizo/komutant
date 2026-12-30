@@ -310,6 +310,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         }
 
         fun verifyPlan(successScenario: String) {
+            val planFile = output.resolve("plan.json")
             fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
                 .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
 
@@ -334,6 +335,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 Files.deleteIfExists(planLogs.toPath())
             }
 
+            Files.deleteIfExists(planFile.toPath())
+            Files.createSymbolicLink(planFile.toPath(), reportFile.toPath())
             for ((scenario, expectedExit, expectedLines) in listOf(
                 Triple(
                     successScenario, 0,
@@ -352,9 +355,32 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
                         console.takeLast(30).joinToString("\n")
                 }
+                check(planFile.isFile && !Files.isSymbolicLink(planFile.toPath())) { "Expected a standalone $planFile for $scenario." }
+                val plan = JsonSlurper().parse(planFile) as Map<*, *>
+                val targets = plan["targets"] as Map<*, *>
+                check(plan["schemaVersion"] == 1 && plan["complete"] == true && plan["requestedTargets"] == listOf("jvm") &&
+                    targets.keys == setOf("jvm")) {
+                    "Unexpected plan metadata for $scenario. See $planFile."
+                }
+                val jvm = targets["jvm"] as Map<*, *>
+                val baseline = jvm["baseline"] as? Map<*, *>
                 if (scenario == successScenario) {
                     val slowTest = Regex(""" +\d+\.\d{3}s  integration\.LimitsTest\.checksBoundary""")
                     check(console.any(slowTest::matches)) { "Expected plan to show the time of LimitsTest.checksBoundary. See $log." }
+                    val times = (jvm["testTimes"] as List<*>).map { it as Map<*, *> }
+                    check(baseline?.get("status") == "PASSED" && jvm["mutantsByFile"] == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
+                        jvm["noCoverageCount"] == 1 && times.any {
+                            it["test"] == "integration.LimitsTest.checksBoundary" && (it["milliseconds"] as Number).toLong() >= 0
+                        }) {
+                        "Expected counts and baseline test timings for $scenario. See $planFile."
+                    }
+                } else {
+                    val failure = if (scenario == "compile-error") jvm["manifestError"] as? Map<*, *> else baseline
+                    val expectedLog = if (scenario == "compile-error") "plan/jvm/build.log" else "plan/jvm/baseline.log"
+                    check(failure?.get("log") == expectedLog && output.resolve(expectedLog).isFile &&
+                        jvm["mutantsByFile"] == null && jvm["testTimes"] == null) {
+                        "Expected failure details for $scenario. See $planFile."
+                    }
                 }
                 check(!planLogs.resolve("macosArm64").exists()) { "plan created logs for the unselected macosArm64 target. See $planLogs." }
                 check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
@@ -395,12 +421,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val mergeBase = git("rev-parse", "HEAD")
 
             val diffOutput = project.resolve("shared/build/komutant")
+            val diffOptions = listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization")
             fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, String>?) {
                 val log = fixture.resolve("build/diff-$case.log")
                 val exitCode = runFixture(
-                    ":shared:testMutant", log,
-                    listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization"),
-                    project, mapOf("GIT_DIR" to project.resolve(".git").path),
+                    ":shared:testMutant", log, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
                 )
                 fun requireOutcome(condition: Boolean, mismatch: () -> String) {
                     check(condition) { "diff-$case: ${mismatch()}\n" + log.readLines().takeLast(30).joinToString("\n") }
@@ -422,6 +447,17 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
 
             verifyDiff("no-change", "No mutation was selected, because no Kotlin source file", expectedStatuses = null)
+            val planLog = fixture.resolve("build/diff-plan-no-change.log")
+            val planExit = runFixture(
+                ":shared:planMutant", planLog, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
+            )
+            val planFile = diffOutput.resolve("plan.json")
+            check(planExit == 0 && planFile.isFile) { "Expected a plan for an unchanged diff. See $planLog." }
+            val plan = JsonSlurper().parse(planFile) as Map<*, *>
+            check(plan["complete"] == true && plan["targets"] == emptyMap<String, Any>() &&
+                plan["diff"] == mapOf("base" to "base", "mergeBase" to mergeBase)) {
+                "Expected a complete plan with no targets for an unchanged diff. See $planFile."
+            }
             check(!diffOutput.resolve("jvm").exists() && !diffOutput.resolve("work").exists()) {
                 "Expected no worker build without a changed file. See $diffOutput."
             }
