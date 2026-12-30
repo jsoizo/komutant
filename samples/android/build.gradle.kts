@@ -24,6 +24,7 @@ kotlin {
 }
 
 komutant {
+    failOnSurvivors = false
     enableAndroidHostTests.set(true)
     platforms.add(MutationPlatform.ANDROID)
 }

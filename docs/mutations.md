@@ -374,9 +374,10 @@ The first matching row determines the status.
 | Test results missing or invalid | `ERROR` |
 | All tests passed | `SURVIVED` |
 
-`KILLED` and `TIMEOUT` count as detected. `SURVIVED` does not fail the task. `testMutant` fails when:
+`KILLED` and `TIMEOUT` count as detected. `testMutant` fails when any of the following occurs.
 
 - The build fails or the mutant list cannot be read.
 - The baseline fails. The plugin skips the selected mutants and reports them as `ERROR`.
 - The final baseline fails. Mutants keep their status, but `KILLED` and `TIMEOUT` may be wrong.
 - Any mutant ends in `ERROR`.
+- Any selected target reports a `SURVIVED` mutant and `failOnSurvivors` is `true` (the default). The task writes both reports before applying this check.

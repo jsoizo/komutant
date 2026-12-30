@@ -185,7 +185,7 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
             "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",
-            "sample.kotlinVersion", "sample.agpVersion",
+            "komutant.failOnSurvivors", "sample.kotlinVersion", "sample.agpVersion",
         ).forEach { key ->
             providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
         }

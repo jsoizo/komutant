@@ -101,6 +101,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         val scenarios = if (requested == null) {
             mapOf(
                 "verdicts" to verdicts,
+                "fail-on-survivors-disabled" to verdicts,
+                "fail-on-survivors-overridden" to verdicts,
                 "junit4" to verdicts,
                 "failing-finalizer" to listOf("ERROR", "ERROR", "ERROR"),
                 "reset-environment" to verdicts,
@@ -114,7 +116,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "file-patterns" to verdicts,
                 "fail-fast" to verdicts,
                 "fail-fast-overridden" to verdicts,
-                "timeout" to listOf("TIMEOUT", "SURVIVED", "NO_COVERAGE"),
+                "timeout" to listOf("TIMEOUT", "KILLED", "NO_COVERAGE"),
                 "endless-output" to listOf("TIMEOUT", "SURVIVED", "NO_COVERAGE"),
                 "daemon-crash" to listOf("ERROR", "SURVIVED", "NO_COVERAGE"),
                 "worker-settings" to verdicts,
@@ -124,6 +126,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         }
         val output = fixture.resolve("shared/build/komutant")
         val reportFile = output.resolve("report.json")
+        val htmlReport = output.resolve("report.html")
 
         fun runFixture(
             task: String,
@@ -150,6 +153,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         fun verifyScenario(scenario: String, expectedStatuses: List<String>) {
             Files.deleteIfExists(reportFile.toPath())
+            Files.deleteIfExists(htmlReport.toPath())
             val postTestRun = if (scenario == "post-test-failure") {
                 Files.deleteIfExists(output.resolve("post-test-baseline").toPath())
                 UUID.randomUUID().toString()
@@ -169,14 +173,15 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 when (scenario) {
                     "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
                     "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
+                    "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=true")
                     "worker-settings" -> listOf("--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
                     else -> emptyList()
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
             val exitCode = runFixture(":shared:testMutant", log, options)
-            requireOutcome(reportFile.isFile) { "$scenario did not produce a report." }
+            requireOutcome(reportFile.isFile && htmlReport.isFile) { "$scenario did not produce both reports." }
             val report = JsonSlurper().parse(reportFile) as Map<*, *>
             val targets = report["targets"] as Map<*, *>
-            requireOutcome(report["schemaVersion"] == 1 && targets.keys == setOf("jvm")) {
+            requireOutcome(report["schemaVersion"] == 1 && report["complete"] == true && targets.keys == setOf("jvm")) {
                 "Unexpected report schema or targets in $reportFile."
             }
             val excludedTests = if (scenario == "selected-tests-and-operators") listOf("integration.LimitsTest.checksBoundary") else null
@@ -234,6 +239,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 val detectedAgain = "integration.LimitsTest.checksBoundaryAgain()[jvm]"
                 val failedTests = when (scenario) {
                     "test-process-crash" -> listOf(null)
+                    "timeout" -> listOf(listOf("integration.LimitsTest.coversChildAge()[jvm]"))
                     "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
                     "selected-tests-and-operators" -> listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
                     "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
@@ -265,9 +271,17 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             requireOutcome(unmatchedIncludes == if (scenario == "file-patterns") listOf("**/missing/**") else emptyList<String>()) {
                 "$scenario logged unexpected unmatched includes: $unmatchedIncludes."
             }
-            val expectedExit = if ("ERROR" in expectedStatuses) 1 else 0
-            requireOutcome(exitCode == expectedExit) {
-                "$scenario expected Gradle exit $expectedExit, got $exitCode."
+            val expectedFailure = when {
+                "ERROR" in expectedStatuses -> "Mutation testing failed."
+                "SURVIVED" in expectedStatuses && scenario != "fail-on-survivors-disabled" -> "Mutation testing found surviving mutants."
+                else -> null
+            }
+            val expectedExit = if (expectedFailure == null) 0 else 1
+            requireOutcome(exitCode == expectedExit && (expectedFailure == null || expectedFailure in log.readText())) {
+                "$scenario expected Gradle exit $expectedExit${expectedFailure?.let { " with $it" }.orEmpty()}, got $exitCode."
+            }
+            if ("SURVIVED" in expectedStatuses) {
+                requireOutcome(">SURVIVED<" in htmlReport.readText()) { "$scenario did not show the survivor in the HTML report." }
             }
         }
 
@@ -275,7 +289,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val jvmReportFile = fixture.resolve("server/build/komutant/report.json")
             Files.deleteIfExists(jvmReportFile.toPath())
             val log = fixture.resolve("build/kotlin-jvm.log")
-            val exitCode = runFixture(":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-x", "test"))
+            val exitCode = runFixture(
+                ":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pkomutant.failOnSurvivors=false", "-x", "test"),
+            )
             check(exitCode == 0 && jvmReportFile.isFile) {
                 "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" + log.readLines().takeLast(30).joinToString("\n")
             }
@@ -306,7 +322,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         fun verifyDependentModule() {
             val log = fixture.resolve("build/dependent-module.log")
             fileOperations.delete { delete(fixture.resolve("support/build")) }
-            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=dependent-module"))
+            val exitCode = runFixture(
+                ":shared:testMutant", log,
+                listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=dependent-module", "-Pkomutant.failOnSurvivors=false"),
+            )
             val leaked = listOf("shared", "support").flatMap { mutatedFiles(fixture.resolve("$it/build")) }
             val killed = "jvm src/dependentModule/kotlin/Adults.kt:3:41 KILLED" in log.readLines()
             check(exitCode == 0 && killed && leaked.isEmpty()) {

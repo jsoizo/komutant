@@ -219,12 +219,14 @@ komutant {
 - **`excludedTests`:** Gradle [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering), applied to all targets. Start each pattern with a package name or `*.` so Kotlin/Native can match it. For nested classes, use `*` between class names (for example, `com.example.CsvTest*Large.readsManyRows`). Exclude the whole class for Kotest specs, and for JUnit `@Nested` classes on Gradle 9.3.0.
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
 - **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
+- `failOnSurvivors` defaults to `true`. If any selected target reports a `SURVIVED` mutant, `testMutant` fails after writing both reports. Set `failOnSurvivors = false` to allow survivors.
 
 | Flag | Purpose |
 | --- | --- |
 | `-Pkomutant.targets=<names>` | Override `platforms` with comma-separated target names (e.g. `jvm,macosArm64`). |
 | `-Pkomutant.diffBase=<ref>` | Mutate only entire Kotlin files added or modified since the merge base with `<ref>`, including uncommitted and untracked files. Fails if history to the merge base is missing; in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
 | `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
+| `-Pkomutant.failOnSurvivors=<bool>` | Override `failOnSurvivors` for a single run. |
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
 | `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout before and after reaching the mutation (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
 

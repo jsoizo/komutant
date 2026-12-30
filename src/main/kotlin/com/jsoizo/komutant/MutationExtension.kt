@@ -49,6 +49,9 @@ interface MutationExtension {
      */
     val failFast: Property<Boolean>
 
+    /** Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors` overrides this value. */
+    val failOnSurvivors: Property<Boolean>
+
     /**
      * Time limit in seconds for each run without a mutation: the baseline at the start and the one at the end.
      * The default is 900. `-Pkomutant.baselineTimeoutSeconds` overrides this value.

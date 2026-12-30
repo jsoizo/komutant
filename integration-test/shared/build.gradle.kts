@@ -42,6 +42,7 @@ if (scenario == "file-patterns") {
     }
 }
 if (scenario.startsWith("fail-fast")) komutant { failFast = true }
+if (scenario in setOf("fail-on-survivors-disabled", "fail-on-survivors-overridden")) komutant { failOnSurvivors = false }
 
 if (scenario == "fixed-output") {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {

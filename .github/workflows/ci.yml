@@ -173,7 +173,14 @@ jobs:
             grep -Fx "$target: 3 mutants to run, 1 without coverage" "$plan_log"
           done
 
-          gradle -p samples/web testMutant -Pkomutant.timeoutSeconds=15
+          test_log="$RUNNER_TEMP/komutant-web-test.log"
+          if gradle -p samples/web testMutant --console=plain \
+            -Pkomutant.timeoutSeconds=15 -Pkomutant.failOnSurvivors=true 2>&1 | tee "$test_log"; then
+            echo 'Expected testMutant to fail on surviving mutants'
+            exit 1
+          fi
+          grep -F 'Mutation testing found surviving mutants' "$test_log"
+          test -s samples/web/build/komutant/report.html
           jq -e --arg targets "${targets[*]}" '
             .complete and
             (.targets | keys == ($targets | split(" ") | sort)) and

@@ -24,5 +24,6 @@ kotlin {
 }
 
 komutant {
+    failOnSurvivors = false
     platforms.add(MutationPlatform.IOS_SIMULATOR_ARM64)
 }

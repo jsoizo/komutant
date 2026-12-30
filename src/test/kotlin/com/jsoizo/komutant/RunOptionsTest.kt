@@ -16,17 +16,18 @@ class RunOptionsTest {
         assertEquals(
             RunOptions(
                 listOf(host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 1200,
-                fixedMutantTimeoutSeconds = 60, failFast = false, diffBase = "origin/main",
+                fixedMutantTimeoutSeconds = 60, failFast = false, failOnSurvivors = false, diffBase = "origin/main",
             ),
             options(
                 "komutant.targets" to " host ", "komutant.baselineTimeoutSeconds" to "1200",
                 "komutant.timeoutSeconds" to "60", "komutant.failFast" to "false", "komutant.diffBase" to "origin/main",
+                "komutant.failOnSurvivors" to "false",
             ),
         )
         assertEquals(
             RunOptions(
                 listOf(desktop, host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 300,
-                fixedMutantTimeoutSeconds = null, failFast = true, diffBase = null,
+                fixedMutantTimeoutSeconds = null, failFast = true, failOnSurvivors = true, diffBase = null,
             ),
             options("sample" to "1"),
         )
@@ -96,9 +97,10 @@ class RunOptionsTest {
             ("komutant.baselineTimeoutSeconds" to "-1") to
                 "Invalid value for -Pkomutant.baselineTimeoutSeconds: -1. Use a positive number of seconds.",
             ("komutant.failFast" to "yes") to "Invalid value for -Pkomutant.failFast: yes. Use true or false.",
+            ("komutant.failOnSurvivors" to "yes") to "Invalid value for -Pkomutant.failOnSurvivors: yes. Use true or false.",
             ("komutant.target" to "desktop") to "Unknown options: [komutant.target]. " +
                 "Available options: [komutant.targets, komutant.baselineTimeoutSeconds, komutant.timeoutSeconds, komutant.failFast, " +
-                "komutant.diffBase]",
+                "komutant.failOnSurvivors, komutant.diffBase]",
         )
         for ((option, message) in cases) {
             assertEquals(message, assertFailsWith<GradleException> { options(option) }.message)
@@ -113,6 +115,7 @@ class RunOptionsTest {
         commandLineNames: Set<String> = properties.map { it.first }.toSet(),
     ): RunOptions = runOptions(
         available, missingAndroidHint, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true,
+        failOnSurvivorsByDefault = true,
         mapOf(*properties)::get,
     )
 }
