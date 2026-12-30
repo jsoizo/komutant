@@ -103,8 +103,63 @@ jobs:
           gradle planMutant -Psample.androidFirst
           gradle planMutant -Psample.androidFirst -Psample.existingHostTests
 
+      - name: Save Gradle dependencies
+        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+  integration:
+    name: ${{ matrix.name }} (JDK ${{ matrix.java }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      KOTLIN_VERSION: '2.5.0'
+      GRADLE_VERSION: '9.9.4'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: gradle, name: Gradle integration, java: 17 }
+          - { suite: web, name: Web and Node.js integration, java: 25 }
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-disabled: true
+
+      - name: Restore Gradle dependencies
+        id: gradle-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.gradle/caches
+          key: gradle-integration-${{ runner.os }}-${{ runner.arch }}-${{ env.GRADLE_VERSION }}-${{ env.KOTLIN_VERSION }}-${{ matrix.java }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-integration-${{ runner.os }}-${{ runner.arch }}-${{ env.GRADLE_VERSION }}-${{ env.KOTLIN_VERSION }}-${{ matrix.java }}-
+            gradle-${{ runner.os }}-${{ runner.arch }}-${{ env.GRADLE_VERSION }}-${{ env.KOTLIN_VERSION }}-${{ matrix.java }}-
+
+      - name: Check multi-project Gradle integration
+        if: matrix.suite == 'gradle'
+        run: gradle checkGradleIntegration -Psample.kotlinVersion="$KOTLIN_VERSION"
+
+      - name: Publish the plugins locally
+        if: matrix.suite == 'web'
+        run: gradle publishLocalPlugins
+
       - name: Check mutation testing in the web sample
-        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        if: matrix.suite == 'web'
         shell: bash
         run: |
           plan_log="$RUNNER_TEMP/komutant-web-plan.log"
@@ -134,7 +189,7 @@ jobs:
             )' samples/web/build/komutant/report.json
 
       - name: Check Node.js runner failures and npm lock isolation
-        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        if: matrix.suite == 'web'
         working-directory: integration-test
         shell: bash
         run: |
@@ -153,11 +208,6 @@ jobs:
               all(.mutants[]; .status == "KILLED" and .failedTests == null)
             )' node/build/komutant/report.json
 
-      - name: Check multi-project Gradle integration
-        if: matrix.java == 17
-        run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}
-
-      # Pull requests can read caches saved on main, but caches they save are not shared
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -210,18 +260,19 @@ jobs:
     name: CI Result
     # A skipped job satisfies a required check, so evaluate the results even when a dependency fails
     if: always()
-    needs: [jvm, windows-native]
+    needs: [jvm, integration, windows-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
     steps:
-      - name: Require JVM and Windows jobs to succeed
+      - name: Require JVM, integration, and Windows jobs to succeed
         env:
           JVM_RESULT: ${{ needs.jvm.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
           WINDOWS_RESULT: ${{ needs.windows-native.result }}
         run: |
-          if [[ "$JVM_RESULT" != success || "$WINDOWS_RESULT" != success ]]; then
-            echo "::error::JVM jobs finished with '$JVM_RESULT' and Windows finished with '$WINDOWS_RESULT'"
+          if [[ "$JVM_RESULT" != success || "$INTEGRATION_RESULT" != success || "$WINDOWS_RESULT" != success ]]; then
+            echo "::error::JVM jobs finished with '$JVM_RESULT', integration with '$INTEGRATION_RESULT', and Windows with '$WINDOWS_RESULT'"
             exit 1
           fi
 
