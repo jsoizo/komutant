@@ -7,6 +7,7 @@ Extract both runtime sources from the JAR into the build directory and compile t
 | Target | Entries under `com/jsoizo/komutant/runtime/` |
 | --- | --- |
 | JVM, Android host tests | `common.kt`, `jvm.kt` |
+| Kotlin/JS on Node.js (Kotlin 2.5, Node.js 22.3 or later) | `common.kt`, `node.kt` |
 | Linux x86-64, macOS Arm64, and simulators for iOS, tvOS, and watchOS | `common.kt`, `native.kt` |
 | Windows x64 | `common.kt`, `mingw.kt` |
 

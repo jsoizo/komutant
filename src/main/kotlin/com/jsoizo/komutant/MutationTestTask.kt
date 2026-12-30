@@ -8,13 +8,18 @@ import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestResult
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.internal.testing.KotlinTestRunnerListener
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 import java.io.File
 import java.nio.file.Path
 
-internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excludedTests: List<String>) {
+internal fun AbstractTestTask.configureMutationTest(
+    files: InvocationFiles,
+    excludedTests: List<String>,
+) {
     reports.junitXml.required.set(true)
     reports.junitXml.outputLocation.set(files.testResults.toFile())
     ignoreFailures = false
@@ -28,13 +33,7 @@ internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excl
     inputs.properties(environment)
     val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
     when (this) {
-        is Test -> {
-            configureJvmMutationTest(environment, failFast)
-            // Not for Kotlin/Native, where the Kotlin Gradle plugin records wrong times since Kotlin 2.4
-            if (project.providers.gradleProperty(RECORD_TIMES_PROPERTY).orNull.toBoolean()) {
-                addTestListener(TestTimeRecorder(files.testTimes))
-            }
-        }
+        is Test -> configureJvmMutationTest(environment, failFast)
         // simctl passes only variables with this prefix to the tests, without the prefix
         is KotlinNativeSimulatorTest ->
             configureNativeMutationTest(environment.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" }, files.hits, failFast, failureRecorder)
@@ -49,7 +48,19 @@ internal fun AbstractTestTask.configureMutationTest(files: InvocationFiles, excl
             }
             configureNativeMutationTest(environment, files.hits, failFast, failureRecorder, windowsJob)
         }
+        is KotlinJsTest -> {
+            ignoreRunFailures = false
+            this.environment.putAll(environment)
+            checkRunnerExit()
+            configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
+                stopTestProcesses(files.hits)
+            }
+        }
         else -> throw GradleException("Unsupported test task: $path")
+    }
+    // The Kotlin Gradle plugin records wrong times for Native since Kotlin 2.4.
+    if ((this is Test || this is KotlinJsTest) && project.providers.gradleProperty(RECORD_TIMES_PROPERTY).orNull.toBoolean()) {
+        addTestListener(TestTimeRecorder(files.testTimes))
     }
 }
 
@@ -74,13 +85,22 @@ private fun KotlinNativeTest.configureNativeMutationTest(
     windowsJob: String? = null,
 ) {
     settings.forEach { (key, value) -> environment(key, value) }
-    addRunListener(failureRecorder)
-    if (failFast) {
-        addTestListener(NativeFailFast {
-            if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)
-        })
+    configureExternalMutationTest(settings, failFast, failureRecorder, { environment }) {
+        if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)
     }
+}
+
+private fun KotlinTest.configureExternalMutationTest(
+    settings: Map<String, String>,
+    failFast: Boolean,
+    failureRecorder: TestRunFailureRecorder,
+    testEnvironment: () -> Map<String, *>,
+    stopTests: () -> Unit,
+) {
+    addRunListener(failureRecorder)
+    if (failFast) addTestListener(ExternalFailFast(stopTests))
     doLast {
+        val environment = testEnvironment()
         if (settings.any { (key, value) -> environment[key] != value }) {
             throw GradleException(
                 "The environment of $path was replaced, so the tests ran without the mutation settings. " +
@@ -111,8 +131,8 @@ private class TestRunFailureRecorder(private val marker: File) : TestListener, K
     }
 }
 
-/** Kotlin/Native test tasks do not support Gradle's `failFast` ([KT-32108](https://youtrack.jetbrains.com/issue/KT-32108)). */
-private class NativeFailFast(private val stopTests: () -> Unit) : TestListener {
+/** [KotlinTest] does not support Gradle's `failFast` ([KT-32108](https://youtrack.jetbrains.com/issue/KT-32108)). */
+private class ExternalFailFast(private val stopTests: () -> Unit) : TestListener {
     override fun beforeSuite(suite: TestDescriptor) = Unit
     override fun afterSuite(suite: TestDescriptor, result: TestResult) = Unit
     override fun beforeTest(testDescriptor: TestDescriptor) = Unit

@@ -7,7 +7,10 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.konan.target.KonanTarget
@@ -35,6 +38,17 @@ internal sealed interface MutationTarget {
         override val platform: MutationPlatform,
         override val testTask: String,
     ) : MutationTarget
+
+    data class Web(
+        override val name: String,
+        override val platform: MutationPlatform,
+        override val testTask: String,
+    ) : MutationTarget {
+        override val workerArguments get() = listOf(
+            "-Pkotlin.incremental.js=false",
+            "-Pkotlin.incremental.js.klib=false",
+        )
+    }
 
     data class Android(override val testTask: String, val createHostTest: Boolean) : MutationTarget {
         override val name get() = ANDROID_TARGET
@@ -83,6 +97,7 @@ private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget?
 
 private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
     val host = HostManager.hostOrNull
+    val supportsWeb = !runsOnWindows && project.getKotlinPluginVersion().substringBeforeLast('.') == "2.5"
     for (target in targets) {
         val mutationTarget = when {
             target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
@@ -98,6 +113,7 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")
             }
+            supportsWeb && target is KotlinJsIrTarget -> project.webMutationTarget(target) ?: continue
             // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
             target.name == ANDROID_TARGET && project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) ->
                 project.androidMutationTarget(target) ?: continue
@@ -105,4 +121,14 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
         }
         put(mutationTarget, target)
     }
+}
+
+private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
+    val name = target.name
+    val candidate = when {
+        target.wasmTargetType == null && target.isNodejsConfigured ->
+            MutationTarget.Web(name, MutationPlatform.JS, "${name}NodeTest")
+        else -> return null
+    }
+    return candidate.takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
 }

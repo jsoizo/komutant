@@ -1,6 +1,6 @@
 # Komutant
 
-A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
+A Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects. Runs `testMutant` against JVM tests, Android host tests, Kotlin/JS on Node.js, Linux x86-64 tests, Windows x64 tests, macOS Arm64 tests, and iOS, tvOS, and watchOS simulator tests.
 
 See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for what gets mutated, and [compiler plugin docs](docs/compiler-plugin.md) if you are not using Gradle.
 
@@ -107,6 +107,28 @@ komutant {
 
 `MutationPlatform.JVM` selects all JVM targets, including custom names such as `jvm("desktop")`. For Kotlin/Native test availability by target and host, see the **Running tests** column in [Kotlin/Native supported targets and hosts](https://kotlinlang.org/docs/native-target-support.html#target-tiers).
 
+### Node.js
+
+On Linux or macOS with Kotlin 2.5, configure `nodejs()` in your Kotlin Multiplatform module. The Kotlin Gradle plugin downloads Node.js by default. If you supply your own runtime, use Node.js 22.3 or later for `process.getBuiltinModule`.
+
+```kotlin
+kotlin {
+    js { nodejs() }
+    sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
+}
+```
+
+| Target | Platform | Default test task | Runner |
+| --- | --- | --- | --- |
+| `js` | `MutationPlatform.JS` | `jsNodeTest` | Mocha on Node.js |
+
+Komutant runs only the Node.js task when the target also has browser tests.
+
+```sh
+./gradlew planMutant -Pkomutant.targets=js
+./gradlew testMutant -Pkomutant.targets=js
+```
+
 ### Android host tests
 
 For modules applying `com.android.kotlin.multiplatform.library`, opt in to run `commonTest` and `androidHostTest` on the host JVM and add host-only dependencies inside `configureEach`:
@@ -212,6 +234,7 @@ The task fails if either baseline fails or any mutant ends in `ERROR`. See [docs
 ## Samples
 
 - [KMP (`jvm`, `macosArm64`, `linuxX64`)](samples/kmp/README.md): `./gradlew testMutant`
+- [Web sample](samples/web): `./gradlew publishLocalPlugins`, then `./gradlew -p samples/web testMutant`
 - [Android host tests](samples/android/README.md): `./gradlew testMutantAndroid`
 - [Apple simulators](samples/ios/README.md): `./gradlew testMutantIos`
 
