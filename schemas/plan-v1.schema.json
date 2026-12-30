@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jsoizo/komutant/main/schemas/plan-v1.schema.json",
+  "title": "Komutant mutation plan",
+  "description": "The plan.json that planMutant writes. Later releases can add optional fields without changing schemaVersion, so ignore fields that you do not know.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "complete": {
+      "description": "True if every requested target has a result, or if diff mode skipped the run because no Kotlin source file changed. Failed targets count as results.",
+      "type": "boolean"
+    },
+    "requestedTargets": {
+      "description": "Names of the runnable targets selected for this run, in execution order.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "diff": {
+      "description": "Present if komutant.diffBase limited the plan to changed files.",
+      "type": "object",
+      "properties": {
+        "base": { "type": "string", "description": "The value of komutant.diffBase." },
+        "mergeBase": { "type": "string", "description": "Commit hash of the merge base with base." }
+      },
+      "required": ["base", "mergeBase"]
+    },
+    "targets": {
+      "description": "Results recorded so far by target name. Empty if diff mode found no changed Kotlin source files.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/target" }
+    }
+  },
+  "required": ["schemaVersion", "complete", "requestedTargets", "targets"],
+  "$defs": {
+    "target": {
+      "type": "object",
+      "properties": {
+        "baseline": { "$ref": "#/$defs/baseline" },
+        "manifestError": { "$ref": "#/$defs/manifestError" },
+        "mutantsByFile": {
+          "description": "Reachable mutant counts keyed by source file path relative to the module directory. Present after a passing baseline.",
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "noCoverageCount": {
+          "description": "Number of selected mutants that the baseline did not reach. Present after a passing baseline.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "testTimes": {
+          "description": "All recorded baseline test times, longest first. Empty when timing data is unavailable. Present after a passing baseline.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/testTime" }
+        }
+      },
+      "oneOf": [
+        { "required": ["baseline"] },
+        { "required": ["manifestError"] }
+      ],
+      "if": {
+        "required": ["baseline"],
+        "properties": { "baseline": { "properties": { "status": { "const": "PASSED" } } } }
+      },
+      "then": { "required": ["mutantsByFile", "noCoverageCount", "testTimes"] }
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["PASSED", "ERROR", "TIMEOUT"] },
+        "reason": { "type": "string", "description": "Text that explains a failed baseline." },
+        "log": { "type": "string", "description": "Path of the baseline log, relative to plan.json." },
+        "failedTests": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["status", "log"]
+    },
+    "manifestError": {
+      "description": "Why the list of mutations could not be loaded.",
+      "type": "object",
+      "properties": {
+        "summary": { "type": "string" },
+        "cause": { "type": "string" },
+        "log": { "type": "string", "description": "Path of the build log, relative to plan.json." }
+      },
+      "required": ["summary", "cause", "log"]
+    },
+    "testTime": {
+      "type": "object",
+      "properties": {
+        "test": { "type": "string", "description": "Test pattern accepted by excludedTests." },
+        "milliseconds": { "type": "integer", "description": "Recorded test duration in milliseconds." }
+      },
+      "required": ["test", "milliseconds"]
+    }
+  }
+}
