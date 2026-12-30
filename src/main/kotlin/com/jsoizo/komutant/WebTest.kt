@@ -4,7 +4,14 @@ import org.gradle.api.GradleException
 import org.jetbrains.kotlin.gradle.internal.testing.TCServiceMessagesTestExecutionSpec
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTestFramework
+import org.jetbrains.kotlin.gradle.targets.js.testing.mocha.KotlinMocha
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
+
+private fun KotlinJsTestFramework.requireNodeRunner(path: String) {
+    if (this !is KotlinMocha) {
+        throw GradleException("Unsupported Node.js test framework on $path: ${javaClass.name}.")
+    }
+}
 
 private const val FIRST_WASI_PREOPEN = 3
 
@@ -23,7 +30,9 @@ internal fun wasmtimeOptions(environment: Map<String, String>): List<String> {
 internal fun KotlinJsTest.configureWebMutationRunner(wasmtimeEnvironment: Map<String, String>?) {
     doFirst {
         val original = testFramework ?: throw GradleException("Missing Kotlin test framework on $path.")
-        if (wasmtimeEnvironment != null && original.settingsState != "KotlinWasmtime") {
+        if (wasmtimeEnvironment == null) {
+            original.requireNodeRunner(path)
+        } else if (original.javaClass.name != "org.jetbrains.kotlin.gradle.targets.wasm.testing.KotlinWasmtime") {
             throw GradleException("Expected the Kotlin Wasmtime test framework on $path.")
         }
         testFramework = MutationTestFramework(original, wasmtimeEnvironment)
@@ -40,8 +49,11 @@ private class MutationTestFramework(
         nodeJsArgs: MutableList<String>,
         debug: Boolean,
     ): TCServiceMessagesTestExecutionSpec {
-        val spec = original.createTestExecutionSpec(task, launchOpts, nodeJsArgs, debug) as? TCServiceMessagesTestExecutionSpec
-            ?: throw GradleException("Unsupported Kotlin test execution specification on ${task.path}.")
+        val spec = original.createTestExecutionSpec(task, launchOpts, nodeJsArgs, debug)
+        // Rebuilding a subclass would discard its custom execution and reporting hooks.
+        if (spec !is TCServiceMessagesTestExecutionSpec || spec.javaClass != TCServiceMessagesTestExecutionSpec::class.java) {
+            throw GradleException("Unsupported Kotlin test execution specification on ${task.path}: ${spec.javaClass.name}.")
+        }
         val processArgs = wasmtimeEnvironment?.let { environment ->
             wasmtimeOptions(environment) + withWasiArgvPlaceholder(task, spec.processArgs)
         } ?: spec.processArgs

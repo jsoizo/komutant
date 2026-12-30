@@ -114,11 +114,6 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")
             }
-            supportsWeb && target is KotlinJsIrTarget && target.wasmTargetType == KotlinWasmTargetType.WASI -> {
-                val testTask = "${target.name}WasmtimeTest"
-                if (testTask !in project.tasks.withType(KotlinJsTest::class.java).names) continue
-                MutationTarget.Web(target.name, MutationPlatform.WASM_WASI, testTask)
-            }
             supportsWeb && target is KotlinJsIrTarget -> project.webMutationTarget(target) ?: continue
             // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
             target.name == ANDROID_TARGET && project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) ->
@@ -130,8 +125,13 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
 }
 
 private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
-    if (target.wasmTargetType != null || !target.isNodejsConfigured) return null
-    val testTask = "${target.name}NodeTest"
-    if (testTask !in tasks.withType(KotlinJsTest::class.java).names) return null
-    return MutationTarget.Web(target.name, MutationPlatform.JS, testTask)
+    val name = target.name
+    val candidate = when {
+        target.wasmTargetType == null && target.isNodejsConfigured ->
+            MutationTarget.Web(name, MutationPlatform.JS, "${name}NodeTest")
+        target.wasmTargetType == KotlinWasmTargetType.WASI ->
+            MutationTarget.Web(name, MutationPlatform.WASM_WASI, "${name}WasmtimeTest")
+        else -> return null
+    }
+    return candidate.takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
 }
