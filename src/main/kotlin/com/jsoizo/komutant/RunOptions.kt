@@ -6,6 +6,7 @@ import org.gradle.api.Project
 private const val TARGETS_PROPERTY = "komutant.targets"
 private const val BASELINE_TIMEOUT_PROPERTY = "komutant.baselineTimeoutSeconds"
 private const val TIMEOUT_PROPERTY = "komutant.timeoutSeconds"
+private const val FAIL_ON_SURVIVORS_PROPERTY = "komutant.failOnSurvivors"
 internal const val DIFF_BASE_PROPERTY = "komutant.diffBase"
 private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
@@ -15,12 +16,14 @@ internal data class RunOptions(
     val baselineTimeoutSeconds: Int,
     val fixedMutantTimeoutSeconds: Int?,
     val failFast: Boolean,
+    val failOnSurvivors: Boolean,
     val diffBase: String?,
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
     mutationTargets(project), missingAndroidTests(project), extension.platforms::get,
     project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
+    extension.failOnSurvivors.get(),
 ) { project.providers.gradleProperty(it).orNull }
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
@@ -31,6 +34,7 @@ internal fun runOptions(
     commandLineNames: Set<String>,
     baselineTimeoutByDefault: Int,
     failFastByDefault: Boolean,
+    failOnSurvivorsByDefault: Boolean,
     property: (String) -> String?,
 ): RunOptions {
     fun invalid(name: String, expected: String): Nothing =
@@ -43,7 +47,13 @@ internal fun runOptions(
         value.toIntOrNull()?.takeIf { it > 0 } ?: invalid(name, POSITIVE_SECONDS)
     }
 
-    val known = setOf(TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY, DIFF_BASE_PROPERTY)
+    fun boolean(name: String, default: Boolean): Boolean = property(name)?.let {
+        it.toBooleanStrictOrNull() ?: invalid(name, "Use true or false.")
+    } ?: default
+
+    val known = setOf(
+        TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY, FAIL_ON_SURVIVORS_PROPERTY, DIFF_BASE_PROPERTY,
+    )
     val unknown = commandLineNames.filter { it.startsWith("komutant.") } - known
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")
 
@@ -81,9 +91,8 @@ internal fun runOptions(
                 "Invalid value for baselineTimeoutSeconds in the komutant block: $baselineTimeoutByDefault. $POSITIVE_SECONDS",
             ),
         fixedMutantTimeoutSeconds = seconds(TIMEOUT_PROPERTY),
-        failFast = property(FAIL_FAST_PROPERTY)?.let {
-            it.toBooleanStrictOrNull() ?: invalid(FAIL_FAST_PROPERTY, "Use true or false.")
-        } ?: failFastByDefault,
+        failFast = boolean(FAIL_FAST_PROPERTY, failFastByDefault),
+        failOnSurvivors = boolean(FAIL_ON_SURVIVORS_PROPERTY, failOnSurvivorsByDefault),
         diffBase = property(DIFF_BASE_PROPERTY),
     )
 }

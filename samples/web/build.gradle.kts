@@ -26,6 +26,7 @@ kotlin {
 }
 
 komutant {
+    failOnSurvivors = false
     includedOperators.add(MutationOperator.BOUNDARY)
     excludedTests.add("sample.BoundariesTest.stopsAfterThirdAttempt")
 }

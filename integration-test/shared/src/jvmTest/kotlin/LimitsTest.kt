@@ -32,7 +32,11 @@ class LimitsTest {
 
     @Test
     fun coversChildAge() {
-        assertTrue(isChild(7))
+        if (System.getProperty("integration.scenario") == "timeout") {
+            assertFalse(isChild(12))
+        } else {
+            assertTrue(isChild(7))
+        }
     }
 
     @Test

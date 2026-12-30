@@ -51,6 +51,7 @@ class MutationPlugin : Plugin<Project> {
         ).forEach { it.finalizeValueOnRead() }
         extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
+        extension.failOnSurvivors.convention(true)
         extension.baselineTimeoutSeconds.convention(900)
         if (project.findProperty(WORKER_PROPERTY) == project.path && project.hasProperty(CREATE_HOST_TEST_PROPERTY)) {
             configureAndroidHostTests(project)
@@ -85,8 +86,9 @@ class MutationPlugin : Plugin<Project> {
     private fun runMutations(project: Project, extension: MutationExtension) {
         val output = mutationOutput(project)
         MutationReport.delete(output)
+        val options = runOptions(project, extension)
         val results = runTargets(
-            project, extension, output, MutationRunner::run,
+            project, extension, options, output, MutationRunner::run,
             describe = { target, result ->
                 when (result) {
                     is TargetResult.ManifestUnavailable -> result.describe(target, output)
@@ -101,6 +103,12 @@ class MutationPlugin : Plugin<Project> {
         )
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
         if (results.any { it.failed }) throw GradleException("Mutation testing failed. See $output/report.json")
+        if (options.failOnSurvivors && results.any { result ->
+                result is TargetResult.ManifestLoaded && result.mutants.any { it.verdict is MutationVerdict.Survived }
+            }
+        ) {
+            throw GradleException("Mutation testing found surviving mutants. See $output/report.json")
+        }
     }
 
     private fun planMutations(project: Project, extension: MutationExtension) {
@@ -109,7 +117,7 @@ class MutationPlugin : Plugin<Project> {
             throw GradleException("Cannot write plan logs through a symbolic link: $logs")
         }
         val plans = runTargets(
-            project, extension, logs, MutationRunner::plan,
+            project, extension, runOptions(project, extension), logs, MutationRunner::plan,
             describe = { target, plan ->
                 when (plan) {
                     is TargetResult.ManifestUnavailable -> plan.describe(target, logs)
@@ -138,6 +146,7 @@ class MutationPlugin : Plugin<Project> {
     private fun <T : TargetOutcome> runTargets(
         project: Project,
         extension: MutationExtension,
+        options: RunOptions,
         logs: File,
         evaluate: (MutationRunner) -> T,
         describe: (target: String, T) -> List<String>,
@@ -145,7 +154,6 @@ class MutationPlugin : Plugin<Project> {
     ): Collection<T> {
         val version = project.getKotlinPluginVersion()
         project.logger.lifecycle("Kotlin $version: using ${compilerCoordinates(version)}")
-        val options = runOptions(project, extension)
         val filters = extension.resolveFilters()
         if (options.skippedPlatforms.isNotEmpty()) {
             val hint = missingAndroidTests(project).takeIf { MutationPlatform.ANDROID in options.skippedPlatforms }

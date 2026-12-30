@@ -31,6 +31,7 @@ kotlin {
 }
 
 komutant {
+    failOnSurvivors = false
     excludedTests.add("sample.LongPassengerListTest")
     excludedCalls.add("kotlin.check")
     if (windowsProbe) {
