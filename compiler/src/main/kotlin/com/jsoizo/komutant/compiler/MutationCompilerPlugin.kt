@@ -18,8 +18,8 @@ import org.jetbrains.kotlin.config.CompilerConfigurationKey
 internal val manifestPath = CompilerConfigurationKey.create<File>("Komutant manifest path")
 internal val sourceRootPath = CompilerConfigurationKey.create<File>("Komutant source root")
 internal val buildRootPath = CompilerConfigurationKey.create<File>("Komutant build root")
-internal val selectedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant operators")
-internal val excludedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant excluded operators")
+internal val selectedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant mutation operators")
+internal val excludedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant excluded mutation operators")
 internal val excludedCallPatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded calls")
 internal val includedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant included files")
 internal val excludedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded files")
@@ -40,7 +40,7 @@ class MutationCommandLineProcessor : CommandLineProcessor {
         }
 
         fun operator(): MutationOperator = MutationOperator.entries.find { it.id == value }
-            ?: throw CliOptionProcessingException("Unknown Komutant operator: $value")
+            ?: throw CliOptionProcessingException("Unknown Komutant mutation operator: $value")
 
         when (option) {
             CompilerOption.MANIFEST -> configuration.put(manifestPath, path())

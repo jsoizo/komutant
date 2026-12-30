@@ -33,7 +33,7 @@ function Test-WindowsSample {
         Invoke-Gradle mingwX64Test '-Psample.windowsProbe=true'
         $plan = Invoke-Gradle planMutant --console=plain '-Psample.windowsProbe=true' '-Pkomutant.targets=mingwX64'
         $plan
-        if (-not ($plan -match '^mingwX64: [1-9][0-9]* mutants to run, [0-9]+ without coverage$')) {
+        if (-not ($plan -match '^mingwX64: [1-9][0-9]* mutants to run, [0-9]+ not reached by the baseline$')) {
             throw 'No runnable Windows mutants in the plan'
         }
 
@@ -42,10 +42,10 @@ function Test-WindowsSample {
         if ($target.baseline.status -ne 'PASSED' -or $target.finalBaseline.status -ne 'PASSED') {
             throw 'The Windows baselines did not both pass'
         }
-        foreach ($verdict in @('KILLED', 'SURVIVED', 'TIMEOUT')) {
-            if ($verdict -notin $target.mutants.status) { throw "Missing Windows verdict: $verdict" }
+        foreach ($status in @('KILLED', 'SURVIVED', 'TIMEOUT')) {
+            if ($status -notin $target.mutants.status) { throw "Missing Windows mutant status: $status" }
         }
-        if ('ERROR' -in $target.mutants.status) { throw 'The Windows report contains an ERROR verdict' }
+        if ('ERROR' -in $target.mutants.status) { throw 'The Windows report contains an ERROR status' }
         if (-not ($target.mutants | Where-Object { $_.status -eq 'KILLED' -and $_.failedTests.Count -eq 1 })) {
             throw 'Windows fail-fast did not report a failed test'
         }

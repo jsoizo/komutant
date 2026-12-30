@@ -192,26 +192,26 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun rejectsVerdictsAfterMutationSitesChange() {
+    fun reportsErrorsWhenTheMutantListChangesAfterTheBaseline() {
         for (change in listOf("editSource", "deleteManifest")) {
             val result = runTarget(first = "fail+$change", second = "pass")
             val report = result.toReport()
 
             assertEquals(listOf(MutantStatus.ERROR, MutantStatus.ERROR, MutantStatus.NO_COVERAGE), report.mutants.map { it.status }, change)
             assertEquals(
-                List(2) { "mutation sites changed after the baseline" }, report.mutants.take(2).map { it.reason }, change,
+                List(2) { "mutant list changed after the baseline" }, report.mutants.take(2).map { it.reason }, change,
             )
             assertTrue(result.failed, change)
         }
     }
 
     @Test
-    fun rejectsABaselineDuringWhichMutationSitesChange() {
+    fun rejectsABaselineDuringWhichTheMutantListChanges() {
         for (change in listOf("editSource", "deleteManifest")) {
             directory.resolve("invocations.txt").delete()
             val report = runTarget(baseline = change).toReport()
 
-            assertEquals("mutation sites changed during the baseline", report.baseline?.reason, change)
+            assertEquals("mutant list changed during the baseline", report.baseline?.reason, change)
             assertMutantsBlockedByBaseline(report)
         }
     }
@@ -408,9 +408,9 @@ class MutationRunnerTest {
 
     @Test
     fun limitsMutantsByBaselineDurationWhenTimeoutIsNotSpecified() {
-        val verdict = assertIs<TargetResult.ManifestLoaded>(runTarget(first = "hang", timeout = null)).mutants.first().verdict
+        val outcome = assertIs<TargetResult.ManifestLoaded>(runTarget(first = "hang", timeout = null)).mutants.first().outcome
 
-        val timeout = assertIs<MutationVerdict.Timeout>(verdict)
+        val timeout = assertIs<MutantOutcome.Timeout>(outcome)
         assertTrue(timeout.timeoutSeconds in 11..29, "Timeout was ${timeout.timeoutSeconds}s")
     }
 
@@ -437,7 +437,7 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun keepsVerdictsWhenInvocationFilesCannotBeDeleted() {
+    fun keepsMutantStatusesWhenInvocationFilesCannotBeDeleted() {
         val report = runTarget(first = "fail+undeletable", second = "hang+undeletable", timeout = 3).toReport()
 
         assertEquals(MutantStatus.KILLED, report.mutants[0].status)

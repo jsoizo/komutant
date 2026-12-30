@@ -16,8 +16,8 @@ class GradleExecutionTest {
 
     @Test
     fun recordsHitsAtEachDeadlineBeforeCancellation() {
-        val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterwards = 60))
-        val after = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterwards = 0))
+        val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterReachingMutant = 60))
+        val after = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterReachingMutant = 0))
 
         assertEquals(
             GradleRun.TimedOut(0, emptySet()),
@@ -29,7 +29,7 @@ class GradleExecutionTest {
     @Test
     fun cancelsTheBuildEvenIfReadingHitIdsFails() {
         hits.resolve("invalid").createFile()
-        val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterwards = 60))
+        val before = deadline(TimeLimit(secondsToReachMutant = 0, secondsAfterReachingMutant = 60))
         var cancelled = false
 
         assertFailsWith<IOException> { awaitGradleTimeout(before, hits, onTimeout = { cancelled = true }) { false } }
@@ -41,7 +41,7 @@ class GradleExecutionTest {
     fun startsTheTimeLimitWhenTheMutantIsReached() {
         var calls = 0
 
-        val deadline = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterwards = 1))
+        val deadline = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterReachingMutant = 1))
         val timedOut = awaitGradleTimeout(deadline, hits, onTimeout = {}) {
             calls++
             if (calls == 1) {

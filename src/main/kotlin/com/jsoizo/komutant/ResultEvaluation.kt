@@ -21,9 +21,9 @@ internal fun evaluateCompletedTestRun(
     }
 }
 
-internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutationsUnchanged: Boolean): BaselineResult = when (run) {
+internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutantListUnchanged: Boolean): BaselineResult = when (run) {
     is TestExecution.Passed -> when {
-        !mutationsUnchanged -> BaselineResult.Error(Reason.MutationsChangedDuringBaseline, run.log)
+        !mutantListUnchanged -> BaselineResult.Error(Reason.MutantListChangedDuringBaseline, run.log)
         !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
         else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes)
     }
@@ -39,45 +39,45 @@ internal fun evaluateMutant(
     run: TestExecution,
     baseline: BaselineResult.Passed,
     activeId: Int,
-    mutationsUnchanged: Boolean,
+    mutantListUnchanged: Boolean,
     failFast: Boolean,
-): MutationVerdict {
+): MutantOutcome {
     val unexpectedHits = (run as? TestExecution.Recorded)?.hits?.takeIf { it != setOf(activeId) }
     fun inventoryChanged(tests: Map<TestCase, Int>) = unexpectedHits == null && tests != baseline.tests
 
-    val verdict = when (run) {
-        is TestExecution.Error -> MutationVerdict.Error(run.reason, log = run.log)
-        is TestExecution.Passed -> MutationVerdict.Survived(run.log, inventoryChanged(run.tests))
-        is TestExecution.Failed -> MutationVerdict.Killed(run.log, run.cause, !failFast && inventoryChanged(run.tests))
-        is TestExecution.Timeout -> MutationVerdict.Timeout(run.log, run.timeoutSeconds)
+    val outcome = when (run) {
+        is TestExecution.Error -> MutantOutcome.Error(run.reason, log = run.log)
+        is TestExecution.Passed -> MutantOutcome.Survived(run.log, inventoryChanged(run.tests))
+        is TestExecution.Failed -> MutantOutcome.Killed(run.log, run.cause, !failFast && inventoryChanged(run.tests))
+        is TestExecution.Timeout -> MutantOutcome.Timeout(run.log, run.timeoutSeconds)
     }
     val invalidations = listOfNotNull(
         unexpectedHits?.let { Reason.UnexpectedHits(activeId, it) },
-        Reason.MutationsChangedAfterBaseline.takeUnless { mutationsUnchanged },
+        Reason.MutantListChangedAfterBaseline.takeUnless { mutantListUnchanged },
     )
     return if (invalidations.isEmpty()) {
-        verdict
+        outcome
     } else {
-        val reasons = verdict.reasons() + invalidations
-        MutationVerdict.Error(reasons.first(), reasons.drop(1), run.log, verdict.testFailures())
+        val reasons = outcome.reasons() + invalidations
+        MutantOutcome.Error(reasons.first(), reasons.drop(1), run.log, outcome.testFailures())
     }
 }
 
-internal fun MutationVerdict.reasons(): List<Reason> = when (this) {
-    MutationVerdict.NoCoverage -> emptyList()
-    is MutationVerdict.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
-    is MutationVerdict.Killed -> listOfNotNull(
+internal fun MutantOutcome.reasons(): List<Reason> = when (this) {
+    MutantOutcome.NotReached -> emptyList()
+    is MutantOutcome.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
+    is MutantOutcome.Killed -> listOfNotNull(
         Reason.TestTaskFailed.takeIf { cause is KillCause.TestTaskFailure },
         Reason.TestInventoryChanged.takeIf { testInventoryChanged },
     )
-    is MutationVerdict.Timeout -> listOf(Reason.TimedOut(timeoutSeconds))
-    is MutationVerdict.Error -> reasons
+    is MutantOutcome.Timeout -> listOf(Reason.TimedOut(timeoutSeconds))
+    is MutantOutcome.Error -> reasons
 }
 
-internal fun MutationVerdict.failedTests(): List<String>? = testFailures()?.tests
+internal fun MutantOutcome.failedTests(): List<String>? = testFailures()?.tests
 
-private fun MutationVerdict.testFailures(): KillCause.TestFailures? = when (this) {
-    is MutationVerdict.Killed -> cause as? KillCause.TestFailures
-    is MutationVerdict.Error -> testFailures
-    is MutationVerdict.Survived, is MutationVerdict.Timeout, MutationVerdict.NoCoverage -> null
+private fun MutantOutcome.testFailures(): KillCause.TestFailures? = when (this) {
+    is MutantOutcome.Killed -> cause as? KillCause.TestFailures
+    is MutantOutcome.Error -> testFailures
+    is MutantOutcome.Survived, is MutantOutcome.Timeout, MutantOutcome.NotReached -> null
 }

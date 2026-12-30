@@ -39,11 +39,11 @@ class MutationReportTest {
                 listOf(
                     MutantResult(
                         2, Mutation(source.name, 2, 15, 3, 20, MutatorName.EqualityOperator, "e < f", "e <= f"),
-                        MutationVerdict.NoCoverage,
+                        MutantOutcome.NotReached,
                     ),
                     MutantResult(
                         1, Mutation(source.name, 1, 14, 1, 19, MutatorName.EqualityOperator, "a < b", "a <= b"),
-                        MutationVerdict.Killed("jvm/1.log", KillCause.TestFailures("Boundary.equal"), false),
+                        MutantOutcome.Killed("jvm/1.log", KillCause.TestFailures("Boundary.equal"), false),
                     ),
                 ),
             ),
@@ -52,7 +52,7 @@ class MutationReportTest {
                 listOf(
                     MutantResult(
                         3, Mutation(source.name, 1, 14, 1, 19, MutatorName.EqualityOperator, "a < b", "a <= b"),
-                        MutationVerdict.Error(Reason.RunUnreadable("expected <hit>"), log = "native/3.log"),
+                        MutantOutcome.Error(Reason.RunUnreadable("expected <hit>"), log = "native/3.log"),
                     ),
                 ),
                 skippedSources = listOf("../shared/<Linked>.kt"),
@@ -122,9 +122,9 @@ class MutationReportTest {
         assertTrue(html.contains("<th>Source</th><th>jvm</th><th>native&lt;&amp;&gt;</th>"))
         assertTrue(
             "<p>Included files: **/&lt;domain&gt;/**, a/</p><p>Excluded files: **/generated/**</p>" +
-                "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included operators: boundary, elvis</p>" +
-                "<p>Excluded operators: elvis, range</p><p>Excluded calls: log.*</p>" +
-                "<p>Selected only the mutations in Kotlin source files added or modified since 1a2b3c, " +
+                "<p>Excluded tests: *.&lt;Slow&gt;Test, A.b</p><p>Included mutation operators: boundary, elvis</p>" +
+                "<p>Excluded mutation operators: elvis, range</p><p>Excluded calls: log.*</p>" +
+                "<p>Selected only the mutants in Kotlin source files added or modified since 1a2b3c, " +
                 "the merge base with origin/&lt;main&gt;.</p>" in html,
         )
         assertTrue("<p>native&lt;&amp;&gt; skipped sources outside the module directory: ../shared/&lt;Linked&gt;.kt</p>" in html)
@@ -145,28 +145,28 @@ class MutationReportTest {
         val failures = KillCause.TestFailures("Boundary.equal")
         fun mutant(
             id: Int, endColumn: Int, mutatorName: MutatorName, original: String, replacement: String,
-            verdict: MutationVerdict, endLine: Int = 1,
-        ) = MutantResult(id, Mutation("Logic.kt", 1, 1, endLine, endColumn, mutatorName, original, replacement), verdict)
+            outcome: MutantOutcome, endLine: Int = 1,
+        ) = MutantResult(id, Mutation("Logic.kt", 1, 1, endLine, endColumn, mutatorName, original, replacement), outcome)
         val targets = linkedMapOf(
             "jvm" to manifestLoaded(
                 BaselineResult.Passed("jvm/baseline.log", tests, setOf(1, 2, 3, 5)),
                 listOf(
                     mutant(
                         1, 12, MutatorName.LogicalOperator, "a ?: b ?: c", "c",
-                        MutationVerdict.Killed("jvm/1.log", failures, testInventoryChanged = false),
+                        MutantOutcome.Killed("jvm/1.log", failures, testInventoryChanged = false),
                     ),
                     mutant(
                         2, 12, MutatorName.LogicalOperator, "a ?: b ?: c", "b",
-                        MutationVerdict.Killed("jvm/2.log", failures, testInventoryChanged = false),
+                        MutantOutcome.Killed("jvm/2.log", failures, testInventoryChanged = false),
                     ),
-                    mutant(3, 7, MutatorName.LogicalOperator, "a ?: b", "b", MutationVerdict.Survived("jvm/3.log", false)),
-                    mutant(5, 7, MutatorName.LogicalOperator, "a ?:\nb", "b", MutationVerdict.Timeout("jvm/5.log", 3), endLine = 2),
-                    mutant(4, 7, MutatorName.EqualityOperator, "a ?: b", "b", MutationVerdict.NoCoverage),
+                    mutant(3, 7, MutatorName.LogicalOperator, "a ?: b", "b", MutantOutcome.Survived("jvm/3.log", false)),
+                    mutant(5, 7, MutatorName.LogicalOperator, "a ?:\nb", "b", MutantOutcome.Timeout("jvm/5.log", 3), endLine = 2),
+                    mutant(4, 7, MutatorName.EqualityOperator, "a ?: b", "b", MutantOutcome.NotReached),
                 ),
             ),
             "native" to manifestLoaded(
                 BaselineResult.Passed("native/baseline.log", tests, emptySet()),
-                listOf(mutant(8, 7, MutatorName.LogicalOperator, "a ?: b", "b", MutationVerdict.NoCoverage)),
+                listOf(mutant(8, 7, MutatorName.LogicalOperator, "a ?: b", "b", MutantOutcome.NotReached)),
             ),
         )
 
@@ -224,7 +224,7 @@ class MutationReportTest {
     fun distinguishesAnUnavailableManifestFromAnEmptyOne() {
         val baseline = BaselineResult.Passed("baseline.log", tests, emptySet())
         val mutant = MutantResult(
-            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutationVerdict.NoCoverage,
+            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutantOutcome.NotReached,
         )
         val targets = mapOf(
             "jvm" to manifestLoaded(baseline, listOf(mutant)),
@@ -275,7 +275,7 @@ class MutationReportTest {
     fun explainsWhyADiffSelectedNoMutation() {
         val noMutants = manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList())
         val mutant = MutantResult(
-            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutationVerdict.NoCoverage,
+            1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutantOutcome.NotReached,
         )
         val unavailable = TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
         fun summary(files: Set<String>, vararg targets: TargetResult): String =
@@ -283,14 +283,14 @@ class MutationReportTest {
         val range = "since 1a2b3c, the merge base with main"
 
         assertEquals(
-            "No mutation was selected, because no Kotlin source file of this module was added or modified $range.", summary(emptySet()),
+            "No mutants were selected because no Kotlin source file of this module was added or modified $range.", summary(emptySet()),
         )
         val files = setOf("Logic.kt")
         assertEquals(
-            "No mutation was selected, because the Kotlin source files added or modified $range, have no mutations to run.",
+            "No mutants were selected because the Kotlin source files added or modified $range have no mutants to run.",
             summary(files, noMutants, noMutants),
         )
-        val selected = "Selected only the mutations in Kotlin source files added or modified $range."
+        val selected = "Selected only the mutants in Kotlin source files added or modified $range."
         assertEquals(selected, summary(files, noMutants, noMutants.copy(mutants = listOf(mutant))))
         assertEquals(selected, summary(files, noMutants, unavailable))
     }
@@ -332,7 +332,7 @@ class MutationReportTest {
         fun saysNothingWasSelected(requestedTargets: List<String>): Boolean {
             val diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt"))
             MutationReport.write(directory, directory, mapOf("jvm" to noMutants), requestedTargets, diff = diff)
-            return "No mutation was selected" in File(directory, "report.html").readText()
+            return "No mutants were selected" in File(directory, "report.html").readText()
         }
 
         assertFalse(saysNothingWasSelected(listOf("jvm", "macosArm64")))
@@ -380,7 +380,7 @@ class MutationReportTest {
 
         assertEquals(
             listOf(
-                "jvm: 125 mutants to run, 3 without coverage",
+                "jvm: 125 mutants to run, 3 not reached by the baseline",
                 "  115 (92%)  Price.kt",
                 "    5  (4%)  Audit.kt",
                 "    5  (4%)  Order.kt",
@@ -392,15 +392,15 @@ class MutationReportTest {
             ),
         )
         assertEquals(
-            listOf("jvm: 1 mutant to run, 0 without coverage", "  1 (100%)  Price.kt", unavailable), plan(mutations("Price.kt", 1)),
+            listOf("jvm: 1 mutant to run, 0 not reached by the baseline", "  1 (100%)  Price.kt", unavailable), plan(mutations("Price.kt", 1)),
         )
         assertEquals(
-            listOf("jvm: 0 mutants to run, 2 without coverage", unavailable),
+            listOf("jvm: 0 mutants to run, 2 not reached by the baseline", unavailable),
             plan(emptyList(), uncovered = mutations("Unused.kt", 2)),
         )
         assertEquals(
             listOf(
-                "jvm: 0 mutants to run, 0 without coverage",
+                "jvm: 0 mutants to run, 0 not reached by the baseline",
                 "jvm: slowest tests in the baseline",
                 "  12.345s  Boundary.slowest",
                 "   0.050s  Boundary.a",
@@ -424,7 +424,7 @@ class MutationReportTest {
                 listOf(
                     MutantResult(
                         1, Mutation("../Outside.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"),
-                        MutationVerdict.NoCoverage,
+                        MutantOutcome.NotReached,
                     ),
                 ),
             ),
