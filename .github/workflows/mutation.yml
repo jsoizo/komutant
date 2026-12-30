@@ -66,16 +66,33 @@ jobs:
           fi
 
           jq -r '
-            (.targets.jvm.mutants // []) as $mutants |
-            "### JVM mutation results",
-            "",
-            ($mutants | group_by(.status)[] | "- \(.[0].status): \(length)"),
-            ($mutants | map(select(.status == "SURVIVED")) |
-              if length > 0 then
-                "", "Showing \(.[0:25] | length) of \(length) surviving mutants:", "",
-                (.[:25][] | "    \(.file | @json):\(.line):\(.column) \(.original[:120] | @json) → \(.replacement[:120] | @json)")
-              else empty end),
-            "", "See the mutation-report artifact for the full HTML and JSON reports."
+            def listed($status; $label; $limit):
+              map(select(.status == $status))
+              | if length == 0 then empty
+                else
+                  "",
+                  (if length > $limit then "\($label) (showing \($limit) of \(length)):" else "\($label) (\(length)):" end),
+                  "",
+                  (.[:$limit][] | "    \(.file | @json):\(.line):\(.column) \(.original[:120] | @json) → \(.replacement[:120] | @json)")
+                end;
+            .targets.jvm as $target
+            | ($target.mutants // []) as $mutants
+            | ($target.baseline.status // "PASSED") as $baseline
+            | "### JVM mutation results",
+              "",
+              (if $target == null then "The report has no JVM target result."
+               else
+                 (if $baseline != "PASSED" then "Baseline status: \($baseline)" else empty end),
+                 ($target.baseline.reason | select(type == "string") | "    \(.[:300])"),
+                 ($target.manifestError.summary | select(. != null) | "Mutation manifest error: \(.[:300])"),
+                 (if ($mutants | length) == 0 and $baseline == "PASSED" and $target.manifestError == null
+                  then "No mutants were generated." else empty end),
+                 ($mutants | group_by(.status)[] | "- \(.[0].status): \(length)"),
+                 ($mutants | listed("SURVIVED"; "Surviving mutants"; 25)),
+                 ($mutants | listed("NO_COVERAGE"; "Mutants without coverage"; 25))
+               end),
+              (if .complete == false then "", "The report is incomplete. See the job logs for details." else empty end),
+              "", "See the mutation-report artifact for the full HTML and JSON reports."
           ' "$report" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload mutation report
