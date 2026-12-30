@@ -25,30 +25,14 @@ If another compiler plugin transforms code before Komutant and affects the mutat
 
 ## Quick start
 
-Publish this snapshot to `mavenLocal()` from this repository:
+Komutant resolves its Kotlin compiler plugin through your project's dependency repositories. If your build already uses Maven Central or a mirror that serves the compiler plugin, you're set. Otherwise, add `mavenCentral()` to your dependency repositories.
 
-```sh
-./gradlew :publishToMavenLocal :compiler:publishToMavenLocal
-```
-
-Add `mavenLocal()` to `pluginManagement.repositories` in `settings.gradle.kts`:
-
-```kotlin
-pluginManagement {
-    repositories {
-        mavenLocal()
-        gradlePluginPortal()
-        mavenCentral()
-    }
-}
-```
-
-Add `mavenLocal()` to dependency repositories in the module, and apply the plugin in `build.gradle.kts`:
+Apply Komutant from the Gradle Plugin Portal in your module's `build.gradle.kts`:
 
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
-    id("com.jsoizo.komutant") version "0.1.0-SNAPSHOT"
+    id("com.jsoizo.komutant") version "0.1.0"
 }
 ```
 
@@ -63,11 +47,13 @@ Preview the run with `planMutant`, then run `testMutant`:
 
 Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
+To resolve the Gradle plugin from Maven Central, add `mavenCentral()` to `pluginManagement.repositories` in `settings.gradle.kts`.
+
 ### SNAPSHOT builds
 
-On each push to `main`, when the `mutation` version in `gradle/libs.versions.toml` ends with `-SNAPSHOT`, the plugins are published to [Sonatype Central Portal Snapshots](https://central.sonatype.com/repository/maven-snapshots/). Snapshots are unstable and may change at any time.
+To try unreleased changes from `main`, choose a [published snapshot version](https://central.sonatype.com/repository/maven-snapshots/com/jsoizo/komutant/maven-metadata.xml) and replace `<version>-SNAPSHOT` in the example below. Snapshots are unstable and may change between builds.
 
-Add the snapshot repository to `pluginManagement.repositories` for the Gradle plugin and to the module repositories for the compiler plugin, then apply the `-SNAPSHOT` version:
+Add the snapshot repository to `pluginManagement.repositories` for the Gradle plugin and to your module's dependency repositories for the compiler plugin:
 
 ```kotlin
 // settings.gradle.kts
@@ -86,7 +72,7 @@ pluginManagement {
 // build.gradle.kts
 plugins {
     kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
-    id("com.jsoizo.komutant") version "0.1.0-SNAPSHOT"
+    id("com.jsoizo.komutant") version "<version>-SNAPSHOT"
 }
 
 repositories {
