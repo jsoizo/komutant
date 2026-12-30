@@ -89,10 +89,21 @@ mavenPublishing {
     signAllPublications()
 }
 
-// The Gradle Plugin Portal job runs without the Maven Central signing key. Signing tasks skip there,
-// while Maven Central publication requires the key for releases below.
+// Local publication and the Gradle Plugin Portal job run without the Maven Central signing key.
+// Signing tasks skip there, while Maven Central publication requires the key for releases below.
 extensions.configure<SigningExtension>("signing") {
     isRequired = false
+}
+
+if (isSnapshot) {
+    val publishPlugin = "publishPluginMavenPublicationToMavenCentralRepository"
+    val publishMarker = "publishKotlinMutationPluginMarkerMavenPublicationToMavenCentralRepository"
+    tasks.matching { it.name == publishPlugin }.configureEach {
+        mustRunAfter(":compiler:publishToMavenCentral")
+    }
+    tasks.matching { it.name == publishMarker }.configureEach {
+        mustRunAfter(publishPlugin)
+    }
 }
 
 if (!isSnapshot) {
