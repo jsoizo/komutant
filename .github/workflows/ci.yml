@@ -28,7 +28,7 @@ jobs:
           - { kotlin: 2.3.21, gradle: 9.3.0, java: 25, compiler-test: testKotlin23, plugin-test: ':test' }
           - { kotlin: 2.4.10, gradle: 9.9.4, java: 25, compiler-test: testKotlin24 }
           - { kotlin: 2.4.21, gradle: 9.9.4, java: 25, compiler-test: testKotlin24 }
-          - { kotlin: 2.5.0, gradle: 9.9.4, java: 25, compiler-test: test, plugin-test: ':test' }
+          - { kotlin: 2.5.0, gradle: 9.9.4, java: 25, compiler-test: test, plugin-test: ':test', testing-frameworks: true }
           - { kotlin: 2.5.0, gradle: 9.9.4, java: 17, compiler-test: test, plugin-test: ':test' }
 
     steps:
@@ -60,6 +60,10 @@ jobs:
 
       - name: Run unit tests and check the JVM sample
         run: gradle ${{ matrix.plugin-test }} :compiler:${{ matrix.compiler-test }} checkSample -Pkomutant.targets=jvm -Psample.kotlinVersion=${{ matrix.kotlin }}
+
+      - name: Check the JVM testing frameworks
+        if: matrix.testing-frameworks
+        run: gradle -p samples/testing-frameworks checkMutationResults --continue
 
       - name: Check Linux x86-64 mutation testing
         if: matrix.java == 25
