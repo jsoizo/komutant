@@ -51,7 +51,7 @@ To resolve the Gradle plugin from Maven Central, add `mavenCentral()` to `plugin
 
 ### SNAPSHOT builds
 
-To try unreleased changes from `main`, apply the `0.2.0-SNAPSHOT` development version shown below, or choose another [published snapshot version](https://central.sonatype.com/repository/maven-snapshots/com/jsoizo/komutant/maven-metadata.xml). Snapshots are unstable and may change between builds.
+To try unreleased changes from `main`, choose a [published snapshot version](https://central.sonatype.com/repository/maven-snapshots/com/jsoizo/komutant/maven-metadata.xml) and replace `<version>-SNAPSHOT` in the example below. Snapshots are unstable and may change between builds.
 
 Add the snapshot repository to `pluginManagement.repositories` for the Gradle plugin and to your module's dependency repositories for the compiler plugin:
 
@@ -72,7 +72,7 @@ pluginManagement {
 // build.gradle.kts
 plugins {
     kotlin("multiplatform") version "2.5.0" // or kotlin("jvm")
-    id("com.jsoizo.komutant") version "0.2.0-SNAPSHOT"
+    id("com.jsoizo.komutant") version "<version>-SNAPSHOT"
 }
 
 repositories {
