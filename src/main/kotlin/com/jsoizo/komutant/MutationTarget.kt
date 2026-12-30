@@ -124,8 +124,11 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
 }
 
 private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
-    if (target.wasmTargetType != null || !target.isNodejsConfigured) return null
-    val testTask = "${target.name}NodeTest"
-    if (testTask !in tasks.withType(KotlinJsTest::class.java).names) return null
-    return MutationTarget.Web(target.name, MutationPlatform.JS, testTask)
+    val name = target.name
+    val candidate = when {
+        target.wasmTargetType == null && target.isNodejsConfigured ->
+            MutationTarget.Web(name, MutationPlatform.JS, "${name}NodeTest")
+        else -> return null
+    }
+    return candidate.takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
 }

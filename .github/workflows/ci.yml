@@ -127,6 +127,26 @@ jobs:
               })
             )' samples/web/build/komutant/report.json
 
+      - name: Check Node.js runner failures and npm lock isolation
+        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        working-directory: integration-test
+        shell: bash
+        run: |
+          options=(-Pintegration.scenario=node -Pkotlin.js.yarn=false)
+          lock=kotlin-js-store/package-lock.json
+          gradle "${options[@]}" :node:planMutant
+          test ! -e "$lock"
+          gradle "${options[@]}" :node:jsNodeTest
+          cp "$lock" "$RUNNER_TEMP/package-lock.json"
+          gradle "${options[@]}" :node:testMutant
+          cmp "$RUNNER_TEMP/package-lock.json" "$lock"
+          jq -e '
+            .complete and (.targets.js |
+              .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+              (.mutants | map(.original) | sort) == ["value < 1", "value < 2"] and
+              all(.mutants[]; .status == "KILLED" and .failedTests == null)
+            )' node/build/komutant/report.json
+
       - name: Check multi-project Gradle integration
         if: matrix.java == 17
         run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}

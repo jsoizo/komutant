@@ -5,3 +5,4 @@ build/
 .idea/
 .claude/
 .local/
+/integration-test/kotlin-js-store/
