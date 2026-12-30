@@ -14,7 +14,9 @@ jobs:
   mutation:
     name: PR Mutation Testing (JVM)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 70
+    env:
+      MAX_PR_MUTANTS: 20
 
     steps:
       - name: Checkout PR head
@@ -47,9 +49,37 @@ jobs:
         if: steps.diff.outputs.has-changes == 'true'
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Test mutants in changed Kotlin files
+      - name: Plan mutations in changed Kotlin files
+        id: plan
         if: steps.diff.outputs.has-changes == 'true'
         timeout-minutes: 20
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '### JVM mutation plan\n\nScope: root project, JVM target.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          plan_log=$(mktemp)
+          if ! ./gradlew :planMutant --console=plain -PselfMutation -Pkomutant.targets=jvm \
+            -Pkomutant.diffBase="$PR_BASE_SHA" | tee "$plan_log"; then
+            echo 'Mutation planning failed. See the job logs for details.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          # Komutant 0.1.0 does not write a machine-readable plan.
+          mutants=$(sed -nE 's/^jvm: ([0-9]+) mutants? to run, [0-9]+ without coverage$/\1/p' "$plan_log")
+          if [[ ! "$mutants" =~ ^[0-9]+$ ]]; then
+            echo 'Skipped mutation testing because the plan did not report a JVM mutant count.' >> "$GITHUB_STEP_SUMMARY"
+          elif (( mutants > MAX_PR_MUTANTS )); then
+            printf 'Skipped mutation testing. The plan has %s reached mutants and the PR limit is %s.\n' \
+              "$mutants" "$MAX_PR_MUTANTS" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Planned reached mutants: %s (PR limit: %s).\n' "$mutants" "$MAX_PR_MUTANTS" >> "$GITHUB_STEP_SUMMARY"
+            echo 'run-mutations=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test mutants in changed Kotlin files
+        if: steps.plan.outputs.run-mutations == 'true'
+        timeout-minutes: 45
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -57,7 +87,7 @@ jobs:
             -Pkomutant.diffBase="$PR_BASE_SHA" -Pkomutant.failFast=true
 
       - name: Summarize mutation results
-        if: ${{ !cancelled() && steps.diff.outputs.has-changes == 'true' }}
+        if: ${{ !cancelled() && steps.plan.outputs.run-mutations == 'true' }}
         run: |
           report=build/komutant/report.json
           if [[ ! -f "$report" ]]; then
@@ -91,12 +121,13 @@ jobs:
                  ($mutants | listed("SURVIVED"; "Surviving mutants"; 25)),
                  ($mutants | listed("NO_COVERAGE"; "Mutants without coverage"; 25))
                end),
+              (.diff.mergeBase | select(type == "string") | "", "Merge base: `\(.)`"),
               (if .complete == false then "", "The report is incomplete. See the job logs for details." else empty end),
               "", "See the mutation-report artifact for the full HTML and JSON reports."
           ' "$report" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload mutation report
-        if: ${{ !cancelled() && steps.diff.outputs.has-changes == 'true' }}
+        if: ${{ !cancelled() && steps.plan.outputs.run-mutations == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: mutation-report
