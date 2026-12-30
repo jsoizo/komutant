@@ -71,8 +71,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
     doLast {
         val verdicts = listOf("KILLED", "SURVIVED", "NO_COVERAGE")
+        val compilerPluginOrder = verdicts + listOf("KILLED", "KILLED", "KILLED")
         val probes = mapOf(
             "cross-target" to verdicts,
+            "compiler-plugin-order" to compilerPluginOrder,
         )
         val requested = probe.orNull
         require(requested == null || requested in probes) { "Set integration.probe to one of ${probes.keys}." }
@@ -93,6 +95,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "post-test-failure" to listOf("ERROR", "ERROR", "NO_COVERAGE"),
                 "kover" to verdicts,
                 "serialization" to verdicts + listOf("KILLED", "KILLED"),
+                "compiler-plugin-order" to compilerPluginOrder,
                 "selected-tests-and-operators" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE", "KILLED"),
                 "excluded-operators" to emptyList(),
                 "file-patterns" to verdicts,
@@ -193,6 +196,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val expressions = listOf(
                 "value < 10" to limits, "age < 12" to limits, "temperature < 15" to limits,
                 "quantity > 0" to order, "require(quantity > 0)" to order,
+                "false" to "src/compose/kotlin/Feature.kt",
             )
             val expected = expressions.zip(expectedStatuses).toMap()
             if (postTestRun != null) {
@@ -453,6 +457,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 logger.lifecycle("Passed Gradle integration case plan.")
             }
         }
+
+        if (requested == "compiler-plugin-order") return@doLast
 
         verifyJvmModule()
         logger.lifecycle("Passed Gradle integration case kotlin-jvm.")

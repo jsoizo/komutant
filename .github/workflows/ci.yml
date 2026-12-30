@@ -157,6 +157,10 @@ jobs:
         if: matrix.java == 17
         run: gradle checkGradleIntegration -Psample.kotlinVersion=${{ matrix.kotlin }}
 
+      - name: Check compiler plugin ordering
+        if: matrix.java == 25
+        run: gradle checkGradleIntegration -Pintegration.probe=compiler-plugin-order -Psample.kotlinVersion=${{ matrix.kotlin }}
+
       # Pull requests can read caches saved on main, but caches they save are not shared
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'

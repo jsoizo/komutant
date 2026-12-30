@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import com.jsoizo.komutant.contract.COMPILER_PLUGIN_ID
 import com.jsoizo.komutant.contract.CompilerOption
 import kotlinx.serialization.json.Json
 import org.gradle.api.GradleException
@@ -83,7 +84,10 @@ private fun Project.configureMutationCompilation(
         task.dependsOn(prepare)
         task.inputs.file(compiler)
         task.outputs.file(files.manifest)
-        val arguments = CompilerOption.MANIFEST.arguments(files.manifest.absolutePath) +
+        val arguments = listOf(
+            "-Xcompiler-plugin-order=$COMPILER_PLUGIN_ID>androidx.compose.compiler.plugins.kotlin",
+            "-Xcompiler-plugin-order=$COMPILER_PLUGIN_ID>org.jetbrains.kotlinx.serialization",
+        ) + CompilerOption.MANIFEST.arguments(files.manifest.absolutePath) +
             CompilerOption.SOURCE_ROOT.arguments(projectDir.absolutePath) +
             CompilerOption.BUILD_ROOT.arguments(buildRoot.absolutePath) +
             filters.includedOperators.flatMap(CompilerOption.OPERATOR::arguments) +
@@ -93,14 +97,12 @@ private fun Project.configureMutationCompilation(
             filters.excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments)
         task.compilerOptions.freeCompilerArgs.addAll(arguments)
     }
-    // Compiler plugins run in the order of their classpath. Compose removes the positions of the code that it changes, and
-    // serialization copies code into generated functions, so both must run after the mutants are embedded.
     when (mutationTarget.platform.backend) {
         Backend.JVM, Backend.JS -> tasks.named(compilation.compileKotlinTaskName, BaseKotlinCompile::class.java).configure { task ->
-            task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
+            task.pluginClasspath.from(compiler)
         }
         Backend.NATIVE -> tasks.named(compilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
-            task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
+            task.compilerPluginClasspath = project.files(task.compilerPluginClasspath, compiler)
         }
     }
     checkMutatedCodeStaysIn(work, compilation.compileTaskProvider)

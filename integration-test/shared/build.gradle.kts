@@ -3,10 +3,14 @@ import com.jsoizo.komutant.MutationPlatform
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.mutation)
     alias(libs.plugins.kover) apply false
 }
+
+val scenario = providers.gradleProperty("integration.scenario").get()
+val compose = scenario == "compiler-plugin-order"
 
 repositories {
     exclusiveContent {
@@ -14,11 +18,12 @@ repositories {
         filter { includeModuleByRegex("""com\.jsoizo""", "komutant-compiler-.*") }
     }
     mavenCentral()
+    if (compose) google { content { includeGroupByRegex("androidx\\..*") } }
 }
 
-val scenario = providers.gradleProperty("integration.scenario").get()
 if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
-val serialization = scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
+if (compose) apply(plugin = "org.jetbrains.kotlin.plugin.compose")
+val serialization = compose || scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
 if (scenario in setOf("verdicts", "cross-target")) komutant { platforms.add(MutationPlatform.JVM) }
@@ -63,7 +68,11 @@ val generateSource = tasks.register("generateSource") {
 }
 
 kotlin {
-    jvm()
+    jvm {
+        if (compose) compilations.getByName("main").compileTaskProvider.configure {
+            compilerOptions.freeCompilerArgs.addAll("-P", "plugin:androidx.compose.compiler.plugins.kotlin:liveLiterals=true")
+        }
+    }
     if (scenario == "cross-target") macosArm64()
 
     sourceSets {
@@ -82,6 +91,13 @@ kotlin {
                 dependencies { implementation(libs.kotlinx.serialization.json) }
             }
             jvmTest { kotlin.srcDir("src/serializationTest/kotlin") }
+        }
+        if (compose) {
+            jvmMain {
+                kotlin.srcDir("src/compose/kotlin")
+                dependencies { implementation("org.jetbrains.compose.runtime:runtime:1.10.3") }
+            }
+            jvmTest { kotlin.srcDir("src/composeTest/kotlin") }
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

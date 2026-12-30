@@ -36,3 +36,14 @@ wasmtime --dir "$hits::/komutant-hits" --env KOMUTANT_HITS=3 --env KOMUTANT_ID=0
 Use a host path without `::` for `$hits`. Wasmtime uses that separator between the host and guest paths. The final `startUnitTests` fills the argument slot that the Kotlin test runner skips before reading test filters.
 
 Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
+
+## Compiler plugin ordering
+
+The Gradle mutation worker passes these options automatically. Pass them yourself when invoking the compiler directly with Compose or Kotlin Serialization. Quote each argument when running the compiler from a shell.
+
+```text
+-Xcompiler-plugin-order=com.jsoizo.komutant>androidx.compose.compiler.plugins.kotlin
+-Xcompiler-plugin-order=com.jsoizo.komutant>org.jetbrains.kotlinx.serialization
+```
+
+If another compiler plugin removes source positions or copies code before Komutant can insert mutants, add `-Xcompiler-plugin-order=com.jsoizo.komutant>other.plugin.id` with that plugin's compiler ID. In Gradle, add it to `compilerOptions.freeCompilerArgs` on the affected Kotlin compile task. These options control the order of IR transformations. Kotlin ignores rules for plugins absent from the compilation. See the [Kotlin compiler reference](https://kotlinlang.org/docs/compiler-reference.html#xcompiler-plugin-order-plugin-before-plugin-after) for details.

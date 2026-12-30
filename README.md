@@ -21,6 +21,10 @@ See [mutation operators](docs/mutations.md#mutation-operators-at-a-glance) for w
 - `macosArm64`: Apple Silicon and Xcode Command Line Tools.
 - `iosSimulatorArm64`, `tvosSimulatorArm64`, and `watchosSimulatorArm64`: Apple Silicon, Xcode, and a simulator runtime and device for each target you run.
 
+### Compiler plugin compatibility
+
+Komutant's Gradle worker runs its IR transformation before Compose and Kotlin Serialization. Other compiler plugins can run earlier. If they remove source positions or copy code, some mutants may be missing or incorrectly reported as `NO_COVERAGE`. See [compiler plugin ordering](docs/compiler-plugin.md#compiler-plugin-ordering) to set an order for another plugin.
+
 ## Quick start
 
 Publish this snapshot to `mavenLocal()` from this repository:
