@@ -261,6 +261,7 @@ The task fails if either baseline fails or any mutant ends in `ERROR`. See [docs
 - [Web sample](samples/web): `./gradlew publishLocalPlugins`, then `./gradlew -p samples/web testMutant`
 - [Android host tests](samples/android/README.md): `./gradlew testMutantAndroid`
 - [Apple simulators](samples/ios/README.md): `./gradlew testMutantIos`
+- [Testing frameworks](samples/testing-frameworks/README.md): JUnit 4, JUnit 5, Kotest, `kotlin.test`, and TestNG on the JVM
 
 ## Limitations
 
