@@ -1,5 +1,6 @@
 import com.vanniktech.maven.publish.DeploymentValidation
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.plugins.signing.SigningExtension
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -47,9 +48,28 @@ publishing.repositories.maven {
 mavenPublishing {
     // The release workflow waits for Maven Central in a job that can be rerun. Uploading the same version again fails.
     publishToMavenCentral(automaticRelease = true, validateDeployment = DeploymentValidation.VALIDATED)
-    val hasSigningKey = project.hasProperty("signing.keyId") || project.hasProperty("signingInMemoryKey")
-    if (!version.toString().endsWith("-SNAPSHOT") && hasSigningKey) {
-        signAllPublications()
+    signAllPublications()
+}
+
+// Local and CI publication run release versions without the Maven Central signing key. Signing tasks
+// skip there, while Maven Central publication requires the key for releases below.
+extensions.configure<SigningExtension>("signing") {
+    isRequired = false
+}
+
+val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent ||
+    providers.gradleProperty("signing.keyId").isPresent ||
+    providers.gradleProperty("signing.secretKeyRingFile").isPresent
+
+if (!version.toString().endsWith("-SNAPSHOT")) {
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        if (name.endsWith("ToMavenCentralRepository")) {
+            doFirst {
+                check(hasSigningKey) {
+                    "Set signingInMemoryKey or signing.keyId to sign the Maven Central publication."
+                }
+            }
+        }
     }
 }
 
@@ -74,6 +94,7 @@ fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
         pom {
             name.set("Komutant compiler plugin for Kotlin $line")
             description.set("Kotlin compiler plugin that instruments Kotlin code for mutation testing.")
+            inceptionYear.set("2026")
             url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {

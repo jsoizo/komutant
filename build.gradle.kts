@@ -1,9 +1,12 @@
+import com.vanniktech.maven.publish.DeploymentValidation
 import groovy.json.JsonSlurper
 import org.gradle.plugin.compatibility.compatibility
+import org.gradle.plugins.signing.SigningExtension
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.maven.publish.base)
     id("com.gradle.plugin-publish") version "2.2.1"
     id("com.gradleup.shadow") version "9.6.1"
 }
@@ -45,6 +48,7 @@ publishing {
         pom {
             name.set("Komutant")
             description.set("Gradle plugin for mutation testing Kotlin Multiplatform and Kotlin/JVM projects.")
+            inceptionYear.set("2026")
             url.set("https://github.com/jsoizo/komutant")
             licenses {
                 license {
@@ -68,14 +72,6 @@ publishing {
     }
 
     repositories {
-        if (isSnapshot) {
-            // The Gradle Plugin Portal does not accept SNAPSHOT versions
-            maven {
-                name = "mavenCentral"
-                url = uri("https://central.sonatype.com/repository/maven-snapshots/")
-                credentials(PasswordCredentials::class)
-            }
-        }
         maven {
             name = "sample"
             url = uri(layout.buildDirectory.dir("repo"))
@@ -83,19 +79,42 @@ publishing {
     }
 }
 
+val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent ||
+    providers.gradleProperty("signing.keyId").isPresent ||
+    providers.gradleProperty("signing.secretKeyRingFile").isPresent
+
+mavenPublishing {
+    // The release workflow waits for Maven Central in a job that can be rerun. Uploading the same version again fails.
+    publishToMavenCentral(automaticRelease = true, validateDeployment = DeploymentValidation.VALIDATED)
+    signAllPublications()
+}
+
+// Local publication and the Gradle Plugin Portal job run without the Maven Central signing key.
+// Signing tasks skip there, while Maven Central publication requires the key for releases below.
+extensions.configure<SigningExtension>("signing") {
+    isRequired = false
+}
+
 if (isSnapshot) {
     val publishPlugin = "publishPluginMavenPublicationToMavenCentralRepository"
     val publishMarker = "publishKotlinMutationPluginMarkerMavenPublicationToMavenCentralRepository"
-    tasks.matching { it.name == publishPlugin || it.name == publishMarker }.configureEach {
+    tasks.matching { it.name == publishPlugin }.configureEach {
         mustRunAfter(":compiler:publishToMavenCentral")
     }
     tasks.matching { it.name == publishMarker }.configureEach {
         mustRunAfter(publishPlugin)
     }
-    tasks.register("publishToMavenCentral") {
-        group = "publishing"
-        description = "Publish the plugin snapshot to Maven Central."
-        dependsOn("publishAllPublicationsToMavenCentralRepository")
+}
+
+if (!isSnapshot) {
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        if (name.endsWith("ToMavenCentralRepository")) {
+            doFirst {
+                check(hasSigningKey) {
+                    "Set signingInMemoryKey or signing.keyId to sign the Maven Central publication."
+                }
+            }
+        }
     }
 }
 
