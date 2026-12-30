@@ -49,6 +49,9 @@ interface MutationExtension {
      */
     val failFast: Property<Boolean>
 
+    /** Runs only test classes or specs that reached each mutant. Opt in for suites with independent classes or specs. */
+    val selectRelevantTests: Property<Boolean>
+
     /** Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors` overrides this value. */
     val failOnSurvivors: Property<Boolean>
 

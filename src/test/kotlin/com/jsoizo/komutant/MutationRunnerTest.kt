@@ -43,6 +43,33 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun retriesUnverifiedSelectionOnceAndKeepsBothLogs() {
+        val report = runner(
+            listOf("ok", "selection", "fail+selection", "pass+selection", "pass+selection"),
+            selectRelevantTests = true,
+        ).run().toReport()
+
+        assertEquals(listOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
+        assertEquals(listOf("build", "0", "1-selected", "1", "2", "0"), invocations())
+        assertEquals("jvm/1.log", report.mutants.first().log)
+        assertTrue(directory.resolve("output/jvm/1-selected.log").isFile)
+        assertEquals(listOf("sample.Boundary.equal"), report.mutants.first().failedTests)
+    }
+
+    @Test
+    fun refusesToRetrySelectionWithForeignHitsEvenWithoutXml() {
+        val result = assertIs<TargetResult.ManifestLoaded>(runner(
+            listOf("ok", "selection", "selectedForeignHit", "pass+selection", "pass+selection"),
+            selectRelevantTests = true,
+        ).run())
+
+        val error = assertIs<MutantOutcome.Error>(result.mutants.first().outcome)
+        assertEquals(listOf("build", "0", "1-selected", "2"), invocations())
+        assertEquals("jvm/1-selected.log", error.log)
+        assertEquals(listOf(Reason.NoExecutedTests, Reason.UnexpectedHits(1, setOf(999))), error.reasons)
+    }
+
+    @Test
     fun runsOnlyMutantsInChangedFilesButKeepsTheHitsOfOthers() {
         val result = runTarget(build = "twoFiles", second = "fail", changedFiles = setOf("Logic.kt", "Unrelated.kt"))
         val report = result.toReport()
@@ -481,6 +508,7 @@ class MutationRunnerTest {
         timeout: Int? = 10,
         failFast: Boolean = false,
         changedFiles: Set<String>? = null,
+        selectRelevantTests: Boolean = false,
     ): MutationRunner {
         val java = File(System.getProperty("java.home"), "bin/java")
         val classpath = listOf(RunnerTestProcess::class.java, Unit::class.java).joinToString(File.pathSeparator) {
@@ -490,7 +518,7 @@ class MutationRunnerTest {
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
-            changedFiles,
+            changedFiles, selectRelevantTests,
         )
     }
 
@@ -507,9 +535,18 @@ internal object RunnerTestProcess {
         val invocation = File(gradleArgs.single { it.startsWith("-P$INVOCATION_DIR_PROPERTY=") }.substringAfter('='))
         println("ACTIVE_ID=$activeId")
         gradleArgs.singleOrNull { it.startsWith("-P$FAIL_FAST_PROPERTY=") }?.let { println("FAIL_FAST=${it.substringAfter('=')}") }
-        when (val tasks = gradleArgs.filterNot { it.startsWith("-P") }) {
-            listOf(":shared:buildMutationTests") -> build(directory, args[1])
-            listOf(":shared:jvmTest", "--rerun") -> {
+        when (gradleArgs.first()) {
+            ":shared:buildMutationTests" -> build(directory, args[1])
+            ":shared:jvmTest" -> {
+                val selected = gradleArgs.drop(2).filterNot { it.startsWith("-P") }
+                check(gradleArgs[1] == "--rerun")
+                if (selected.isNotEmpty()) {
+                    check(selected == listOf("--tests", "sample.Boundary"))
+                    directory.resolve("invocations.txt").appendText("$activeId-selected\n")
+                    val behavior = args[behaviorIndex(directory, activeId)]
+                    if (behavior == "selectedForeignHit") invocation.resolve("hits/999").createNewFile()
+                    return
+                }
                 val recordTimes = gradleArgs.single { it.startsWith("-P$RECORD_TIMES_PROPERTY=") }.substringAfter('=').toBooleanStrict()
                 println("RECORD_TIMES=$recordTimes")
                 val behavior = args[behaviorIndex(directory, activeId)].split('+').toSet()
@@ -520,7 +557,7 @@ internal object RunnerTestProcess {
                 }
                 test(directory, invocation, activeId, behavior)
             }
-            else -> error("Unexpected tasks: $tasks")
+            else -> error("Unexpected arguments: $gradleArgs")
         }
     }
 
@@ -591,18 +628,29 @@ internal object RunnerTestProcess {
         val failed = "fail" in behavior
         val crashed = "crash" in behavior
         val result = if (failed) "<failure/>" else if (crashed) "<skipped/>" else ""
+        val testClass = if ("selection" in behavior) "sample.Boundary" else "Boundary"
         val document = """<testsuite tests="2" failures="${if (failed) 1 else 0}" skipped="${if (crashed) 2 else 1}" errors="0">
-                <testcase classname="Boundary" name="${if ("otherTest" in behavior) "different" else "equal"}">
+                <testcase classname="$testClass" name="${if ("otherTest" in behavior) "different" else "equal"}">
                     $result
                     <system-out>MUTATION_HIT 3</system-out>
                 </testcase>
-                <testcase classname="Boundary" name="skipped"><skipped/></testcase>
+                <testcase classname="$testClass" name="skipped"><skipped/></testcase>
                 <system-out>MUTATION_HIT 3</system-out>
             </testsuite>"""
         if ("noXml" !in behavior) {
             val xml = invocation.resolve("test-results/TEST-Boundary.xml")
             xml.parentFile.mkdirs()
             xml.writeText(if ("brokenXml" in behavior) document.removeSuffix("</testsuite>") else document)
+            if ("selection" in behavior) {
+                xml.resolveSibling("TEST-Other.xml").writeText(
+                    """<testsuite tests="1"><testcase classname="sample.Other" name="other"/></testsuite>""",
+                )
+                if (activeId == "0") {
+                    invocation.resolve("test-hits/fork-1.log").apply { parentFile.mkdir() }
+                        .writeText("1\tsample.Boundary\t\n2\tsample.Boundary\t\n")
+                    invocation.resolve("test-hits/fork-2.log").writeText("2\t\t\n")
+                }
+            }
         }
         if (failed || crashed) invocation.resolve("test-run-failed").createNewFile()
         val earlierInvocation = directory.resolve("earlier-invocation.txt")

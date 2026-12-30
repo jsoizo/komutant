@@ -14,4 +14,6 @@ internal class InvocationFiles(directory: File) {
     val testResults = directory.resolve("test-results").toPath()
     val testRunFailure = directory.resolve("test-run-failed")
     val testTimes = directory.resolve("test-times.json")
+    val testHits = directory.resolve("test-hits").toPath()
+    val testHitListener = directory.resolve("test-hit-listener.jar")
 }

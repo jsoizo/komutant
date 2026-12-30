@@ -78,3 +78,5 @@ internal fun recordHit(directory: String, id: Int) = withScopedMemoryAllocator {
 private fun checkWasi(operation: String, status: Int) {
     check(status == 0) { "Komutant WASI $operation failed with errno $status" }
 }
+
+internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = null

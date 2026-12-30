@@ -12,7 +12,9 @@ class LimitsTest {
     fun rejectsOverweightCarryOn(weight: Int) {
         assertFalse(canCarryOn(weight))
     }
+}
 
+class TransferTest {
     @Test
     fun allowsQuickTransfer() {
         assertTrue(isQuickTransfer(15))

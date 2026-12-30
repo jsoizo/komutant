@@ -6,6 +6,7 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestResult
+import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.internal.testing.KotlinTestRunnerListener
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
@@ -14,6 +15,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTes
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 
 internal class MutationEnvironment(val activeId: Int, val hits: Path) {
@@ -36,7 +38,10 @@ internal fun AbstractTestTask.configureMutationTest(
     inputs.properties(environment)
     val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
     when (this) {
-        is Test -> configureJvmMutationTest(environment, failFast)
+        is Test -> {
+            configureJvmMutationTest(environment, failFast)
+            if (target is MutationTarget.Jvm) configureTestSelection(files)
+        }
         // simctl passes only variables with this prefix to the tests, without the prefix
         is KotlinNativeSimulatorTest ->
             configureNativeMutationTest(environment.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" }, files.hits, failFast, failureRecorder)
@@ -66,6 +71,21 @@ internal fun AbstractTestTask.configureMutationTest(
     if ((this is Test || this is KotlinJsTest) && project.providers.gradleProperty(RECORD_TIMES_PROPERTY).orNull.toBoolean()) {
         addTestListener(TestTimeRecorder(files.testTimes))
     }
+}
+
+private fun Test.configureTestSelection(files: InvocationFiles) {
+    if (project.providers.gradleProperty(SELECTED_TEST_RUN_PROPERTY).orNull.toBoolean()) {
+        filter.isFailOnNoMatchingTests = false
+    }
+    if (!project.providers.gradleProperty(RECORD_TEST_HITS_PROPERTY).orNull.toBoolean()
+        || options !is JUnitPlatformOptions
+        || javaLauncher.get().metadata.languageVersion.asInt() < 17
+    ) return
+    checkNotNull(MutationEnvironment::class.java.getResourceAsStream("/com/jsoizo/komutant/test-hit-listener.jar")).use {
+        Files.copy(it, files.testHitListener.toPath())
+    }
+    Files.createDirectory(files.testHits)
+    classpath = classpath.plus(project.files(files.testHitListener))
 }
 
 private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFast: Boolean) {

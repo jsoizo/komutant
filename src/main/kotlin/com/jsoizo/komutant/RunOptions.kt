@@ -7,6 +7,7 @@ private const val TARGETS_PROPERTY = "komutant.targets"
 private const val BASELINE_TIMEOUT_PROPERTY = "komutant.baselineTimeoutSeconds"
 private const val TIMEOUT_PROPERTY = "komutant.timeoutSeconds"
 private const val FAIL_ON_SURVIVORS_PROPERTY = "komutant.failOnSurvivors"
+private const val SELECT_RELEVANT_TESTS_PROPERTY = "komutant.selectRelevantTests"
 internal const val DIFF_BASE_PROPERTY = "komutant.diffBase"
 private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
@@ -17,13 +18,14 @@ internal data class RunOptions(
     val fixedMutantTimeoutSeconds: Int?,
     val failFast: Boolean,
     val failOnSurvivors: Boolean,
+    val selectRelevantTests: Boolean,
     val diffBase: String?,
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
     mutationTargets(project), missingAndroidTests(project), extension.platforms::get,
     project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
-    extension.failOnSurvivors.get(),
+    extension.failOnSurvivors.get(), extension.selectRelevantTests.get(),
 ) { project.providers.gradleProperty(it).orNull }
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
@@ -35,6 +37,7 @@ internal fun runOptions(
     baselineTimeoutByDefault: Int,
     failFastByDefault: Boolean,
     failOnSurvivorsByDefault: Boolean,
+    selectRelevantTestsByDefault: Boolean,
     property: (String) -> String?,
 ): RunOptions {
     fun invalid(name: String, expected: String): Nothing =
@@ -53,6 +56,7 @@ internal fun runOptions(
 
     val known = setOf(
         TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY, FAIL_ON_SURVIVORS_PROPERTY, DIFF_BASE_PROPERTY,
+        SELECT_RELEVANT_TESTS_PROPERTY,
     )
     val unknown = commandLineNames.filter { it.startsWith("komutant.") } - known
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")
@@ -93,6 +97,7 @@ internal fun runOptions(
         fixedMutantTimeoutSeconds = seconds(TIMEOUT_PROPERTY),
         failFast = boolean(FAIL_FAST_PROPERTY, failFastByDefault),
         failOnSurvivors = boolean(FAIL_ON_SURVIVORS_PROPERTY, failOnSurvivorsByDefault),
+        selectRelevantTests = boolean(SELECT_RELEVANT_TESTS_PROPERTY, selectRelevantTestsByDefault),
         diffBase = property(DIFF_BASE_PROPERTY),
     )
 }

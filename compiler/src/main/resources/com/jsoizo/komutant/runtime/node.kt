@@ -6,3 +6,5 @@ internal fun environment(name: String): String? = js("process.env[name] == null 
 
 internal fun recordHit(directory: String, id: Int): Unit =
     js("process.getBuiltinModule('node:fs').writeFileSync(directory + '/' + id, '')")
+
+internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = null

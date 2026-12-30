@@ -20,3 +20,5 @@ internal fun recordHit(directory: String, id: Int) {
         check(fclose(marker) == 0)
     }
 }
+
+internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = null

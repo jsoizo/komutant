@@ -14,9 +14,9 @@ internal fun evaluateCompletedTestRun(
         exitCode == 1 && testRunFailed ->
             TestExecution.Failed(log, hits, tests, KillCause.TestTaskFailure)
         exitCode != 0 || failedTests.isNotEmpty() ->
-            TestExecution.Error(log, Reason.GradleFailed(exitCode, failedTests.size))
+            TestExecution.Error(log, Reason.GradleFailed(exitCode, failedTests.size), hits)
         tests.keys.all { it.skipped } ->
-            TestExecution.Error(log, Reason.NoExecutedTests)
+            TestExecution.Error(log, Reason.NoExecutedTests, hits)
         else -> TestExecution.Passed(log, hits, tests)
     }
 }
@@ -25,7 +25,7 @@ internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutantL
     is TestExecution.Passed -> when {
         !mutantListUnchanged -> BaselineResult.Error(Reason.MutantListChangedDuringBaseline, run.log)
         !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
-        else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes)
+        else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes, run.testClassesByHit)
     }
     is TestExecution.Failed -> when (run.cause) {
         is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause), run.log)
@@ -41,9 +41,12 @@ internal fun evaluateMutant(
     activeId: Int,
     mutantListUnchanged: Boolean,
     failFast: Boolean,
+    expectedTests: Map<TestCase, Int> = baseline.tests,
 ): MutantOutcome {
-    val unexpectedHits = (run as? TestExecution.Recorded)?.hits?.takeIf { it != setOf(activeId) }
-    fun inventoryChanged(tests: Map<TestCase, Int>) = unexpectedHits == null && tests != baseline.tests
+    val unexpectedHits = run.hits?.takeIf { hits ->
+        hits.any { it != activeId } || (run is TestExecution.Recorded && hits.isEmpty())
+    }
+    fun inventoryChanged(tests: Map<TestCase, Int>) = unexpectedHits == null && tests != expectedTests
 
     val outcome = when (run) {
         is TestExecution.Error -> MutantOutcome.Error(run.reason, log = run.log)

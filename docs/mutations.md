@@ -336,10 +336,10 @@ Some mutation operators skip sites handled by another mutation operator (see the
 
 1. Compile the target once with all mutants embedded, then compile and link its tests.
 2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM.
-3. Run the test task once per reached mutant in a separate Gradle build with that mutant active.
+3. Run the test task for each reached mutant in a separate Gradle build with that mutant active. If `selectRelevantTests` is enabled, use the baseline to select the JVM test classes or specs that reached the mutant. Run the full configured suite if Komutant cannot attribute a hit or verify the selected run.
 4. Run the final baseline if any mutant ended in `KILLED` or `TIMEOUT`. This can catch leftover state such as files created by a test that could invalidate the results.
 
-All runs use tests from the same module and target and skip tests matched by [`excludedTests`](../README.md#configuration).
+Both baselines use the full configured suite. All runs use tests from the same module and target and skip tests matched by [`excludedTests`](../README.md#configuration).
 
 Each mutant runs in a separate Gradle build, so project configuration, task dependencies, and finalizers run each time (including when `org.gradle.daemon=false`).
 
