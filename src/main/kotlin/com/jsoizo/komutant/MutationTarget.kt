@@ -22,6 +22,17 @@ private const val ANDROID_KMP_PLUGIN = "com.android.kotlin.multiplatform.library
 /** The Android Gradle plugin always uses this name. */
 internal const val ANDROID_TARGET = "android"
 
+internal enum class WebHost(val testTaskSuffix: String) {
+    NODE("NodeTest"),
+    WASMTIME("WasmtimeTest"),
+}
+
+internal enum class WebRunner(val platform: MutationPlatform, val host: WebHost) {
+    MOCHA(MutationPlatform.JS, WebHost.NODE),
+    WASM_NODE(MutationPlatform.WASM_JS, WebHost.NODE),
+    WASMTIME(MutationPlatform.WASM_WASI, WebHost.WASMTIME),
+}
+
 internal sealed interface MutationTarget {
     val name: String
     val platform: MutationPlatform
@@ -40,11 +51,9 @@ internal sealed interface MutationTarget {
         override val testTask: String,
     ) : MutationTarget
 
-    data class Web(
-        override val name: String,
-        override val platform: MutationPlatform,
-        override val testTask: String,
-    ) : MutationTarget {
+    data class Web(override val name: String, val runner: WebRunner) : MutationTarget {
+        override val platform get() = runner.platform
+        override val testTask get() = name + runner.host.testTaskSuffix
         override val workerArguments get() = listOf(
             "-Pkotlin.incremental.js=false",
             "-Pkotlin.incremental.js.klib=false",
@@ -125,15 +134,11 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
 }
 
 private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
-    val name = target.name
-    val candidate = when {
-        target.wasmTargetType == KotlinWasmTargetType.JS && target.isNodejsConfigured ->
-            MutationTarget.Web(name, MutationPlatform.WASM_JS, "${name}NodeTest")
-        target.wasmTargetType == null && target.isNodejsConfigured ->
-            MutationTarget.Web(name, MutationPlatform.JS, "${name}NodeTest")
-        target.wasmTargetType == KotlinWasmTargetType.WASI ->
-            MutationTarget.Web(name, MutationPlatform.WASM_WASI, "${name}WasmtimeTest")
-        else -> return null
+    val runner = when (target.wasmTargetType) {
+        null -> WebRunner.MOCHA
+        KotlinWasmTargetType.JS -> WebRunner.WASM_NODE
+        KotlinWasmTargetType.WASI -> WebRunner.WASMTIME
     }
-    return candidate.takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
+    if (runner.host == WebHost.NODE && !target.isNodejsConfigured) return null
+    return MutationTarget.Web(target.name, runner).takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
 }
