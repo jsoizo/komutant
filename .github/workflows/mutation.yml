@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     env:
-      MAX_PR_MUTANTS: 20
+      MAX_PR_MUTANTS: 300
 
     steps:
       - name: Checkout PR head
