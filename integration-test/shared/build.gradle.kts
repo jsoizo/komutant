@@ -21,7 +21,7 @@ if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
 val serialization = scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
-if (scenario in setOf("verdicts", "cross-target")) komutant { platforms.add(MutationPlatform.JVM) }
+if (scenario in setOf("statuses", "cross-target")) komutant { platforms.add(MutationPlatform.JVM) }
 if (scenario == "platform-options") komutant {
     platforms.set(providers.gradleProperty("integration.platforms").map { value ->
         value.split(',').map(MutationPlatform::valueOf)

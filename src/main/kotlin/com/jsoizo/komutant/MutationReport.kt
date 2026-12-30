@@ -59,8 +59,8 @@ internal object MutationReport {
             "Included files" to filters.includedFiles,
             "Excluded files" to filters.excludedFiles,
             "Excluded tests" to filters.excludedTests,
-            "Included operators" to filters.includedOperators,
-            "Excluded operators" to filters.excludedOperators,
+            "Included mutation operators" to filters.includedOperators,
+            "Excluded mutation operators" to filters.excludedOperators,
             "Excluded calls" to filters.excludedCalls,
         )
         val report = Report(
@@ -89,13 +89,13 @@ internal object MutationReport {
         diffSummary: String?,
         missingTargets: List<String>,
     ): String {
-        val verdicts = targets.mapValues { (_, target) ->
+        val outcomesByTarget = targets.mapValues { (_, target) ->
             when (target) {
                 is TargetResult.ManifestUnavailable -> emptyMap()
-                is TargetResult.ManifestLoaded -> target.mutants.associate { it.mutation to it.verdict }
+                is TargetResult.ManifestLoaded -> target.mutants.associate { it.mutation to it.outcome }
             }
         }
-        val mutations = verdicts.values.flatMap { it.keys }.distinct().sortedWith(mutationOrder)
+        val mutations = outcomesByTarget.values.flatMap { it.keys }.distinct().sortedWith(mutationOrder)
         val sources = mutations.map { it.file }.distinct().associateWith { readSource(projectDir, it) }
         return buildString {
             appendLine("<!doctype html>")
@@ -142,7 +142,7 @@ internal object MutationReport {
                                             code { +"${mutation.original} → ${mutation.replacement}" }
                                         }
                                         targets.forEach { (name, target) ->
-                                            td { result(target, verdicts.getValue(name)[mutation]) }
+                                            td { result(target, outcomesByTarget.getValue(name)[mutation]) }
                                         }
                                     }
                                 }
@@ -153,7 +153,7 @@ internal object MutationReport {
                         inlineCode("SURVIVED")
                         +": all tests passed with the mutation. "
                         inlineCode("NO_COVERAGE")
-                        +": the baseline run (the tests without mutations) never reached a state where the mutation could change the result. "
+                        +": the baseline run (with no active mutant) never reached a state where the mutation could change behavior. "
                         inlineCode("ABSENT")
                         +": no matching entry in this target's manifest."
                     }
@@ -163,15 +163,15 @@ internal object MutationReport {
         }
     }
 
-    private fun TD.result(target: TargetResult, verdict: MutationVerdict?) {
+    private fun TD.result(target: TargetResult, outcome: MutantOutcome?) {
         val (status, reason) = when {
-            verdict != null -> verdict.status.name to verdict.reasonText()
+            outcome != null -> outcome.status.name to outcome.reasonText()
             target is TargetResult.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
             else -> "ABSENT" to null
         }
         span(status) { +status }
         reason?.let { p { +it } }
-        verdict?.failedTests().orEmpty().forEach { code { +it } }
+        outcome?.failedTests().orEmpty().forEach { code { +it } }
     }
 
     private fun FlowOrPhrasingContent.inlineCode(text: String) = code {

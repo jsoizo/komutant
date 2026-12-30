@@ -57,17 +57,17 @@ internal class MutationRunner(
         val (manifest, baseline, baselineDuration) = plan
         val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
         val mutants = plan.mutations.map { (id, mutation) ->
-            val verdict = when {
-                baseline !is BaselineResult.Passed -> MutationVerdict.Error(Reason.BaselineDidNotPass)
-                id !in plan.mutationsToRun -> MutationVerdict.NoCoverage
+            val outcome = when {
+                baseline !is BaselineResult.Passed -> MutantOutcome.Error(Reason.BaselineDidNotPass)
+                id !in plan.mutationsToRun -> MutantOutcome.NotReached
                 else -> {
                     val run = runTests(id, "$id", mutantLimit, failFast)
-                    evaluateMutant(run, baseline, id, mutationsUnchanged(manifest), failFast)
+                    evaluateMutant(run, baseline, id, mutantListUnchanged(manifest), failFast)
                 }
             }
-            MutantResult(id, mutation, verdict)
+            MutantResult(id, mutation, outcome)
         }
-        val detected = mutants.any { it.verdict is MutationVerdict.Killed || it.verdict is MutationVerdict.Timeout }
+        val detected = mutants.any { it.outcome is MutantOutcome.Killed || it.outcome is MutantOutcome.Timeout }
         val finalBaseline = if (detected) runBaseline(manifest, "final-baseline") else null
         return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
     }
@@ -75,10 +75,10 @@ internal class MutationRunner(
     private fun runBaseline(manifest: MutationManifest, logName: String, recordTimes: Boolean = false): BaselineResult {
         val limit = TimeLimit(baselineTimeoutSeconds, baselineTimeoutSeconds)
         val run = runTests(NO_MUTANT, logName, limit, failFast = false, recordTimes = recordTimes)
-        return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutationsUnchanged(manifest))
+        return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutantListUnchanged(manifest))
     }
 
-    private fun mutationsUnchanged(manifest: MutationManifest): Boolean = when (val file = readManifest(files.manifest)) {
+    private fun mutantListUnchanged(manifest: MutationManifest): Boolean = when (val file = readManifest(files.manifest)) {
         is ManifestFile.Invalid -> false
         is ManifestFile.Valid -> file.manifest.mutations == manifest.mutations
     }

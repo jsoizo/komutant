@@ -60,17 +60,17 @@ class ReportSchemaTest {
     fun acceptsReportsWithEveryKindOfResult() {
         val log = "jvm/run.log"
         val failures = KillCause.TestFailures("Boundary.equal")
-        val verdicts = listOf(
-            MutationVerdict.NoCoverage,
-            MutationVerdict.Survived(log, testInventoryChanged = true),
-            MutationVerdict.Killed(log, failures, testInventoryChanged = false),
-            MutationVerdict.Killed(log, KillCause.TestTaskFailure, testInventoryChanged = false),
-            MutationVerdict.Timeout(log, 3),
-            MutationVerdict.Error(Reason.BaselineDidNotPass),
-            MutationVerdict.Error(Reason.NoExecutedTests, log = log, testFailures = failures),
+        val outcomes = listOf(
+            MutantOutcome.NotReached,
+            MutantOutcome.Survived(log, testInventoryChanged = true),
+            MutantOutcome.Killed(log, failures, testInventoryChanged = false),
+            MutantOutcome.Killed(log, KillCause.TestTaskFailure, testInventoryChanged = false),
+            MutantOutcome.Timeout(log, 3),
+            MutantOutcome.Error(Reason.BaselineDidNotPass),
+            MutantOutcome.Error(Reason.NoExecutedTests, log = log, testFailures = failures),
         )
-        val mutants = verdicts.mapIndexed { index, verdict ->
-            MutantResult(index + 1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), verdict)
+        val mutants = outcomes.mapIndexed { index, outcome ->
+            MutantResult(index + 1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), outcome)
         }
         val baselines = listOf(
             BaselineResult.Passed(log, emptyMap(), emptySet()),

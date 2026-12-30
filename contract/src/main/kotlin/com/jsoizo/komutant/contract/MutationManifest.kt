@@ -2,7 +2,7 @@ package com.jsoizo.komutant.contract
 
 import kotlinx.serialization.Serializable
 
-/** The list of mutations that the compiler plugin writes for the Gradle plugin. */
+/** The list of mutants that the compiler plugin writes for the Gradle plugin. */
 @Serializable
 data class MutationManifest(
     val mutations: List<ManifestEntry>,
@@ -37,7 +37,10 @@ data class Mutation(
     val replacement: String,
 )
 
-/** The names in the reports. An operator can use several names, and several operators can share one. */
+/**
+ * Mutation operator categories in reports. A mutation operator can use several categories,
+ * and several mutation operators can share one.
+ */
 enum class MutatorName {
     ArithmeticOperator,
     AssignmentOperator,

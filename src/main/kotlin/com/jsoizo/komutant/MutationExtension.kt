@@ -30,16 +30,16 @@ interface MutationExtension {
      */
     val excludedTests: SetProperty<String>
 
-    /** The only operators that create mutations, except those in [excludedOperators]. If empty, the plugin uses every operator. */
+    /** Mutation operators to run. If empty, all mutation operators can run. [excludedOperators] still applies. */
     val includedOperators: SetProperty<MutationOperator>
 
-    /** Operators that create no mutations, even if they are in [includedOperators]. */
+    /** Mutation operators to skip, even if they are in [includedOperators]. */
     val excludedOperators: SetProperty<MutationOperator>
 
     /**
      * Functions whose calls [MutationOperator.CALL_REMOVAL] does not skip, for example because they only write logs.
      * Uses qualified names such as `com.example.Logger.debug`, where `*` matches any text. A name also matches the functions
-     * that override it. Other operators still change the arguments of these calls.
+     * that override it. Other mutation operators still change the arguments of these calls.
      */
     val excludedCalls: SetProperty<String>
 

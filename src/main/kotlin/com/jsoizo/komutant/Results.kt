@@ -42,18 +42,18 @@ internal sealed interface BaselineResult {
     data class Error(val reason: Reason, override val log: String) : BaselineResult
 }
 
-internal sealed interface MutationVerdict {
-    data object NoCoverage : MutationVerdict
-    data class Survived(val log: String, val testInventoryChanged: Boolean) : MutationVerdict
-    data class Killed(val log: String, val cause: KillCause, val testInventoryChanged: Boolean) : MutationVerdict
-    data class Timeout(val log: String, val timeoutSeconds: Int) : MutationVerdict
+internal sealed interface MutantOutcome {
+    data object NotReached : MutantOutcome
+    data class Survived(val log: String, val testInventoryChanged: Boolean) : MutantOutcome
+    data class Killed(val log: String, val cause: KillCause, val testInventoryChanged: Boolean) : MutantOutcome
+    data class Timeout(val log: String, val timeoutSeconds: Int) : MutantOutcome
 
     @ConsistentCopyVisibility
     data class Error private constructor(
         val reasons: List<Reason>,
         val log: String?,
         val testFailures: KillCause.TestFailures?,
-    ) : MutationVerdict {
+    ) : MutantOutcome {
         constructor(
             firstReason: Reason,
             additionalReasons: List<Reason> = emptyList(),
@@ -81,8 +81,8 @@ private fun <T> nonEmptyList(first: T, rest: List<T>): List<T> = buildList(1 + r
 internal sealed interface Reason {
     data object BaselineDidNotPass : Reason
     data object HitsMissingFromManifest : Reason
-    data object MutationsChangedDuringBaseline : Reason
-    data object MutationsChangedAfterBaseline : Reason
+    data object MutantListChangedDuringBaseline : Reason
+    data object MutantListChangedAfterBaseline : Reason
     data object NoExecutedTests : Reason
     data object TestInventoryChanged : Reason
     data object TestTaskFailed : Reason
@@ -143,8 +143,8 @@ internal sealed interface TargetResult : TargetOutcome {
         override val hasMutants get() = mutants.isNotEmpty()
         val unreliable get() = finalBaseline != null && finalBaseline !is BaselineResult.Passed
         override val failed
-            get() = unreliable || baseline !is BaselineResult.Passed || mutants.any { it.verdict is MutationVerdict.Error }
+            get() = unreliable || baseline !is BaselineResult.Passed || mutants.any { it.outcome is MutantOutcome.Error }
     }
 }
 
-internal data class MutantResult(val id: Int, val mutation: Mutation, val verdict: MutationVerdict)
+internal data class MutantResult(val id: Int, val mutation: Mutation, val outcome: MutantOutcome)

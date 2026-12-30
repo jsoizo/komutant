@@ -86,9 +86,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
     val probe = providers.gradleProperty("integration.probe")
 
     doLast {
-        val verdicts = listOf("KILLED", "SURVIVED", "NO_COVERAGE")
+        val standardStatuses = listOf("KILLED", "SURVIVED", "NO_COVERAGE")
         val probes = mapOf(
-            "cross-target" to verdicts,
+            "cross-target" to standardStatuses,
         )
         val requested = probe.orNull
         require(requested == null || requested in probes) { "Set integration.probe to one of ${probes.keys}." }
@@ -100,26 +100,26 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         val scenarios = if (requested == null) {
             mapOf(
-                "verdicts" to verdicts,
-                "fail-on-survivors-disabled" to verdicts,
-                "fail-on-survivors-overridden" to verdicts,
-                "junit4" to verdicts,
+                "statuses" to standardStatuses,
+                "fail-on-survivors-disabled" to standardStatuses,
+                "fail-on-survivors-overridden" to standardStatuses,
+                "junit4" to standardStatuses,
                 "failing-finalizer" to listOf("ERROR", "ERROR", "ERROR"),
-                "reset-environment" to verdicts,
+                "reset-environment" to standardStatuses,
                 "failing-baseline" to listOf("ERROR", "ERROR", "ERROR"),
-                "test-process-crash" to verdicts,
+                "test-process-crash" to standardStatuses,
                 "post-test-failure" to listOf("ERROR", "ERROR", "NO_COVERAGE"),
-                "kover" to verdicts,
-                "serialization" to verdicts + listOf("KILLED", "KILLED"),
+                "kover" to standardStatuses,
+                "serialization" to standardStatuses + listOf("KILLED", "KILLED"),
                 "selected-tests-and-operators" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE", "KILLED"),
                 "excluded-operators" to emptyList(),
-                "file-patterns" to verdicts,
-                "fail-fast" to verdicts,
-                "fail-fast-overridden" to verdicts,
+                "file-patterns" to standardStatuses,
+                "fail-fast" to standardStatuses,
+                "fail-fast-overridden" to standardStatuses,
                 "timeout" to listOf("TIMEOUT", "KILLED", "NO_COVERAGE"),
                 "endless-output" to listOf("TIMEOUT", "SURVIVED", "NO_COVERAGE"),
                 "daemon-crash" to listOf("ERROR", "SURVIVED", "NO_COVERAGE"),
-                "worker-settings" to verdicts,
+                "worker-settings" to standardStatuses,
             )
         } else {
             mapOf(requested to probes.getValue(requested))
@@ -168,7 +168,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
 
-            val targetOption = if (scenario in setOf("verdicts", "cross-target")) emptyList() else listOf("-Pkomutant.targets=jvm")
+            val targetOption = if (scenario in setOf("statuses", "cross-target")) emptyList() else listOf("-Pkomutant.targets=jvm")
             val options = targetOption + "-Pintegration.scenario=$scenario" +
                 when (scenario) {
                     "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
@@ -194,7 +194,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
             val includedOperators = if (scenario == "selected-tests-and-operators") listOf("boundary") else null
             requireOutcome(report["includedOperators"] == includedOperators) {
-                "$scenario expected the included operators $includedOperators, got ${report["includedOperators"]}."
+                "$scenario expected the included mutation operators $includedOperators, got ${report["includedOperators"]}."
             }
             val jvm = targets["jvm"] as Map<*, *>
             val baseline = (jvm["baseline"] as Map<*, *>?).orEmpty()
@@ -299,7 +299,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val actual = targets.mapValues { (_, target) ->
                 ((target as Map<*, *>)["mutants"] as List<*>).map { it as Map<*, *> }.map { it["original"] to it["status"] }
             }
-            val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(verdicts))
+            val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(standardStatuses))
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
         }
 
@@ -360,7 +360,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             try {
                 val log = fixture.resolve("build/plan-symbolic-link.log")
                 val exitCode = runFixture(
-                    ":shared:planMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=verdicts"),
+                    ":shared:planMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=statuses"),
                 )
                 check(lastRun() == before) { "plan with a symbolic link changed the last report or its logs. See $output." }
                 check(exitCode == 1 && "Cannot write plan logs through a symbolic link" in log.readText()) {
@@ -376,7 +376,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 Triple(
                     successScenario, 0,
                     listOf(
-                        "jvm: 2 mutants to run, 1 without coverage", "  2 (100%)  src/commonMain/kotlin/Limits.kt",
+                        "jvm: 2 mutants to run, 1 not reached by the baseline", "  2 (100%)  src/commonMain/kotlin/Limits.kt",
                         "jvm: slowest tests in the baseline",
                     ),
                 ),
@@ -486,7 +486,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 requireOutcome(actual == expected) { "Expected $expected, got $actual. See $diffReport." }
             }
 
-            verifyDiff("no-change", "No mutation was selected, because no Kotlin source file", expectedStatuses = null)
+            verifyDiff("no-change", "No mutants were selected because no Kotlin source file", expectedStatuses = null)
             val planLog = fixture.resolve("build/diff-plan-no-change.log")
             val planExit = runFixture(
                 ":shared:planMutant", planLog, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
@@ -505,13 +505,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val order = "src/serialization/kotlin/Order.kt"
             project.resolve("shared/$order").appendText("// Changed\n")
             verifyDiff(
-                "changed-source", "Selected only the mutations in Kotlin source files",
+                "changed-source", "Selected only the mutants in Kotlin source files",
                 mapOf(("quantity > 0" to order) to "KILLED", ("require(quantity > 0)" to order) to "KILLED"),
             )
             git("checkout", "-q", ".")
 
             project.resolve("shared/src/jvmTest/kotlin/LimitsTest.kt").appendText("// Changed\n")
-            verifyDiff("changed-test", "No mutation was selected, because the Kotlin source files", emptyMap())
+            verifyDiff("changed-test", "No mutants were selected because the Kotlin source files", emptyMap())
         }
 
         for ((scenario, expectedStatuses) in scenarios) {
@@ -524,7 +524,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 verifyScenario(scenario, expectedStatuses)
             }
             logger.lifecycle("Passed Gradle integration case $scenario.")
-            if (scenario == "verdicts" || scenario == "cross-target") {
+            if (scenario == "statuses" || scenario == "cross-target") {
                 verifyPlan(scenario)
                 logger.lifecycle("Passed Gradle integration case plan.")
             }
@@ -552,7 +552,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val console = platformLog.readLines()
             val warnings = console.filter { it.startsWith("Skipping mutation platforms") }
             val expected = if (expectSkippedPlatform) listOf("Skipping mutation platforms with no runnable target: [MACOS_ARM64]") else emptyList()
-            check(exitCode == 0 && "jvm: 2 mutants to run, 1 without coverage" in console && warnings == expected) {
+            check(exitCode == 0 && "jvm: 2 mutants to run, 1 not reached by the baseline" in console && warnings == expected) {
                 "$option expected a successful JVM plan and warnings $expected. See $platformLog.\n" +
                     console.takeLast(30).joinToString("\n")
             }
@@ -560,7 +560,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         logger.lifecycle("Passed Gradle integration case platform-options.")
 
         val log = fixture.resolve("build/invalid-option.log")
-        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=js", "-Pintegration.scenario=verdicts"))
+        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=js", "-Pintegration.scenario=statuses"))
         check(exitCode == 1 && "Invalid value for -Pkomutant.targets: js" in log.readText() && !reportFile.exists()) {
             "Expected an invalid option to fail and to remove the earlier report. See $log."
         }

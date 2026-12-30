@@ -29,20 +29,20 @@ class ResultEvaluationTest {
 
         names.clear()
 
-        val verdict = assertIs<MutationVerdict.Killed>(
-            evaluateMutant(execution, baseline, 1, mutationsUnchanged = true, failFast = false),
+        val outcome = assertIs<MutantOutcome.Killed>(
+            evaluateMutant(execution, baseline, 1, mutantListUnchanged = true, failFast = false),
         )
-        assertEquals(listOf("Boundary.equal", "Boundary.different"), verdict.failedTests())
+        assertEquals(listOf("Boundary.equal", "Boundary.different"), outcome.failedTests())
     }
 
     @Test
     fun errorRetainsItsReasonsWhenTheInputListChanges() {
-        val additionalReasons = mutableListOf<Reason>(Reason.MutationsChangedAfterBaseline)
-        val verdict = MutationVerdict.Error(Reason.NoExecutedTests, additionalReasons)
+        val additionalReasons = mutableListOf<Reason>(Reason.MutantListChangedAfterBaseline)
+        val outcome = MutantOutcome.Error(Reason.NoExecutedTests, additionalReasons)
 
         additionalReasons.clear()
 
-        assertEquals(listOf(Reason.NoExecutedTests, Reason.MutationsChangedAfterBaseline), verdict.reasons())
+        assertEquals(listOf(Reason.NoExecutedTests, Reason.MutantListChangedAfterBaseline), outcome.reasons())
     }
 
     @Test
@@ -61,7 +61,7 @@ class ResultEvaluationTest {
         val run = TestExecution.Failed(baseline.log, setOf(1), emptyMap(), KillCause.TestTaskFailure)
 
         assertEquals(
-            BaselineResult.Error(Reason.TestTaskFailed, baseline.log), evaluateBaseline(run, setOf(1), mutationsUnchanged = true),
+            BaselineResult.Error(Reason.TestTaskFailed, baseline.log), evaluateBaseline(run, setOf(1), mutantListUnchanged = true),
         )
     }
 
@@ -69,14 +69,14 @@ class ResultEvaluationTest {
     fun passingBaselineRequiresAnUnchangedManifestContainingEveryRecordedHit() {
         val run = TestExecution.Passed(baseline.log, baseline.hits, baseline.tests)
 
-        assertEquals(baseline, evaluateBaseline(run, setOf(1, 2), mutationsUnchanged = true))
+        assertEquals(baseline, evaluateBaseline(run, setOf(1, 2), mutantListUnchanged = true))
         assertEquals(
             BaselineResult.Error(Reason.HitsMissingFromManifest, baseline.log),
-            evaluateBaseline(run, setOf(2), mutationsUnchanged = true),
+            evaluateBaseline(run, setOf(2), mutantListUnchanged = true),
         )
         assertEquals(
-            BaselineResult.Error(Reason.MutationsChangedDuringBaseline, baseline.log),
-            evaluateBaseline(run, setOf(1, 2), mutationsUnchanged = false),
+            BaselineResult.Error(Reason.MutantListChangedDuringBaseline, baseline.log),
+            evaluateBaseline(run, setOf(1, 2), mutantListUnchanged = false),
         )
     }
 
@@ -85,14 +85,14 @@ class ResultEvaluationTest {
         val reached = TestExecution.Timeout(log, setOf(1), 4)
         val unreached = TestExecution.Timeout(log, emptySet(), 4)
 
-        assertEquals(MutationVerdict.Timeout(log, 4), evaluateMutant(reached, baseline, 1, mutationsUnchanged = true, failFast = false))
+        assertEquals(MutantOutcome.Timeout(log, 4), evaluateMutant(reached, baseline, 1, mutantListUnchanged = true, failFast = false))
         assertEquals(
-            MutationVerdict.Error(
+            MutantOutcome.Error(
                 Reason.TimedOut(4),
-                listOf(Reason.UnexpectedHits(1, emptySet()), Reason.MutationsChangedAfterBaseline),
+                listOf(Reason.UnexpectedHits(1, emptySet()), Reason.MutantListChangedAfterBaseline),
                 log,
             ),
-            evaluateMutant(unreached, baseline, 1, mutationsUnchanged = false, failFast = false),
+            evaluateMutant(unreached, baseline, 1, mutantListUnchanged = false, failFast = false),
         )
     }
 
@@ -103,37 +103,37 @@ class ResultEvaluationTest {
         val run = TestExecution.Failed(log, setOf(1), changedTests, failures)
 
         assertEquals(
-            MutationVerdict.Killed(log, failures, testInventoryChanged = true),
-            evaluateMutant(run, baseline, 1, mutationsUnchanged = true, failFast = false),
+            MutantOutcome.Killed(log, failures, testInventoryChanged = true),
+            evaluateMutant(run, baseline, 1, mutantListUnchanged = true, failFast = false),
         )
         assertEquals(
-            MutationVerdict.Error(
-                Reason.TestInventoryChanged, listOf(Reason.MutationsChangedAfterBaseline), log, failures,
+            MutantOutcome.Error(
+                Reason.TestInventoryChanged, listOf(Reason.MutantListChangedAfterBaseline), log, failures,
             ),
-            evaluateMutant(run, baseline, 1, mutationsUnchanged = false, failFast = false),
+            evaluateMutant(run, baseline, 1, mutantListUnchanged = false, failFast = false),
         )
         assertEquals(
-            MutationVerdict.Error(Reason.UnexpectedHits(1, setOf(2, 3)), log = log, testFailures = failures),
-            evaluateMutant(run.copy(hits = setOf(3, 2)), baseline, 1, mutationsUnchanged = true, failFast = false),
+            MutantOutcome.Error(Reason.UnexpectedHits(1, setOf(2, 3)), log = log, testFailures = failures),
+            evaluateMutant(run.copy(hits = setOf(3, 2)), baseline, 1, mutantListUnchanged = true, failFast = false),
         )
     }
 
     @Test
-    fun onlyTheSelectedHitMakesAVerdictValid() {
+    fun requiresExactlyTheActiveMutantHit() {
         val runs = mapOf(
             TestExecution.Passed(log, emptySet(), tests) to emptyList(),
             TestExecution.Passed(log, setOf(3), tests) to emptyList(),
             TestExecution.Failed(log, emptySet(), tests, KillCause.TestTaskFailure) to listOf(Reason.TestTaskFailed),
         )
         for ((run, reasons) in runs) {
-            val verdict = assertIs<MutationVerdict.Error>(
-                evaluateMutant(run, baseline, 1, mutationsUnchanged = true, failFast = false),
+            val outcome = assertIs<MutantOutcome.Error>(
+                evaluateMutant(run, baseline, 1, mutantListUnchanged = true, failFast = false),
             )
             assertEquals(
                 reasons + Reason.UnexpectedHits(1, run.hits),
-                verdict.reasons(),
+                outcome.reasons(),
             )
-            assertEquals(log, verdict.log)
+            assertEquals(log, outcome.log)
         }
     }
 
@@ -142,8 +142,8 @@ class ResultEvaluationTest {
         val run = TestExecution.Error(log, Reason.NoExecutedTests)
 
         assertEquals(
-            MutationVerdict.Error(Reason.NoExecutedTests, listOf(Reason.MutationsChangedAfterBaseline), log),
-            evaluateMutant(run, baseline, 1, mutationsUnchanged = false, failFast = false),
+            MutantOutcome.Error(Reason.NoExecutedTests, listOf(Reason.MutantListChangedAfterBaseline), log),
+            evaluateMutant(run, baseline, 1, mutantListUnchanged = false, failFast = false),
         )
     }
 }

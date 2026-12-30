@@ -82,7 +82,7 @@ jobs:
 
           plan_log="$RUNNER_TEMP/komutant-linux-plan.log"
           gradle -p samples/kmp planMutant --console=plain -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }} | tee "$plan_log"
-          grep -E '^linuxX64: [1-9][0-9]* mutants to run, [0-9]+ without coverage$' "$plan_log"
+          grep -E '^linuxX64: [1-9][0-9]* mutants to run, [0-9]+ not reached by the baseline$' "$plan_log"
 
       # Android Gradle plugin 9.5 needs Gradle 9.6 or later
       - name: Check the Android sample
@@ -170,7 +170,7 @@ jobs:
             wasmWasi
           )
           for target in "${targets[@]}"; do
-            grep -Fx "$target: 3 mutants to run, 1 without coverage" "$plan_log"
+            grep -Fx "$target: 3 mutants to run, 1 not reached by the baseline" "$plan_log"
           done
 
           test_log="$RUNNER_TEMP/komutant-web-test.log"

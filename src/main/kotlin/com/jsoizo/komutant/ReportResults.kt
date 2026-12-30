@@ -91,7 +91,7 @@ internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline = w
 private fun MutantResult.toReport(): ReportMutant = with(mutation) {
     ReportMutant(
         id, file, line, column, endLine, endColumn, mutatorName, original, replacement,
-        verdict.status, verdict.reasonText(), verdict.log(), verdict.failedTests(),
+        outcome.status, outcome.reasonText(), outcome.log(), outcome.failedTests(),
     )
 }
 
@@ -102,32 +102,32 @@ internal val BaselineResult.status: BaselineStatus
         is BaselineResult.Error -> BaselineStatus.ERROR
     }
 
-internal val MutationVerdict.status: MutantStatus
+internal val MutantOutcome.status: MutantStatus
     get() = when (this) {
-        MutationVerdict.NoCoverage -> MutantStatus.NO_COVERAGE
-        is MutationVerdict.Survived -> MutantStatus.SURVIVED
-        is MutationVerdict.Killed -> MutantStatus.KILLED
-        is MutationVerdict.Timeout -> MutantStatus.TIMEOUT
-        is MutationVerdict.Error -> MutantStatus.ERROR
+        MutantOutcome.NotReached -> MutantStatus.NO_COVERAGE
+        is MutantOutcome.Survived -> MutantStatus.SURVIVED
+        is MutantOutcome.Killed -> MutantStatus.KILLED
+        is MutantOutcome.Timeout -> MutantStatus.TIMEOUT
+        is MutantOutcome.Error -> MutantStatus.ERROR
     }
 
-private fun MutationVerdict.log(): String? = when (this) {
-    MutationVerdict.NoCoverage -> null
-    is MutationVerdict.Survived -> log
-    is MutationVerdict.Killed -> log
-    is MutationVerdict.Timeout -> log
-    is MutationVerdict.Error -> log
+private fun MutantOutcome.log(): String? = when (this) {
+    MutantOutcome.NotReached -> null
+    is MutantOutcome.Survived -> log
+    is MutantOutcome.Killed -> log
+    is MutantOutcome.Timeout -> log
+    is MutantOutcome.Error -> log
 }
 
-internal fun MutationVerdict.reasonText(): String? =
+internal fun MutantOutcome.reasonText(): String? =
     reasons().takeIf { it.isNotEmpty() }?.joinToString("; ") { it.describe() }
 
 internal fun Reason.describe(): String = when (this) {
     Reason.BaselineDidNotPass -> "baseline did not pass"
     is Reason.BaselineTestsFailed -> "baseline tests failed"
     Reason.HitsMissingFromManifest -> "baseline recorded hit IDs absent from manifest"
-    Reason.MutationsChangedDuringBaseline -> "mutation sites changed during the baseline"
-    Reason.MutationsChangedAfterBaseline -> "mutation sites changed after the baseline"
+    Reason.MutantListChangedDuringBaseline -> "mutant list changed during the baseline"
+    Reason.MutantListChangedAfterBaseline -> "mutant list changed after the baseline"
     Reason.NoExecutedTests -> "test result XML is missing or has no executed tests"
     Reason.TestInventoryChanged -> "test inventory differs from baseline"
     Reason.TestTaskFailed -> "test task failed without reporting a failed test"
@@ -148,11 +148,12 @@ internal fun TargetOutcome.headline(name: String): String = when (this) {
 
 internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
     val total = mutationsToRun.size
+    val mutantLabel = if (total == 1) "mutant" else "mutants"
     val rows = mutantsByFile()
         .map { (file, count) -> Triple("$count", "(${(count * 100.0 / total).roundToInt()}%)", file) }
     val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
     val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
-    return listOf("$name: $total ${if (total == 1) "mutant" else "mutants"} to run, $noCoverageCount without coverage") +
+    return listOf("$name: $total $mutantLabel to run, $noCoverageCount not reached by the baseline") +
         rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" } +
         describeSlowestTests(name, testTimes)
 }
@@ -201,10 +202,10 @@ internal fun Collection<TargetOutcome>.unmatchedIncludesWarning(): String? =
 internal fun SourceDiff.summary(targets: Collection<TargetOutcome>, complete: Boolean = true): String {
     val range = "since $mergeBase, the merge base with $base"
     return when {
-        files.isEmpty() -> "No mutation was selected, because no Kotlin source file of this module was added or modified $range."
+        files.isEmpty() -> "No mutants were selected because no Kotlin source file of this module was added or modified $range."
         complete && targets.all { it is TargetOutcome.ManifestLoaded && !it.hasMutants } ->
-            "No mutation was selected, because the Kotlin source files added or modified $range, have no mutations to run."
-        else -> "Selected only the mutations in Kotlin source files added or modified $range."
+            "No mutants were selected because the Kotlin source files added or modified $range have no mutants to run."
+        else -> "Selected only the mutants in Kotlin source files added or modified $range."
     }
 }
 

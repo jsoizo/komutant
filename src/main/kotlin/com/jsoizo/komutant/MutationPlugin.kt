@@ -92,8 +92,8 @@ class MutationPlugin : Plugin<Project> {
             describe = { target, result ->
                 when (result) {
                     is TargetResult.ManifestUnavailable -> result.describe(target, output)
-                    is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, verdict) ->
-                        "$target ${mutation.file}:${mutation.line}:${mutation.column} ${verdict.status}"
+                    is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, outcome) ->
+                        "$target ${mutation.file}:${mutation.line}:${mutation.column} ${outcome.status}"
                     }
                 }
             },
@@ -104,7 +104,7 @@ class MutationPlugin : Plugin<Project> {
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
         if (results.any { it.failed }) throw GradleException("Mutation testing failed. See $output/report.json")
         if (options.failOnSurvivors && results.any { result ->
-                result is TargetResult.ManifestLoaded && result.mutants.any { it.verdict is MutationVerdict.Survived }
+                result is TargetResult.ManifestLoaded && result.mutants.any { it.outcome is MutantOutcome.Survived }
             }
         ) {
             throw GradleException("Mutation testing found surviving mutants. See $output/report.json")
