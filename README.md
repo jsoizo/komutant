@@ -32,7 +32,7 @@ plugins {
 }
 ```
 
-Komutant resolves the compiler plugin from Maven Central. If the module's dependency repositories do not already include `mavenCentral()`, add it.
+If the Gradle Plugin Portal is unavailable, add `mavenCentral()` to `pluginManagement.repositories` in `settings.gradle.kts` to resolve the plugin from Maven Central instead. Komutant resolves the compiler plugin from the module's dependency repositories, so add `mavenCentral()` there if it is missing.
 
 Preview the run with `planMutant`, then run `testMutant`:
 
