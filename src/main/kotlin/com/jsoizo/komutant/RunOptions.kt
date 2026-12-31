@@ -24,7 +24,19 @@ internal fun runOptions(project: Project, extension: MutationExtension): RunOpti
     mutationTargets(project), missingAndroidTests(project), extension.platforms::get,
     project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
     extension.failOnSurvivors.get(),
-) { project.providers.gradleProperty(it).orNull }
+) { project.providers.gradleProperty(it).orNull }.also { checkJvmTestTasks(project, it.targets) }
+
+internal fun parseJvmTestTasks(value: String): Map<String, String> {
+    val pairs = value.split(',').map { entry -> entry.split('=', limit = 2).map(String::trim) }
+    val tasks = pairs.associate { it.first() to it.last() }
+    if (pairs.any { it.size != 2 || it.any(String::isEmpty) } || tasks.size != pairs.size) {
+        invalidOption(JVM_TEST_TASKS_PROPERTY, value, "Use target=task pairs separated by commas, with each target only once.")
+    }
+    return tasks
+}
+
+private fun invalidOption(name: String, value: String?, expected: String): Nothing =
+    throw GradleException("Invalid value for -P$name: $value. $expected")
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
 internal fun runOptions(
@@ -37,8 +49,7 @@ internal fun runOptions(
     failOnSurvivorsByDefault: Boolean,
     property: (String) -> String?,
 ): RunOptions {
-    fun invalid(name: String, expected: String): Nothing =
-        throw GradleException("Invalid value for -P$name: ${property(name)}. $expected")
+    fun invalid(name: String, expected: String): Nothing = invalidOption(name, property(name), expected)
 
     fun withAndroidHint(message: String, androidRequested: Boolean): String =
         listOfNotNull(message, missingAndroidHint.takeIf { androidRequested }).joinToString(" ")
@@ -52,7 +63,8 @@ internal fun runOptions(
     } ?: default
 
     val known = setOf(
-        TARGETS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY, FAIL_ON_SURVIVORS_PROPERTY, DIFF_BASE_PROPERTY,
+        TARGETS_PROPERTY, JVM_TEST_TASKS_PROPERTY, BASELINE_TIMEOUT_PROPERTY, TIMEOUT_PROPERTY, FAIL_FAST_PROPERTY,
+        FAIL_ON_SURVIVORS_PROPERTY, DIFF_BASE_PROPERTY,
     )
     val unknown = commandLineNames.filter { it.startsWith("komutant.") } - known
     if (unknown.isNotEmpty()) throw GradleException("Unknown options: $unknown. Available options: $known")

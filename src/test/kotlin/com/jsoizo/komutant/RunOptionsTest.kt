@@ -99,11 +99,26 @@ class RunOptionsTest {
             ("komutant.failFast" to "yes") to "Invalid value for -Pkomutant.failFast: yes. Use true or false.",
             ("komutant.failOnSurvivors" to "yes") to "Invalid value for -Pkomutant.failOnSurvivors: yes. Use true or false.",
             ("komutant.target" to "desktop") to "Unknown options: [komutant.target]. " +
-                "Available options: [komutant.targets, komutant.baselineTimeoutSeconds, komutant.timeoutSeconds, komutant.failFast, " +
-                "komutant.failOnSurvivors, komutant.diffBase]",
+                "Available options: [komutant.targets, komutant.jvmTestTasks, komutant.baselineTimeoutSeconds, " +
+                "komutant.timeoutSeconds, komutant.failFast, komutant.failOnSurvivors, komutant.diffBase]",
         )
         for ((option, message) in cases) {
             assertEquals(message, assertFailsWith<GradleException> { options(option) }.message)
+        }
+    }
+
+    @Test
+    fun readsJvmTestTasksAsPairs() {
+        assertEquals(
+            mapOf("jvm" to "integrationTest", "desktop" to "desktopSlowTest"),
+            parseJvmTestTasks(" jvm = integrationTest , desktop=desktopSlowTest "),
+        )
+        for (invalid in listOf("", "jvm", "jvm=", "=test", "jvm=test,", "jvm=test,jvm=integrationTest")) {
+            assertEquals(
+                "Invalid value for -Pkomutant.jvmTestTasks: $invalid. " +
+                    "Use target=task pairs separated by commas, with each target only once.",
+                assertFailsWith<GradleException> { parseJvmTestTasks(invalid) }.message,
+            )
         }
     }
 

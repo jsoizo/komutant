@@ -24,6 +24,7 @@ class GradleInvocationTest {
                 "komutant.activeId" to "999",
                 "komutant.invocationDir" to "stale",
                 "komutant.timeoutSeconds" to "60",
+                "komutant.jvmTestTasks" to "desktop=other",
                 "komutant.unknownOption" to "keep out of the child build",
                 "kotlin.incremental" to "true",
                 "komutant" to "spaces = kept",
@@ -68,6 +69,7 @@ class GradleInvocationTest {
                 "--init-script", File("company.gradle.kts").absolutePath,
                 "--include-build", File("included").absolutePath,
                 "-Pkomutant.target=desktop",
+                "-Pkomutant.jvmTestTasks=desktop=desktopTest",
                 "--exclude-task", ":shared:lint",
             ),
             command.arguments,
@@ -113,10 +115,13 @@ class GradleInvocationTest {
         assertEquals(gradleHome.resolve("bin/gradle").absolutePath, native.first())
         assertContains(native.zipWithNext(), "-p" to rootDir.absolutePath)
         assertContains(native.zipWithNext(), "--gradle-user-home" to root.gradle.startParameter.gradleUserHomeDir.absolutePath)
-        for ((target, arguments) in mapOf("desktop" to jvm, "host" to native)) {
+        for ((arguments, targetArguments) in listOf(
+            jvm to listOf("-Pkomutant.target=desktop", "-Pkomutant.jvmTestTasks=desktop=desktopTest"),
+            native to listOf("-Pkomutant.target=host"),
+        )) {
             assertFalse("--offline" in arguments)
             assertEquals(
-                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}", "-Pkomutant.target=$target"),
+                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}") + targetArguments,
                 arguments.filter { it.startsWith("-Pkomutant.") },
             )
         }

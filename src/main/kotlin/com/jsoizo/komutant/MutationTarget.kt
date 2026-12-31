@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.withGroovyBuilder
@@ -43,6 +44,7 @@ internal sealed interface MutationTarget {
 
     data class Jvm(override val name: String, override val testTask: String) : MutationTarget {
         override val platform get() = MutationPlatform.JVM
+        override val workerArguments get() = listOf("-P$JVM_TEST_TASKS_PROPERTY=$name=$testTask")
     }
 
     data class Native(
@@ -81,12 +83,32 @@ internal fun configureAndroidHostTests(project: Project) {
 internal fun mutationTargets(project: Project): List<MutationTarget> =
     kotlinTargets(project).keys.sortedWith(compareBy({ it.platform }, { it.name }))
 
-internal fun kotlinTargets(project: Project): Map<MutationTarget, KotlinTarget> =
-    when (val kotlin = project.extensions.getByType(KotlinProjectExtension::class.java)) {
-        is KotlinJvmProjectExtension -> mapOf(MutationTarget.Jvm("jvm", "test") to kotlin.target)
-        is KotlinMultiplatformExtension -> kotlin.multiplatformTargets(project)
+internal fun kotlinTargets(project: Project): Map<MutationTarget, KotlinTarget> {
+    val jvmTestTasks = jvmTestTasks(project)
+    return when (val kotlin = project.extensions.getByType(KotlinProjectExtension::class.java)) {
+        is KotlinJvmProjectExtension -> mapOf(MutationTarget.Jvm("jvm", jvmTestTasks["jvm"] ?: "test") to kotlin.target)
+        is KotlinMultiplatformExtension -> kotlin.multiplatformTargets(project, jvmTestTasks)
         else -> error("Unsupported Kotlin project in ${project.path}")
     }
+}
+
+private fun jvmTestTasks(project: Project): Map<String, String> {
+    val option = project.providers.gradleProperty(JVM_TEST_TASKS_PROPERTY).orNull
+    return project.extensions.getByType(MutationExtension::class.java).jvmTestTasks.get() + option?.let(::parseJvmTestTasks).orEmpty()
+}
+
+internal fun checkJvmTestTasks(project: Project, selected: List<MutationTarget>) {
+    val available = mutationTargets(project).filterIsInstance<MutationTarget.Jvm>().map { it.name }
+    val unknown = jvmTestTasks(project).keys - available
+    if (unknown.isNotEmpty()) {
+        throw GradleException("Unknown JVM targets in komutant.jvmTestTasks of $project: $unknown. Available JVM targets: $available.")
+    }
+    val testTasks = project.tasks.withType(Test::class.java).names
+    for (target in selected.filterIsInstance<MutationTarget.Jvm>().filter { it.testTask !in testTasks }) {
+        val problem = if (target.testTask in project.tasks.names) "is not a Gradle Test task" else "does not exist"
+        throw GradleException("The test task '${target.testTask}' for the JVM target '${target.name}' of $project $problem.")
+    }
+}
 
 /** Explains why [project] has an Android target that mutation testing cannot use. */
 internal fun missingAndroidTests(project: Project): String? =
@@ -105,12 +127,15 @@ private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget?
     return MutationTarget.Android("testAndroidHostTest", createHostTest = true)
 }
 
-private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
+private fun KotlinMultiplatformExtension.multiplatformTargets(
+    project: Project,
+    jvmTestTasks: Map<String, String>,
+): Map<MutationTarget, KotlinTarget> = buildMap {
     val host = HostManager.hostOrNull
     val supportsWeb = !runsOnWindows && project.getKotlinPluginVersion().substringBeforeLast('.') == "2.5"
     for (target in targets) {
         val mutationTarget = when {
-            target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
+            target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, jvmTestTasks[target.name] ?: "${target.name}Test")
             target is KotlinNativeTarget -> {
                 val platform = when (target.konanTarget) {
                     KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.MACOS_ARM64

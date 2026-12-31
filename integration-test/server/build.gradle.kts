@@ -18,3 +18,20 @@ dependencies {
 }
 
 tasks.test { useJUnitPlatform() }
+
+if (providers.gradleProperty("integration.scenario").orNull == "jvm-test-tasks") {
+    val integrationTest = sourceSets.create("integrationTest") {
+        compileClasspath += sourceSets.main.get().output
+        runtimeClasspath += sourceSets.main.get().output
+    }
+    configurations.named(integrationTest.implementationConfigurationName) { extendsFrom(configurations.testImplementation.get()) }
+    configurations.named(integrationTest.runtimeOnlyConfigurationName) { extendsFrom(configurations.testRuntimeOnly.get()) }
+    tasks.register<Test>("integrationTest") {
+        testClassesDirs = integrationTest.output.classesDirs
+        classpath = integrationTest.runtimeClasspath
+        useJUnitPlatform()
+        filter { excludeTestsMatching("*.needsAnotherServer") }
+        dependsOn(tasks.test)
+    }
+    komutant { jvmTestTasks.put("jvm", "integrationTest") }
+}

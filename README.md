@@ -204,6 +204,7 @@ import com.jsoizo.komutant.MutationPlatform
 
 komutant {
     platforms.add(MutationPlatform.JVM)
+    jvmTestTasks.put("jvm", "integrationTest")
     include("**/domain/**")
     exclude("**/generated/**")
     excludedTests.add("*.SlowTest")
@@ -215,6 +216,7 @@ komutant {
 }
 ```
 
+- **`jvmTestTasks`:** The Gradle `Test` task to run for each JVM target, by target name (`jvm` in Kotlin/JVM modules). The task must be in the same module and runs with its own test classes, classpath, filters, and dependencies. By default, Komutant runs `test` in Kotlin/JVM modules and `<target>Test` in multiplatform modules.
 - **`include` / `exclude`:** Case-sensitive, Gradle [`include` and `exclude` syntax](https://docs.gradle.org/current/userguide/working_with_files.html#sec:filtering_files), relative to the module directory, applied to all targets.
 - **`excludedTests`:** Gradle [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering), applied to all targets. Start each pattern with a package name or `*.` so Kotlin/Native can match it. For nested classes, use `*` between class names (for example, `com.example.CsvTest*Large.readsManyRows`). Exclude the whole class for Kotest specs, and for JUnit `@Nested` classes on Gradle 9.3.0.
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
@@ -224,6 +226,7 @@ komutant {
 | Flag | Purpose |
 | --- | --- |
 | `-Pkomutant.targets=<names>` | Override `platforms` with comma-separated target names (e.g. `jvm,macosArm64`). |
+| `-Pkomutant.jvmTestTasks=<target>=<task>` | Override `jvmTestTasks` for the listed targets (e.g. `jvm=integrationTest`). Applies to every module in the run, so run a single module, such as `:server:testMutant`, if the task names differ. |
 | `-Pkomutant.diffBase=<ref>` | Mutate only entire Kotlin files added or modified since the merge base with `<ref>`, including uncommitted and untracked files. Fails if history to the merge base is missing; in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
 | `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
 | `-Pkomutant.failOnSurvivors=<bool>` | Override `failOnSurvivors` for a single run. |

@@ -2,7 +2,7 @@
 
 Run `./gradlew checkGradleIntegration` from the repository root. The task publishes the plugin to `build/repo` and runs mutation tests in the fixture. Add `--offline` once dependencies are cached.
 
-Covers status reporting, property/env forwarding, error and timeout handling, filtering and fail-fast options, Kotlin/JVM projects, `planMutant`, and diff mode (including linked worktrees).
+Covers status reporting, property/env forwarding, error and timeout handling, filtering and fail-fast options, Kotlin/JVM projects, JVM test task selection, `planMutant`, and diff mode (including linked worktrees).
 
 Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/komutant/` directory.
 

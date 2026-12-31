@@ -46,7 +46,7 @@ class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("komutant", MutationExtension::class.java)
         listOf(
-            extension.platforms, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
+            extension.platforms, extension.jvmTestTasks, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
         extension.enableAndroidHostTests.convention(false)

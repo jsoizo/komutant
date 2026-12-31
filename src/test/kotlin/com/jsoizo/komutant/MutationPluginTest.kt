@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -134,6 +135,64 @@ class MutationPluginTest {
     }
 
     @Test
+    fun runsTheConfiguredTestTaskOfAKotlinJvmModule() {
+        val project = project("org.jetbrains.kotlin.jvm")
+        project.tasks.register("integrationTest", GradleTest::class.java)
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.jvmTestTasks.put("jvm", "integrationTest")
+
+        assertEquals(listOf(MutationTarget.Jvm("jvm", "integrationTest")), runOptions(project, extension).targets)
+    }
+
+    @Test
+    fun overridesTestTasksOnlyForTheJvmTargetsInTheOption() {
+        val project = jvmTargetsProject("komutant.jvmTestTasks" to "jvm=jvmSlowTest")
+        listOf("jvmSlowTest", "desktopSlowTest").forEach { project.tasks.register(it, GradleTest::class.java) }
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.jvmTestTasks.putAll(mapOf("jvm" to "missing", "desktop" to "desktopSlowTest"))
+
+        assertEquals(
+            listOf("desktop" to "desktopSlowTest", "jvm" to "jvmSlowTest", "server" to "serverTest"),
+            runOptions(project, extension).targets.map { it.name to it.testTask },
+        )
+    }
+
+    @Test
+    fun rejectsTestTasksForNamesThatAreNotJvmTargets() {
+        for (name in listOf("typo", "linux")) {
+            val project = jvmTargetsProject("komutant.targets" to "jvm")
+            project.extensions.getByType(KotlinMultiplatformExtension::class.java).linuxX64("linux")
+            val extension = project.extensions.getByType(MutationExtension::class.java)
+            extension.jvmTestTasks.put(name, "jvmTest")
+
+            assertEquals(
+                "Unknown JVM targets in komutant.jvmTestTasks of root project 'app': [$name]. " +
+                    "Available JVM targets: [desktop, jvm, server].",
+                assertFailsWith<GradleException> { runOptions(project, extension) }.message,
+            )
+        }
+    }
+
+    @Test
+    fun rejectsUnusableTestTasksOnlyForSelectedTargets() {
+        for ((task, problem) in listOf("missing" to "does not exist", "lint" to "is not a Gradle Test task")) {
+            fun options(target: String): RunOptions {
+                val project = jvmTargetsProject("komutant.targets" to target)
+                project.tasks.register("lint")
+                val extension = project.extensions.getByType(MutationExtension::class.java)
+                extension.jvmTestTasks.put("desktop", task)
+                return runOptions(project, extension)
+            }
+
+            assertEquals(listOf(MutationTarget.Jvm("jvm", "jvmTest")), options("jvm").targets)
+            assertEquals(
+                "The test task '$task' for the JVM target 'desktop' of root project 'app' $problem.",
+                assertFailsWith<GradleException> { options("desktop") }.message,
+            )
+        }
+    }
+
+    @Test
     fun readsTheBaselineTimeLimitFromTheBuildScript() {
         val project = multiplatformProject()
         project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
@@ -151,10 +210,21 @@ class MutationPluginTest {
         }
     }
 
+    private fun jvmTargetsProject(vararg properties: Pair<String, String>): Project {
+        directory.resolve("gradle.properties").writeText(properties.joinToString("\n") { (name, value) -> "$name=$value" })
+        return multiplatformProject().also { project ->
+            project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+                jvm()
+                jvm("desktop")
+                jvm("server")
+            }
+        }
+    }
+
     private fun multiplatformProject(worker: String? = null): Project = project("org.jetbrains.kotlin.multiplatform", worker)
 
     private fun project(kotlinPlugin: String, worker: String? = null): Project =
-        ProjectBuilder.builder().withProjectDir(directory).build().also { project ->
+        ProjectBuilder.builder().withName("app").withProjectDir(directory).build().also { project ->
             worker?.let { project.extensions.extraProperties.set(WORKER_PROPERTY, it) }
             project.pluginManager.apply(kotlinPlugin)
             project.pluginManager.apply(MutationPlugin::class.java)

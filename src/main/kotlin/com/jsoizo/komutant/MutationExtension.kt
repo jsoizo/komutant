@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
@@ -13,6 +14,13 @@ interface MutationExtension {
 
     /** Enable Android host tests in Android mutation workers only. Off by default. */
     val enableAndroidHostTests: Property<Boolean>
+
+    /**
+     * Names of the Gradle `Test` tasks of this module to run, by JVM target name. A Kotlin/JVM module has the target `jvm`.
+     * A target without an entry runs `test` in a Kotlin/JVM module and `<target>Test` in a multiplatform module.
+     * `-Pkomutant.jvmTestTasks` overrides the entries of the targets that it lists.
+     */
+    val jvmTestTasks: MapProperty<String, String>
 
     /**
      * Source files that get mutations. If empty, every file does. Uses the patterns of Gradle's `include`, such as

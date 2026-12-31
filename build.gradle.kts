@@ -184,8 +184,8 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         commandLine(gradle.gradleHomeDir!!.resolve("bin/$launcher"), "-p", directory, "testMutant")
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
-            "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",
-            "komutant.failOnSurvivors", "sample.kotlinVersion", "sample.agpVersion",
+            "komutant.targets", "komutant.jvmTestTasks", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast",
+            "komutant.diffBase", "komutant.failOnSurvivors", "sample.kotlinVersion", "sample.agpVersion",
         ).forEach { key ->
             providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
         }

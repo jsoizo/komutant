@@ -303,6 +303,69 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
         }
 
+        fun verifyJvmTestTasks() {
+            fun outputOf(module: String) = fixture.resolve("$module/build/komutant")
+            fun verifyRun(case: String, task: String, expectedExit: Int, vararg options: String): String {
+                val log = fixture.resolve("build/jvm-test-tasks-$case.log")
+                val exitCode = runFixture(task, log, listOf("-Pintegration.scenario=jvm-test-tasks", *options))
+                check(exitCode == expectedExit) {
+                    "jvm-test-tasks-$case expected Gradle exit $expectedExit, got $exitCode.\n" + log.readLines().takeLast(30).joinToString("\n")
+                }
+                return log.readText()
+            }
+            fun verifyMutants(module: String, expected: List<Pair<String, List<String>?>>) {
+                val file = outputOf(module).resolve("report.json")
+                val jvm = ((JsonSlurper().parse(file) as Map<*, *>)["targets"] as Map<*, *>)["jvm"] as Map<*, *>
+                val actual = (jvm["mutants"] as List<*>).map { it as Map<*, *> }.map { it["status"] to it["failedTests"] }
+                check(actual == expected) { "jvm-test-tasks expected $expected in $module, got $actual. See $file." }
+            }
+
+            fileOperations.delete { delete(outputOf("server")) }
+            val missing = verifyRun("missing", ":server:testMutant", 1, "-Pkomutant.jvmTestTasks=jvm=missing")
+            check(
+                "The test task 'missing' for the JVM target 'jvm' of project ':server' does not exist." in missing &&
+                    listOf("jvm", "work").none { outputOf("server").resolve(it).exists() },
+            ) { "jvm-test-tasks expected a missing task to fail before a worker build. See ${outputOf("server")}.\n$missing" }
+
+            verifyRun("plan", ":server:planMutant", 0)
+            val planFile = outputOf("server").resolve("plan.json")
+            val plan = ((JsonSlurper().parse(planFile) as Map<*, *>)["targets"] as Map<*, *>)["jvm"] as Map<*, *>
+            val plannedTests = (plan["testTimes"] as List<*>).map { (it as Map<*, *>)["test"] }
+            check(plannedTests == listOf("integration.server.RequestsIntegrationTest.checksDurationBoundary")) {
+                "jvm-test-tasks expected the plan to time only the integration test, got $plannedTests. See $planFile."
+            }
+            val buildLog = outputOf("server").resolve("plan/jvm/build.log")
+            check("> Task :server:test" in buildLog.readLines()) { "jvm-test-tasks expected the worker to run the dependency :server:test. See $buildLog." }
+
+            verifyRun("kotlin-jvm", ":server:testMutant", 0)
+            verifyMutants(
+                "server",
+                listOf(
+                    "NO_COVERAGE" to null,
+                    "KILLED" to listOf("integration.server.RequestsIntegrationTest.checksDurationBoundary()"),
+                    "NO_COVERAGE" to null,
+                ),
+            )
+
+            verifyRun("overridden", ":server:testMutant", 1, "-Pkomutant.jvmTestTasks=jvm=test")
+            verifyMutants(
+                "server",
+                listOf(
+                    "KILLED" to listOf("integration.server.RequestsTest.checksSizeBoundary()"), "SURVIVED" to null, "NO_COVERAGE" to null,
+                ),
+            )
+
+            verifyRun("kmp", ":shared:testMutant", 0)
+            verifyMutants(
+                "shared",
+                listOf(
+                    "NO_COVERAGE" to null,
+                    "KILLED" to listOf("integration.LimitsIntegrationTest.checksChildBoundary()[jvm]"),
+                    "NO_COVERAGE" to null,
+                ),
+            )
+        }
+
         fun verifyCompileError() {
             val log = fixture.resolve("build/compile-error.log")
             val exitCode = runFixture(
@@ -532,6 +595,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         verifyJvmModule()
         logger.lifecycle("Passed Gradle integration case kotlin-jvm.")
+        verifyJvmTestTasks()
+        logger.lifecycle("Passed Gradle integration case jvm-test-tasks.")
 
         verifyCompileError()
         logger.lifecycle("Passed Gradle integration case compile-error.")

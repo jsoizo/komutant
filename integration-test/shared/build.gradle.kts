@@ -42,6 +42,7 @@ if (scenario == "file-patterns") {
     }
 }
 if (scenario.startsWith("fail-fast")) komutant { failFast = true }
+if (scenario == "jvm-test-tasks") komutant { jvmTestTasks.put("jvm", "jvmIntegrationTest") }
 if (scenario in setOf("fail-on-survivors-disabled", "fail-on-survivors-overridden")) komutant { failOnSurvivors = false }
 
 if (scenario == "fixed-output") {
@@ -64,7 +65,23 @@ val generateSource = tasks.register("generateSource") {
 }
 
 kotlin {
-    jvm()
+    jvm {
+        if (scenario == "jvm-test-tasks") {
+            val main = compilations.getByName("main")
+            val integrationTest = compilations.create("integrationTest") {
+                associateWith(main)
+                defaultSourceSet.dependencies {
+                    implementation(libs.kotlin.test)
+                    runtimeOnly(libs.junit.engine)
+                    runtimeOnly(libs.junit.launcher)
+                }
+            }
+            testRuns.create("integration") {
+                setExecutionSourceFrom(integrationTest)
+                executionTask.configure { useJUnitPlatform() }
+            }
+        }
+    }
     if (scenario == "cross-target") macosArm64()
 
     sourceSets {
