@@ -100,7 +100,7 @@ class GradleInvocationTest {
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("jvm", "jvmTest")))
 
         assertEquals(
-            listOf("shapeCheck", ":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
+            listOf("shaC", ":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
             command.command.zipWithNext().filter { it.first == "--exclude-task" }.map { it.second },
         )
     }

@@ -38,7 +38,7 @@ internal class GradleInvocation(
     private val unqualifiedTaskNames by lazy { invokingProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names } }
     private val excludedTasks = start.excludedTaskNames.map { task ->
         when {
-            ':' !in task -> NameMatcher().find(task, unqualifiedTaskNames) ?: task
+            ':' !in task -> task
             task.startsWith(':') -> project.rootProject.resolveTaskPath(task)
             else -> invokingProject.resolveTaskPath(task)
         }
@@ -61,8 +61,11 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
+        val exclusions = excludedTasks.filterNot { task ->
+            task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
+        }
         val buildArguments = arguments + listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
-            (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
+            exclusions.flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
             val windowsNative = target.platform == MutationPlatform.MINGW_X64
