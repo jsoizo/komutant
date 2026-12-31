@@ -16,7 +16,9 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
+import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpressionBody
+import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.classOrNull
@@ -31,6 +33,7 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 private val sourceOrigins = setOf("DEFINED", "LOCAL_FUNCTION", "LOCAL_FUNCTION_FOR_LAMBDA")
+private val jsFunction = FqName("kotlin.js.js")
 
 /**
  * Wraps the functions of a test compilation so that the runtime knows which test classes or files are running.
@@ -139,7 +142,8 @@ private class TestScopeVisitor(
             !function.isFakeOverride &&
             !function.isTailrec &&
             function.correspondingPropertySymbol == null &&
-            function.origin.name in sourceOrigins
+            function.origin.name in sourceOrigins &&
+            !function.isJavaScript()
 
     /**
      * The classes that can run [function]. A test runner calls an inherited function on behalf of the subclass, and a
@@ -177,6 +181,18 @@ private class TestScopeVisitor(
             })
         }
     }
+}
+
+/** Kotlin/Wasm compiles a call to `js` only as the single expression of a function body, so such a body must stay as it is. */
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+private fun IrSimpleFunction.isJavaScript(): Boolean {
+    val statement = when (val body = body) {
+        is IrBlockBody -> body.statements.singleOrNull()
+        is IrExpressionBody -> body.expression
+        else -> null
+    }
+    val call = ((statement as? IrReturn)?.value ?: statement) as? IrCall
+    return call?.symbol?.owner?.fqNameWhenAvailable == jsFunction
 }
 
 /** A class that a test runner can name: a class declared in a file or in another class, but not a local or anonymous one. */

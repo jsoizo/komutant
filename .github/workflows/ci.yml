@@ -195,6 +195,17 @@ jobs:
               })
             )' samples/web/build/komutant/report.json
 
+      - name: Check test selection in the web sample
+        if: matrix.suite == 'web'
+        shell: bash
+        run: |
+          gradle -p samples/web testMutant --console=plain \
+            -Pkomutant.targets=wasmJs -Pkomutant.selectRelevantTests=true -Pkomutant.timeoutSeconds=15
+          jq -e '
+            .targets.wasmJs.mutants | map({key: .original, value: [.status, .log]}) | from_entries |
+            .["temperature < 0"] == ["KILLED", "wasmJs/1-selected.log"] and .["quantity < 10"][0] == "SURVIVED"
+          ' samples/web/build/komutant/report.json
+
       - name: Check Node.js runner failures and npm lock isolation
         if: matrix.suite == 'web'
         working-directory: integration-test
