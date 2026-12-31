@@ -38,6 +38,39 @@ class CallRemovalMutationTest {
     }
 
     @Test
+    fun keepsCallsThatInitializeAReadOnlyProperty() {
+        val program = compile(
+            directory,
+            operators = listOf("call-removal"),
+            jvm = """
+                class Point {
+                    val x: Int
+                    var z = 0
+                    lateinit var name: String
+                    init {
+                        1.let { x = it }
+                        3.let { z = it }
+                        "p".let { name = it }
+                        4.let { object { val w: Int; init { w = it } } }
+                        5.let { java.awt.Point().x = it }
+                    }
+                }
+                fun main() { val point = Point() }
+            """.trimIndent(),
+        )
+
+        assertEquals(
+            listOf(
+                "3.let { z = it }",
+                "\"p\".let { name = it }",
+                "4.let { object { val w: Int; init { w = it } } }",
+                "5.let { java.awt.Point().x = it }",
+            ),
+            program.manifest.map { it.text("original") },
+        )
+    }
+
+    @Test
     fun keepsCallsThatPreventNonUnitFunctionsFromFallingThrough() {
         val manifest = compile(
             directory,
