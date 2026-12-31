@@ -91,8 +91,8 @@ tasks.register("checkMutationResults") {
             val selected = mutants.filter { it["log"].toString().endsWith("-selected.log") }.map { it["original"] }.toSet()
             val expectedSelection = if (selectionEnabled.get()) {
                 when (framework) {
-                    ":junit5" -> setOf("weight < 10", "minutes < 30")
-                    ":kotest" -> setOf("weight < 10")
+                    // The other frameworks have a single test class, so selection would cover the entire suite.
+                    ":junit5", ":kotest" -> setOf("weight < 10", "minutes < 30")
                     else -> emptySet()
                 }
             } else emptySet()

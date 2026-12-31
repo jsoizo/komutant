@@ -112,6 +112,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "kover" to standardStatuses,
                 "serialization" to standardStatuses + listOf("KILLED", "KILLED"),
                 "selected-tests-and-operators" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE", "KILLED"),
+                "select-relevant-tests" to standardStatuses,
                 "excluded-operators" to emptyList(),
                 "file-patterns" to standardStatuses,
                 "fail-fast" to standardStatuses,
@@ -232,6 +233,12 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val actual = mutants.associate { (it["original"] to it["file"]) to it["status"] }
             requireOutcome(mutants.size == expected.size && actual == expected) {
                 "$scenario expected $expected, got $actual. See $reportFile."
+            }
+            if (scenario == "select-relevant-tests") {
+                val reached = mutants.filter { it["status"] != "NO_COVERAGE" }
+                requireOutcome(reached.size == 2 && reached.all { (it["log"] as String).endsWith("-selected.log") }) {
+                    "$scenario expected both reached mutants to run only the tests that reached them, got $reached."
+                }
             }
             val failure = if (scenario == "failing-baseline") baseline else mutants.singleOrNull { it["status"] == "KILLED" }
             if (failure != null) {

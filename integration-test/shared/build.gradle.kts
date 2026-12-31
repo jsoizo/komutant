@@ -33,6 +33,7 @@ if (scenario == "selected-tests-and-operators") {
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
+if (scenario == "select-relevant-tests") komutant { selectRelevantTests = true }
 if (scenario == "excluded-operators") komutant { excludedOperators.set(MutationOperator.entries) }
 if (scenario == "file-patterns") {
     komutant {
@@ -77,6 +78,7 @@ kotlin {
                 dependencies { implementation(project(":support")) }
             }
         }
+        if (scenario == "select-relevant-tests") jvmTest { kotlin.srcDir("src/selectionTest/kotlin") }
         if (serialization) {
             jvmMain {
                 kotlin.srcDir("src/serialization/kotlin")
