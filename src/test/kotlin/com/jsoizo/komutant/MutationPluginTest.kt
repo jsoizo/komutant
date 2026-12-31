@@ -167,6 +167,39 @@ class MutationPluginTest {
     }
 
     @Test
+    fun rejectsAMissingTestTaskOrOneOfTheWrongType() {
+        val cases = mapOf(
+            "missing" to "Task 'missing' was not found.",
+            ":test" to "Task ':test' was not found.",
+            "" to "Task '' was not found.",
+            "lint" to "Task 'lint' has the wrong type.",
+        )
+        for ((task, problem) in cases) {
+            val project = project("org.jetbrains.kotlin.jvm")
+            project.tasks.register("lint")
+            val extension = project.extensions.getByType(MutationExtension::class.java)
+            extension.testTasks.put("jvm", task)
+
+            assertEquals(
+                "Invalid komutant.testTasks entry for target 'jvm' in project ':': $problem " +
+                    "Expected a Test task registered by exact name in project ':'.",
+                assertFailsWith<GradleException> { runOptions(project, extension) }.message,
+            )
+        }
+    }
+
+    @Test
+    fun rejectsATestTaskForTheMetadataTarget() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.testTasks.put("metadata", "jvmTest")
+
+        val failure = assertFailsWith<GradleException> { runOptions(project, extension) }
+        assertContains(failure.message.orEmpty(), "Declared targets: [jvm].")
+    }
+
+    @Test
     fun rejectsATestTaskForAnUndeclaredTarget() {
         val project = project("org.jetbrains.kotlin.jvm")
         val extension = project.extensions.getByType(MutationExtension::class.java)

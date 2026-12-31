@@ -355,11 +355,13 @@ Some mutation operators skip sites handled by another mutation operator (see the
 `testMutant` processes targets sequentially.
 
 1. Compile the target once with all mutants embedded, then compile and link its tests.
-2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM.
+2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM. [`testTasks`](../README.md#choose-a-test-task) can select another task.
 3. Run the test task once per reached mutant in a separate Gradle build with that mutant active.
 4. Run the final baseline if any mutant ended in `KILLED` or `TIMEOUT`. This can catch leftover state such as files created by a test that could invalidate the results.
 
-All runs use tests from the same module and target and skip tests matched by [`excludedTests`](../README.md#configuration).
+All runs of a target use the same test task from the same module and skip tests matched by [`excludedTests`](../README.md#configuration).
+
+Step 1 also runs the tasks that the test task depends on, including other test tasks. `excludedTests` does not apply to them. The finalizers of the test task do not run in step 1. If a dependency starts a server and a finalizer stops it, the dependency must be able to run again while the server is still running.
 
 Each mutant runs in a separate Gradle build, so project configuration, task dependencies, and finalizers run each time (including when `org.gradle.daemon=false`).
 

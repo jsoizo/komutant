@@ -12,7 +12,12 @@ interface MutationExtension {
      */
     val platforms: SetProperty<MutationPlatform>
 
-    /** Test task names by exact Kotlin target name (`jvm` for Kotlin/JVM). Unspecified targets use their default tasks. */
+    /**
+     * Names of the test tasks to run, by Kotlin target name. A Kotlin/JVM module has the target `jvm`.
+     * A target without an entry runs its default task, such as `test` in a Kotlin/JVM module and `<target>Test` for a
+     * multiplatform JVM target. `testMutant` and `planMutant` fail if this module does not declare a target listed here, or if the
+     * task of a selected target is missing, has the wrong type, or belongs to another target.
+     */
     val testTasks: MapProperty<String, String>
 
     /** Enable Android host tests in Android mutation workers only. Off by default. */

@@ -64,7 +64,8 @@ internal class GradleInvocation(
         val exclusions = excludedTasks.filterNot { task ->
             task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
         }
-        val buildArguments = arguments + listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
+        val buildArguments = arguments +
+            listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
             exclusions.flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {

@@ -72,13 +72,10 @@ kotlin {
             val main = compilations.getByName("main")
             val integrationTest = compilations.create("integrationTest") {
                 associateWith(main)
-                defaultSourceSet {
-                    kotlin.srcDir("src/desktopIntegrationTest/kotlin")
-                    dependencies {
-                        implementation(libs.kotlin.test)
-                        runtimeOnly(libs.junit.engine)
-                        runtimeOnly(libs.junit.launcher)
-                    }
+                defaultSourceSet.dependencies {
+                    implementation(libs.kotlin.test)
+                    runtimeOnly(libs.junit.engine)
+                    runtimeOnly(libs.junit.launcher)
                 }
             }
             testRuns.create("integration") {

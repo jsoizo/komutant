@@ -404,16 +404,17 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
-        fun verifyInvalidTestTasks() {
-            for ((task, expected) in mapOf("missing" to "was not found", "classes" to "wrong type", ":shared:jvmTest" to "Invalid task name")) {
-                val log = fixture.resolve("build/test-tasks-invalid.log")
-                val exitCode = runFixture(
-                    ":server:planMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pintegration.serverTestTask=$task"),
-                )
-                check(exitCode != 0 && log.readLines().any { line ->
-                    listOf("komutant.testTasks", "jvm", ":server", task, expected).all { it in line }
-                }) { "Expected a diagnostic for invalid task '$task' in project ':server'. See $log." }
-            }
+        fun verifyMissingTestTask() {
+            val mutationOutput = fixture.resolve("server/build/komutant")
+            fileOperations.delete { delete(mutationOutput) }
+            val log = fixture.resolve("build/test-tasks-missing.log")
+            val exitCode = runFixture(
+                ":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pintegration.serverTestTask=missing"),
+            )
+            check(
+                exitCode != 0 && "Task 'missing' was not found." in log.readText() &&
+                    listOf("jvm", "work").none { mutationOutput.resolve(it).exists() },
+            ) { "Expected a missing test task to fail before a worker build. See $log and $mutationOutput." }
         }
 
         fun verifyCompileError() {
@@ -638,7 +639,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "-Pintegration.desktopTestTask=desktopIntegrationTest", "temperature < 15", "checksCoolBoundary",
                 listOf("compileIntegrationTestKotlinDesktop"),
             )
-            verifyInvalidTestTasks()
+            verifyMissingTestTask()
             logger.lifecycle("Passed Gradle integration case test-tasks.")
             if (requested == "test-tasks") return@doLast
         }

@@ -231,9 +231,17 @@ komutant {
 }
 ```
 
-In a multiplatform module, use the declared target name, such as `testTasks.put("desktop", "desktopIntegrationTest")` for `jvm("desktop")`. Use `android` for Android KMP host tests. Each entry selects one existing task by its exact name in the same module. Targets without an entry use their default task.
+In a multiplatform module, use the declared target name, such as `testTasks.put("desktop", "desktopIntegrationTest")` for `jvm("desktop")`. Use `android` for Android KMP host tests. Each entry selects one existing task by its exact name in the same module. Targets without an entry use their default task, such as `test` in Kotlin/JVM modules and `<target>Test` for multiplatform JVM targets.
 
-`planMutant` runs the selected task for its baseline. `testMutant` runs it for the baseline, each reached mutant, and the final baseline when needed. The task keeps its test inputs, filters, and dependencies, with `excludedTests` applied to its existing filters. Configure the task to run against the selected target's `main` outputs. Add `implementation(project())` for an additional JVM Test Suite, or use `associateWith(main)` for a KMP JVM test compilation.
+To switch suites for a single run, read the task name from a Gradle property of your own:
+
+```kotlin
+komutant {
+    providers.gradleProperty("mutationTestTask").orNull?.let { testTasks.put("jvm", it) }
+}
+```
+
+`planMutant` runs the selected task for its baseline. `testMutant` runs it for the baseline, each reached mutant, and the final baseline when needed. The task keeps its test inputs, filters, and dependencies, with `excludedTests` applied to its existing filters. Test tasks that it depends on also run, [without `excludedTests`](docs/mutations.md#how-mutants-are-tested). Configure the task to run against the selected target's `main` outputs. Add `implementation(project())` for an additional JVM Test Suite, or use `associateWith(main)` for a KMP JVM test compilation.
 
 | Target | Task to select |
 | --- | --- |

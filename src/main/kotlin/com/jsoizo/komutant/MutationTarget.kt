@@ -7,6 +7,7 @@ import org.gradle.kotlin.dsl.withGroovyBuilder
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -93,7 +94,7 @@ internal fun Project.validateTestTaskTargets(testTasks: Map<String, String>) {
     if (testTasks.isEmpty()) return
     val declared = when (val kotlin = extensions.getByType(KotlinProjectExtension::class.java)) {
         is KotlinJvmProjectExtension -> setOf("jvm")
-        is KotlinMultiplatformExtension -> kotlin.targets.names
+        is KotlinMultiplatformExtension -> kotlin.targets.filter { it.platformType != KotlinPlatformType.common }.map { it.name }
         else -> error("Unsupported Kotlin project in $path")
     }
     for ((target, task) in testTasks) {
@@ -114,9 +115,6 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String, d
         }
     }
     val expected = "Expected a ${expectedType.simpleName} task registered by exact name in project '${project.path}'."
-    if (taskName.isBlank() || ':' in taskName) {
-        throw project.invalidTestTask(name, "Invalid task name '$taskName'. $expected")
-    }
     val task = project.tasks.findByName(taskName)
         ?: throw project.invalidTestTask(name, "Task '$taskName' was not found. $expected")
     if (!expectedType.isInstance(task)) {
@@ -132,12 +130,14 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String, d
         throw project.invalidTestTask(name, "Task '$taskName' belongs to target '$owner'. $expected")
     }
     if (this is MutationTarget.Web && task is KotlinJsTest) task.requireWebTestFramework(this)
-    return when (this) {
-        is MutationTarget.Jvm -> copy(testTask = taskName)
-        is MutationTarget.Native -> copy(testTask = taskName)
-        is MutationTarget.Web -> copy(testTask = taskName)
-        is MutationTarget.Android -> copy(testTask = taskName)
-    }
+    return withTestTask(taskName)
+}
+
+internal fun MutationTarget.withTestTask(taskName: String): MutationTarget = when (this) {
+    is MutationTarget.Jvm -> copy(testTask = taskName)
+    is MutationTarget.Native -> copy(testTask = taskName)
+    is MutationTarget.Web -> copy(testTask = taskName)
+    is MutationTarget.Android -> copy(testTask = taskName)
 }
 
 private fun Project.invalidTestTask(target: String, details: String): GradleException =
