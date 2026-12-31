@@ -28,6 +28,9 @@ private external fun pathOpen(
 @WasmImport("wasi_snapshot_preview1", "fd_close")
 private external fun fdClose(fd: Int): Int
 
+@WasmImport("wasi_snapshot_preview1", "fd_write")
+private external fun fdWrite(fd: Int, iovs: Int, iovsLength: Int, written: Int): Int
+
 private val environmentVariables by lazy {
     withScopedMemoryAllocator { memory ->
         val count = memory.allocate(Int.SIZE_BYTES)
@@ -53,6 +56,8 @@ private val environmentVariables by lazy {
 internal fun environment(name: String): String? = environmentVariables[name]
 
 private const val CREATE = 1
+private const val APPEND = 1
+private const val FD_WRITE = 64L
 
 internal fun recordHit(directory: String, id: Int) = withScopedMemoryAllocator { memory ->
     val name = id.toString().encodeToByteArray()
@@ -79,4 +84,55 @@ private fun checkWasi(operation: String, status: Int) {
     check(status == 0) { "Komutant WASI $operation failed with errno $status" }
 }
 
-internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = null
+private val scopes = mutableMapOf<String, Int>()
+private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
+
+fun enterScope(owner: String) {
+    scopes[owner] = (scopes[owner] ?: 0) + 1
+}
+
+fun exitScope(owner: String) {
+    val count = scopes[owner] ?: return
+    if (count <= 1) scopes.remove(owner) else scopes[owner] = count - 1
+}
+
+internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
+    val owners = scopes.entries.filter { it.value > 0 }.map { it.key }.sorted()
+    val attributed = owners.ifEmpty { listOf("") }
+    attributed.forEach { owner ->
+        if (recordedTestHits.add(id to owner)) {
+            withScopedMemoryAllocator { memory ->
+                val name = "hits.log".encodeToByteArray()
+                val path = memory.allocate(name.size)
+                for (index in name.indices) (path + index).storeByte(name[index])
+                val openedFd = memory.allocate(Int.SIZE_BYTES)
+                val openStatus = pathOpen(
+                    directoryFd = hitDirectory.toInt(),
+                    lookupFlags = 0,
+                    path = path.address.toInt(),
+                    pathLength = name.size,
+                    openFlags = CREATE,
+                    baseRights = FD_WRITE,
+                    inheritedRights = 0,
+                    fdFlags = APPEND,
+                    openedFd = openedFd.address.toInt(),
+                )
+                checkWasi("path_open hits.log", openStatus)
+
+                val line = "$id\t$owner\t\n".encodeToByteArray()
+                val iovec = memory.allocate(8)
+                val data = memory.allocate(line.size)
+                for (index in line.indices) (data + index).storeByte(line[index])
+                iovec.storeInt(data.address.toInt())
+                (iovec + Int.SIZE_BYTES).storeInt(line.size)
+                val written = memory.allocate(Int.SIZE_BYTES)
+                val writeStatus = fdWrite(openedFd.loadInt(), iovec.address.toInt(), 1, written.address.toInt())
+                check(writeStatus == 0 && written.loadInt() == line.size) {
+                    "Komutant WASI fd_write hits.log failed (errno $writeStatus)"
+                }
+                val closeStatus = fdClose(openedFd.loadInt())
+                checkWasi("fd_close hits.log", closeStatus)
+            }
+        }
+    }
+}

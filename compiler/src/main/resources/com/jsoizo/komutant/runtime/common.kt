@@ -5,7 +5,8 @@ private const val NOT_RUNNING = -1
 
 private val activeId = environment("KOMUTANT_ID")?.toInt() ?: NOT_RUNNING
 private val hitDirectory = environment("KOMUTANT_HITS")
-private val recordTestHit = hitDirectory?.takeIf { activeId == BASELINE }?.let(::testHitRecorder)
+private val testHitDirectory = environment("KOMUTANT_TEST_HITS")
+private val recordTestHit = testHitDirectory?.takeIf { activeId == BASELINE }?.let(::testHitRecorder)
 
 private val recorded = BooleanArray(65_536)
 
