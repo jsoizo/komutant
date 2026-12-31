@@ -45,6 +45,7 @@ enum class MutatorName {
     ArithmeticOperator,
     AssignmentOperator,
     BooleanLiteral,
+    BooleanReturn,
     CallRemoval,
     ConditionalExpression,
     CopyArgument,

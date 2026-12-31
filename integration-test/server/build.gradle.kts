@@ -1,7 +1,11 @@
+import com.jsoizo.komutant.MutationOperator
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.mutation)
 }
+
+komutant { excludedOperators.add(MutationOperator.BOOLEAN_RETURN) }
 
 repositories {
     exclusiveContent {

@@ -1,0 +1,2 @@
+12:12 BooleanReturn  value is String → true  [could be kept: the change compiles and runs]
+12:12 BooleanReturn  value is String → false  [could be kept: the change compiles and runs]

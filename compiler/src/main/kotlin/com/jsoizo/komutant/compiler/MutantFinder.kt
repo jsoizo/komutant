@@ -2,6 +2,7 @@ package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.MutationOperator
 import com.jsoizo.komutant.contract.MutatorName
+import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.builders.IrBlockBuilder
@@ -28,9 +29,13 @@ import org.jetbrains.kotlin.ir.util.implicitCastIfNeededTo
 import org.jetbrains.kotlin.lexer.KotlinLexer
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
+import java.util.NavigableMap
+import java.util.TreeMap
 
 internal class MutantFinder(
     val enabledByDefault: Boolean,
+    /** Embed this finder after others on the same expression, so its temporary wraps their rewritten result. */
+    val wrapsOthers: Boolean = false,
     val find: MutationContext.(IrExpression) -> List<Mutant>,
 )
 
@@ -50,6 +55,7 @@ internal val MutationOperator.finder: MutantFinder
         MutationOperator.RANGE -> rangeOperator
         MutationOperator.LOOP_JUMP -> loopJumpOperator
         MutationOperator.COPY_ARGUMENT -> copyArgumentOperator
+        MutationOperator.BOOLEAN_RETURN -> booleanReturnOperator
     }
 
 internal class Mutant(
@@ -70,7 +76,8 @@ internal class MutationContext(
     val excludedCalls: List<Regex>,
 ) {
     val typeSystem = IrTypeSystemContextImpl(builtIns)
-    private val qualifiedStarts by lazy { source.qualifiedNameStarts() }
+    private val codeTokens by lazy { source.codeTokens() }
+    private val qualifiedStarts by lazy { codeTokens.qualifiedNameStarts() }
 
     fun parentOf(element: IrElement): IrElement? = parents[element]
 
@@ -83,9 +90,10 @@ internal class MutationContext(
         val receiver = element.operands().mapNotNull(::rangeOf).filter { it.end <= own.start }.minByOrNull { it.start }
             ?: return own.copy(start = qualifiedStarts[own.start] ?: own.start)
 
-        val closing = source.codeOffsets(SourceRange(receiver.end, own.start)).count { source[it] == ')' }
-        val start = generateSequence(receiver.start) { source.lastIndexOf('(', it - 1) }.elementAt(closing)
-        return own.copy(start = start).takeIf { start >= 0 }
+        val closing = codeTokens.subMap(receiver.end, own.start).values.count { it == KtTokens.RPAR }
+        val opening = codeTokens.headMap(receiver.start, false).descendingMap().asSequence().filter { it.value == KtTokens.LPAR }
+        val start = if (closing == 0) receiver.start else opening.elementAtOrNull(closing - 1)?.key
+        return start?.let { own.copy(start = it) }
     }
 
     fun textOf(range: SourceRange): String = source.substring(range.start, range.end)
@@ -97,9 +105,7 @@ internal class MutationContext(
 
     fun textAfterToken(searched: SourceRange, token: String): String? {
         val found = findToken(searched, token) ?: return null
-        return source.codeOffsets(searched.copy(start = found.end))
-            .firstOrNull { !source[it].isWhitespace() }
-            ?.let { textOf(searched.copy(start = it)) }
+        return codeTokens.ceilingKey(found.end)?.takeIf { it < searched.end }?.let { textOf(searched.copy(start = it)) }
     }
 
     fun findToken(searched: SourceRange, token: String): SourceRange? {
@@ -136,37 +142,26 @@ private fun IrElement.operands(): List<IrExpression> = when (this) {
     else -> emptyList()
 }
 
-private fun String.qualifiedNameStarts(): Map<Int, Int> = buildMap {
-    val lexer = KotlinLexer()
-    lexer.start(this@qualifiedNameStarts)
-    var nameStart: Int? = null
-    var qualifierStart: Int? = null
-    while (lexer.tokenType != null) {
-        val token = lexer.tokenType
-        if (token !in KtTokens.WHITE_SPACE_OR_COMMENT_BIT_SET) {
-            if (token == KtTokens.IDENTIFIER) {
-                qualifierStart?.let { put(lexer.tokenStart, it) }
-                nameStart = qualifierStart ?: lexer.tokenStart
-                qualifierStart = null
-            } else {
-                qualifierStart = nameStart.takeIf { token == KtTokens.DOT }
-                nameStart = null
-            }
-        }
+private fun String.codeTokens(): NavigableMap<Int, IElementType> = TreeMap<Int, IElementType>().also { tokens ->
+    val lexer = KotlinLexer().apply { start(this@codeTokens) }
+    while (true) {
+        val token = lexer.tokenType ?: break
+        if (token !in KtTokens.WHITE_SPACE_OR_COMMENT_BIT_SET) tokens[lexer.tokenStart] = token
         lexer.advance()
     }
 }
 
-private fun String.codeOffsets(range: SourceRange): Sequence<Int> = sequence {
-    var index = range.start
-    var commentDepth = 0
-    while (index < range.end) {
-        when {
-            startsWith("/*", index) -> { commentDepth++; index += 2 }
-            commentDepth > 0 && startsWith("*/", index) -> { commentDepth--; index += 2 }
-            commentDepth > 0 -> index++
-            startsWith("//", index) -> index = indexOf('\n', index).takeIf { it >= 0 } ?: range.end
-            else -> yield(index++)
+private fun Map<Int, IElementType>.qualifiedNameStarts(): Map<Int, Int> = buildMap {
+    var nameStart: Int? = null
+    var qualifierStart: Int? = null
+    this@qualifiedNameStarts.forEach { (start, token) ->
+        if (token == KtTokens.IDENTIFIER) {
+            qualifierStart?.let { put(start, it) }
+            nameStart = qualifierStart ?: start
+            qualifierStart = null
+        } else {
+            qualifierStart = nameStart.takeIf { token == KtTokens.DOT }
+            nameStart = null
         }
     }
 }

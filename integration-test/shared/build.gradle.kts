@@ -34,6 +34,8 @@ if (scenario == "selected-tests-and-operators") {
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
+if (scenario == "boolean-return") komutant { includedOperators.add(MutationOperator.BOOLEAN_RETURN) }
+else if (scenario != "excluded-operators") komutant { excludedOperators.add(MutationOperator.BOOLEAN_RETURN) }
 if (scenario == "excluded-operators") komutant { excludedOperators.set(MutationOperator.entries) }
 if (scenario == "file-patterns") {
     komutant {
