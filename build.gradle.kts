@@ -1,7 +1,12 @@
+import com.jsoizo.komutant.checks.readReport
 import com.vanniktech.maven.publish.DeploymentValidation
-import groovy.json.JsonSlurper
 import org.gradle.plugin.compatibility.compatibility
 import org.gradle.plugins.signing.SigningExtension
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("com.jsoizo.build:build-logic") }
+}
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -199,12 +204,11 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         val reportFile = file("$directory/build/komutant/report.json")
         val requested = providers.gradleProperty("komutant.targets").orNull?.split(',')?.map(String::trim)
         doLast {
-            val results = (JsonSlurper().parse(reportFile) as Map<*, *>)["targets"] as Map<*, *>
+            val results = readReport(reportFile).targets
             val actual = results.flatMap { (target, result) ->
-                ((result as Map<*, *>)["mutants"] as List<*>).map { mutant ->
-                    val fields = mutant as Map<*, *>
-                    val change = "${fields["original"]} → ${fields["replacement"]}".replace("\n", "\\n")
-                    "$target ${fields["file"]}:${fields["line"]}:${fields["column"]} ${fields["status"]} $change"
+                result.mutants.map { mutant ->
+                    val change = "${mutant.original} → ${mutant.replacement}".replace("\n", "\\n")
+                    "$target ${mutant.file}:${mutant.line}:${mutant.column} ${mutant.status} $change"
                 }
             }.sorted()
             val targets = requested ?: results.keys
