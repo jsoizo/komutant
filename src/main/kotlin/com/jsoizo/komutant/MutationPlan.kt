@@ -2,6 +2,9 @@ package com.jsoizo.komutant
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -41,10 +44,10 @@ internal object MutationPlan {
     }
 
     private fun TargetPlan.toPlan(): PlanTarget = when (this) {
-        is TargetResult.ManifestUnavailable -> PlanTarget(manifestError = ReportManifestError(summary, cause, "$LOG_DIRECTORY/$log"))
+        is TargetResult.ManifestUnavailable -> PlanTarget.ManifestUnavailable(ReportManifestError(summary, cause, "$LOG_DIRECTORY/$log"))
         is TargetPlan.ManifestLoaded -> {
             val reportBaseline = baseline.toReport("$LOG_DIRECTORY/${baseline.log}")
-            if (failed) PlanTarget(baseline = reportBaseline) else PlanTarget(
+            if (failed) PlanTarget.BaselineFailed(reportBaseline) else PlanTarget.BaselinePassed(
                 baseline = reportBaseline,
                 mutantsByFile = mutantsByFile(),
                 noCoverageCount = noCoverageCount,
@@ -55,7 +58,7 @@ internal object MutationPlan {
 }
 
 @Serializable
-private data class Plan(
+internal data class Plan(
     val schemaVersion: Int,
     val complete: Boolean,
     val requestedTargets: List<String>,
@@ -63,11 +66,27 @@ private data class Plan(
     val targets: Map<String, PlanTarget>,
 )
 
-@Serializable
-private data class PlanTarget(
-    val baseline: ReportBaseline? = null,
-    val manifestError: ReportManifestError? = null,
-    val mutantsByFile: Map<String, Int>? = null,
-    val noCoverageCount: Int? = null,
-    val testTimes: List<TestTime>? = null,
-)
+@Serializable(with = PlanTargetSerializer::class)
+internal sealed interface PlanTarget {
+    @Serializable
+    data class BaselinePassed(
+        val baseline: ReportBaseline,
+        val mutantsByFile: Map<String, Int>,
+        val noCoverageCount: Int,
+        val testTimes: List<TestTime>,
+    ) : PlanTarget
+
+    @Serializable
+    data class BaselineFailed(val baseline: ReportBaseline) : PlanTarget
+
+    @Serializable
+    data class ManifestUnavailable(val manifestError: ReportManifestError) : PlanTarget
+}
+
+internal object PlanTargetSerializer : JsonContentPolymorphicSerializer<PlanTarget>(PlanTarget::class) {
+    override fun selectDeserializer(element: JsonElement) = when {
+        "manifestError" in element.jsonObject -> PlanTarget.ManifestUnavailable.serializer()
+        "mutantsByFile" in element.jsonObject -> PlanTarget.BaselinePassed.serializer()
+        else -> PlanTarget.BaselineFailed.serializer()
+    }
+}
