@@ -69,18 +69,28 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun retriesSelectedTimeoutsWithTheFullSuite() {
-        for (behavior in listOf("selectedHang", "selectedHang+selectedNoHit")) {
-            directory.resolve("invocations.txt").delete()
-            val report = runner(
-                listOf("ok", "selection", "fail+selection+$behavior", "pass+selection", "pass+selection"),
-                timeout = 3, selectRelevantTests = true,
-            ).run().toReport()
+    fun keepsASelectedTimeoutThatReachedTheMutant() {
+        val report = runner(
+            listOf("ok", "selection", "fail+selection+selectedHang", "pass+selection", "pass+selection"),
+            timeout = 3, selectRelevantTests = true,
+        ).run().toReport()
 
-            assertEquals(MutantStatus.KILLED, report.mutants.first().status)
-            assertEquals(listOf("build", "0", "1-selected", "1", "2", "0"), invocations())
-            assertEquals("jvm/1.log", report.mutants.first().log)
-        }
+        // The full suite would fail on this mutant, so a timeout still detects it.
+        assertEquals(MutantStatus.TIMEOUT, report.mutants.first().status)
+        assertEquals(listOf("build", "0", "1-selected", "2", "0"), invocations())
+        assertEquals("jvm/1-selected.log", report.mutants.first().log)
+    }
+
+    @Test
+    fun retriesASelectedTimeoutThatDidNotReachTheMutant() {
+        val report = runner(
+            listOf("ok", "selection", "fail+selection+selectedHang+selectedNoHit", "pass+selection", "pass+selection"),
+            timeout = 3, selectRelevantTests = true,
+        ).run().toReport()
+
+        assertEquals(MutantStatus.KILLED, report.mutants.first().status)
+        assertEquals(listOf("build", "0", "1-selected", "1", "2", "0"), invocations())
+        assertEquals("jvm/1.log", report.mutants.first().log)
     }
 
     @Test
