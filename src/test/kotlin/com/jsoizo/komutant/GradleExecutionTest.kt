@@ -54,6 +54,11 @@ class GradleExecutionTest {
         assertNull(timedOut)
     }
 
+    @Test
+    fun leavesTheDaemonOfABuildThatDidNotConfigureTheProject() {
+        stopDaemon(hits, hits.resolve("build.log").toFile())
+    }
+
     private fun deadline(limit: TimeLimit) = GradleDeadline(limit, hits.resolve("1"))
 
     private fun reachMutant() {

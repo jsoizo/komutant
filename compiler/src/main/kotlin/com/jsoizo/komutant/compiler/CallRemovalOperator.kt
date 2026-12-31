@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrLoop
 import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.expressions.IrSetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrTry
@@ -217,23 +218,15 @@ private fun IrCall.containsExit(): Boolean {
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrCall.initializesOuterVariable(): Boolean {
-    val declared = mutableSetOf<IrVariable>()
-    val initialized = mutableSetOf<IrVariable>()
-    acceptChildrenVoid(object : IrVisitorVoid() {
-        override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
-
-        override fun visitVariable(declaration: IrVariable) {
-            declared += declaration
-            super.visitVariable(declaration)
+    val elements = selfAndDescendants().toSet()
+    return elements.any { element ->
+        when (element) {
+            is IrSetValue -> (element.symbol.owner as? IrVariable)
+                ?.let { it !in elements && it.initializer == null && !it.isLateinit } == true
+            is IrSetField -> element.symbol.owner.let { it !in elements && it.isFinal }
+            else -> false
         }
-
-        override fun visitSetValue(expression: IrSetValue) {
-            val variable = expression.symbol.owner as? IrVariable
-            if (variable != null && variable.initializer == null && !variable.isLateinit) initialized += variable
-            super.visitSetValue(expression)
-        }
-    })
-    return (initialized - declared).isNotEmpty()
+    }
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)

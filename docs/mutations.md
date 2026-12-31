@@ -179,7 +179,7 @@ Skipped calls:
 - The value is used or returned, including in expression bodies such as `fun close() = connection.close()`.
 - The call returns `Nothing`, as in `error("x")`.
 - The call is on the right side of `?.`. `safe-call` handles it even when the function matches `excludedCalls`.
-- The call initializes an outer variable, as in `run { y = 1 }` for `val y: Int`.
+- The call initializes an outer variable or a `val` property, as in `run { y = 1 }` for `val y: Int`.
 - Removing the call could leave a value-returning function without a return.
 - The call is a constructor.
 - Assignment to a variable or property (including compound assignments such as `n += x` and `list[0] += x`, which `increment` handles).
