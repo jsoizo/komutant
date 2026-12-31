@@ -1,7 +1,14 @@
 import com.jsoizo.komutant.MutationExtension
 import com.jsoizo.komutant.MutationOperator
-import groovy.json.JsonSlurper
+import com.jsoizo.komutant.checks.BaselineStatus
+import com.jsoizo.komutant.checks.MutantStatus
+import com.jsoizo.komutant.checks.readReport
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("com.jsoizo.build:build-logic") }
+}
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
@@ -58,37 +65,34 @@ tasks.register("checkMutationResults") {
 
     doLast {
         val expected = mapOf(
-            ("weight < 10" to "weight <= 10") to "KILLED",
-            ("minutes < 30" to "minutes <= 30") to "SURVIVED",
-            ("days < 7" to "days <= 7") to "NO_COVERAGE",
+            ("weight < 10" to "weight <= 10") to MutantStatus.KILLED,
+            ("minutes < 30" to "minutes <= 30") to MutantStatus.SURVIVED,
+            ("days < 7" to "days <= 7") to MutantStatus.NO_COVERAGE,
         )
         for ((framework, reportProvider) in frameworkReports) {
             val reportFile = reportProvider.get().asFile
-            val report = JsonSlurper().parse(reportFile) as Map<*, *>
-            val targets = report["targets"] as Map<*, *>
-            check(report["schemaVersion"] == 1 && report["complete"] == true && targets.keys == setOf("jvm")) {
+            val report = readReport(reportFile)
+            check(report.schemaVersion == 1 && report.complete && report.targets.keys == setOf("jvm")) {
                 "$framework did not produce a complete JVM report. See $reportFile."
             }
 
-            val jvm = targets["jvm"] as Map<*, *>
-            val baseline = jvm["baseline"] as? Map<*, *>
-            val finalBaseline = jvm["finalBaseline"] as? Map<*, *>
-            check(baseline?.get("status") == "PASSED" && finalBaseline?.get("status") == "PASSED") {
+            val jvm = report.targets.getValue("jvm")
+            check(jvm.baseline?.status == BaselineStatus.PASSED && jvm.finalBaseline?.status == BaselineStatus.PASSED) {
                 "$framework expected both baselines to pass. See $reportFile."
             }
 
-            val mutants = (jvm["mutants"] as List<*>).map { it as Map<*, *> }
-            val actual = mutants.associate { (it["original"] to it["replacement"]) to it["status"] }
-            check(mutants.size == expected.size && actual == expected && mutants.all { it["reason"] == null }) {
+            val mutants = jvm.mutants
+            val actual = mutants.associate { (it.original to it.replacement) to it.status }
+            check(mutants.size == expected.size && actual == expected && mutants.all { it.reason == null }) {
                 "$framework expected $expected without warnings, got $mutants. See $reportFile."
             }
-            val killed = mutants.single { it["status"] == "KILLED" }
+            val killed = mutants.single { it.status == MutantStatus.KILLED }
             val expectedFailure = "sample.limits.LimitsTest.${expectedFailedTests.getValue(framework)}"
-            val failedTests = killed["failedTests"]
+            val failedTests = killed.failedTests
             check(failedTests == listOf(expectedFailure)) {
                 "$framework expected the failed test $expectedFailure, got $failedTests. See $reportFile."
             }
-            val selected = mutants.filter { it["log"].toString().endsWith("-selected.log") }.map { it["original"] }.toSet()
+            val selected = mutants.filter { it.log.orEmpty().endsWith("-selected.log") }.map { it.original }.toSet()
             val expectedSelection = if (selectionEnabled.get()) {
                 when (framework) {
                     // The other frameworks have a single test class, so selection would cover the entire suite.

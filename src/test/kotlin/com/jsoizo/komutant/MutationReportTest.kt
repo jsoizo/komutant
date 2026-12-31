@@ -11,6 +11,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -215,7 +216,8 @@ class MutationReportTest {
         )
 
         val reason = "Gradle exceeded 3s; if the tests need more time, increase baselineTimeoutSeconds"
-        assertEquals(ReportBaseline(BaselineStatus.TIMEOUT, reason, "jvm/final-baseline.log"), target.toReport().finalBaseline)
+        val report = assertIs<ReportTarget.ManifestLoaded>(target.toReport())
+        assertEquals(ReportBaseline(BaselineStatus.TIMEOUT, reason, "jvm/final-baseline.log"), report.finalBaseline)
         assertTrue("without a mutation ($reason), so" in target.warnings("jvm").single())
         assertTrue(target.failed)
     }

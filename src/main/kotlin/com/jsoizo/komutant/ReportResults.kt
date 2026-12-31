@@ -2,6 +2,9 @@ package com.jsoizo.komutant
 
 import com.jsoizo.komutant.contract.MutatorName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -27,28 +30,32 @@ internal data class Report(
 @Serializable
 internal data class ReportDiff(val base: String, val mergeBase: String)
 
-@Serializable
-internal class ReportTarget private constructor(
-    val baseline: ReportBaseline? = null,
-    val mutants: List<ReportMutant>,
-    val finalBaseline: ReportBaseline? = null,
-    val manifestError: ReportManifestError? = null,
-    val skippedSources: List<String> = emptyList(),
-) {
-    companion object {
-        fun from(result: TargetResult): ReportTarget = when (result) {
-            is TargetResult.ManifestUnavailable -> ReportTarget(
-                mutants = emptyList(),
-                manifestError = ReportManifestError(result.summary, result.cause, result.log),
-            )
-            is TargetResult.ManifestLoaded -> ReportTarget(
-                baseline = result.baseline.toReport(),
-                mutants = result.mutants.map { it.toReport() },
-                finalBaseline = result.finalBaseline?.toReport(),
-                skippedSources = result.skippedSources,
-            )
-        }
+@Serializable(with = ReportTargetSerializer::class)
+internal sealed interface ReportTarget {
+    val mutants: List<ReportMutant>
+
+    @Serializable
+    data class ManifestLoaded(
+        val baseline: ReportBaseline,
+        override val mutants: List<ReportMutant>,
+        val finalBaseline: ReportBaseline? = null,
+        val skippedSources: List<String> = emptyList(),
+    ) : ReportTarget
+
+    @Serializable
+    @ConsistentCopyVisibility
+    data class ManifestUnavailable private constructor(
+        override val mutants: List<ReportMutant>,
+        val manifestError: ReportManifestError,
+    ) : ReportTarget {
+        constructor(manifestError: ReportManifestError) : this(emptyList(), manifestError)
     }
+}
+
+// ClassDiscriminatorMode would also omit the discriminator, but a root project can bring a kotlinx-serialization that lacks it
+internal object ReportTargetSerializer : JsonContentPolymorphicSerializer<ReportTarget>(ReportTarget::class) {
+    override fun selectDeserializer(element: JsonElement) =
+        if ("manifestError" in element.jsonObject) ReportTarget.ManifestUnavailable.serializer() else ReportTarget.ManifestLoaded.serializer()
 }
 
 @Serializable
@@ -79,7 +86,15 @@ internal data class ReportMutant(
     val failedTests: List<String>? = null,
 )
 
-internal fun TargetResult.toReport(): ReportTarget = ReportTarget.from(this)
+internal fun TargetResult.toReport(): ReportTarget = when (this) {
+    is TargetResult.ManifestUnavailable -> ReportTarget.ManifestUnavailable(ReportManifestError(summary, cause, log))
+    is TargetResult.ManifestLoaded -> ReportTarget.ManifestLoaded(
+        baseline = baseline.toReport(),
+        mutants = mutants.map { it.toReport() },
+        finalBaseline = finalBaseline?.toReport(),
+        skippedSources = skippedSources,
+    )
+}
 
 internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline = when (this) {
     is BaselineResult.Passed -> ReportBaseline(status, log = log)

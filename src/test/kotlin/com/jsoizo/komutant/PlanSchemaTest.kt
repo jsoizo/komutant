@@ -8,6 +8,7 @@ import io.github.optimumcode.json.schema.JsonSchema
 import io.github.optimumcode.json.schema.ValidationError
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -19,12 +20,14 @@ class PlanSchemaTest {
     @TempDir
     lateinit var directory: File
 
-    private val schema = JsonSchema.fromDefinition(File("schemas/plan-v1.schema.json").readText())
+    private val schemaText = File("schemas/plan-v1.schema.json").readText()
+    private val schema = JsonSchema.fromDefinition(schemaText)
+    private val definitions = schemaDefinitions(schemaText, rootName = "plan")
 
     private fun errors(plan: JsonElement): List<ValidationError> = buildList { schema.validate(plan, ::add) }
 
     @Test
-    fun acceptsPlansWithEveryKindOfTargetResult() {
+    fun writesEveryKindOfTargetResult() {
         val mutation = Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b")
         val manifest = MutationManifest(listOf(ManifestEntry(1, mutation)), skippedSources = emptyList())
         val targets = mapOf(
@@ -45,7 +48,73 @@ class PlanSchemaTest {
 
         MutationPlan.write(directory, targets, targets.keys.toList(), diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")))
 
-        assertEquals(emptyList(), errors(Json.parseToJsonElement(directory.resolve("plan.json").readText())))
+        val plan = Json.parseToJsonElement(directory.resolve("plan.json").readText())
+        val expected = Json.parseToJsonElement(
+            """
+            {
+              "schemaVersion": 1,
+              "complete": true,
+              "requestedTargets": ["passed", "failed", "timedOut", "unavailable"],
+              "diff": {"base": "main", "mergeBase": "1a2b3c"},
+              "targets": {
+                "passed": {
+                  "baseline": {"status": "PASSED", "log": "plan/passed/baseline.log"},
+                  "mutantsByFile": {"Logic.kt": 1},
+                  "noCoverageCount": 0,
+                  "testTimes": [{"test": "LogicTest.boundary", "milliseconds": 42}]
+                },
+                "failed": {
+                  "baseline": {
+                    "status": "ERROR",
+                    "reason": "test result XML is missing or has no executed tests",
+                    "log": "plan/failed/baseline.log"
+                  }
+                },
+                "timedOut": {
+                  "baseline": {
+                    "status": "TIMEOUT",
+                    "reason": "Gradle exceeded 900s; if the tests need more time, increase baselineTimeoutSeconds",
+                    "log": "plan/timedOut/baseline.log"
+                  }
+                },
+                "unavailable": {
+                  "manifestError": {
+                    "summary": "No manifest.", "cause": "Gradle exited with 1", "log": "plan/unavailable/build.log"
+                  }
+                }
+              }
+            }
+            """,
+        )
+        assertEquals(expected, plan)
+        assertEquals(emptyList(), errors(plan))
+    }
+
+    @Test
+    fun describesEveryFieldOfThePlan() {
+        val passed = PlanTarget.BaselinePassed.serializer().descriptor
+        val written = mapOf(
+            "plan" to Plan.serializer().descriptor.writtenFields(),
+            "diff" to ReportDiff.serializer().descriptor.writtenFields(),
+            "target" to writtenFields(
+                passed, PlanTarget.BaselineFailed.serializer().descriptor, PlanTarget.ManifestUnavailable.serializer().descriptor,
+            ),
+            "baseline" to ReportBaseline.serializer().descriptor.writtenFields(),
+            "manifestError" to ReportManifestError.serializer().descriptor.writtenFields(),
+            "testTime" to TestTime.serializer().descriptor.writtenFields(),
+        )
+        val diff = definitions.getValue("plan").getValue("properties").jsonObject.getValue("diff").jsonObject
+
+        assertEquals(written, describedFields(definitions + ("diff" to diff)))
+        val requiredAfterPassingBaseline = definitions.getValue("target").getValue("then").jsonObject.strings("required")
+        assertEquals(passed.writtenFields().filterValues { it.required }.keys, requiredAfterPassingBaseline + "baseline")
+    }
+
+    @Test
+    fun listsEveryBaselineStatus() {
+        val status = definitions.getValue("baseline").getValue("properties").jsonObject.getValue("status").jsonObject
+
+        assertEquals(BaselineStatus.entries.map { it.name }.toSet(), status.strings("enum"))
     }
 
     @Test

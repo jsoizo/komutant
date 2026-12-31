@@ -4,22 +4,13 @@ import com.jsoizo.komutant.contract.Mutation
 import com.jsoizo.komutant.contract.MutatorName
 import io.github.optimumcode.json.schema.JsonSchema
 import io.github.optimumcode.json.schema.ValidationError
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.SerialKind
-import kotlinx.serialization.descriptors.StructureKind
-import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ReportSchemaTest {
@@ -28,33 +19,12 @@ class ReportSchemaTest {
 
     private val schemaText = File("schemas/report-v1.schema.json").readText()
     private val schema = JsonSchema.fromDefinition(schemaText)
-    private val definitions = Json.parseToJsonElement(schemaText).jsonObject.let { root ->
-        root.getValue("\$defs").jsonObject.mapValues { it.value.jsonObject } + ("report" to root)
-    }
+    private val definitions = schemaDefinitions(schemaText, rootName = "report")
 
     private fun errors(report: JsonElement): List<ValidationError> = buildList { schema.validate(report, ::add) }
 
     private fun errors(target: String): List<ValidationError> =
         errors(Json.parseToJsonElement("""{"schemaVersion": 1, "complete": true, "requestedTargets": ["jvm"], "targets": {"jvm": $target}}"""))
-
-    private fun JsonObject.strings(name: String): Set<String> =
-        getValue(name).jsonArray.map { it.jsonPrimitive.content }.toSet()
-
-    private data class Field(val type: String, val required: Boolean)
-
-    private fun SerialDescriptor.jsonType(): String = when (kind) {
-        PrimitiveKind.BOOLEAN -> "boolean"
-        PrimitiveKind.INT -> "integer"
-        PrimitiveKind.STRING, SerialKind.ENUM -> "string"
-        StructureKind.LIST -> "array"
-        StructureKind.MAP, StructureKind.CLASS -> "object"
-        else -> error("no JSON type for $kind")
-    }
-
-    private fun JsonObject.jsonType(): String {
-        val definition = get("\$ref")?.let { definitions.getValue(it.jsonPrimitive.content.substringAfterLast('/')) } ?: this
-        return definition.getValue("type").jsonPrimitive.content
-    }
 
     @Test
     fun acceptsReportsWithEveryKindOfResult() {
@@ -99,30 +69,18 @@ class ReportSchemaTest {
 
     @Test
     fun describesEveryFieldOfTheReport() {
-        val descriptors = mapOf(
-            "report" to Report.serializer().descriptor,
-            "diff" to ReportDiff.serializer().descriptor,
-            "target" to ReportTarget.serializer().descriptor,
-            "baseline" to ReportBaseline.serializer().descriptor,
-            "manifestError" to ReportManifestError.serializer().descriptor,
-            "mutant" to ReportMutant.serializer().descriptor,
+        val written = mapOf(
+            "report" to Report.serializer().descriptor.writtenFields(),
+            "diff" to ReportDiff.serializer().descriptor.writtenFields(),
+            "target" to writtenFields(
+                ReportTarget.ManifestLoaded.serializer().descriptor, ReportTarget.ManifestUnavailable.serializer().descriptor,
+            ),
+            "baseline" to ReportBaseline.serializer().descriptor.writtenFields(),
+            "manifestError" to ReportManifestError.serializer().descriptor.writtenFields(),
+            "mutant" to ReportMutant.serializer().descriptor.writtenFields(),
         )
-        val written = descriptors.mapValues { (definition, descriptor) ->
-            descriptor.elementNames.withIndex().associate { (index, name) ->
-                val field = descriptor.getElementDescriptor(index)
-                val required = !descriptor.isElementOptional(index)
-                assertFalse(required && field.isNullable, "$name would be written as null")
-                name to Field(field.jsonType(), required)
-            }
-        }
-        val described = definitions.mapValues { (_, definition) ->
-            val required = definition.strings("required")
-            definition.getValue("properties").jsonObject.mapValues { (name, field) ->
-                Field(field.jsonObject.jsonType(), name in required)
-            }
-        }
 
-        assertEquals(written, described)
+        assertEquals(written, describedFields(definitions))
     }
 
     @Test

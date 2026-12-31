@@ -8,7 +8,10 @@ pluginManagement {
 
 buildscript {
     repositories { mavenCentral() }
-    dependencies { classpath("org.jetbrains.kotlinx:kotlinx-html-jvm:0.7.5") }
+    dependencies {
+        classpath("org.jetbrains.kotlinx:kotlinx-html-jvm:0.7.5")
+        classpath("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.6.0")
+    }
 }
 
 dependencyResolutionManagement {

@@ -1,12 +1,13 @@
-import groovy.json.JsonSlurper
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
+import com.jsoizo.komutant.checks.BaselineStatus
+import com.jsoizo.komutant.checks.Diff
+import com.jsoizo.komutant.checks.MutantStatus
+import com.jsoizo.komutant.checks.MutantStatus.ERROR
+import com.jsoizo.komutant.checks.MutantStatus.KILLED
+import com.jsoizo.komutant.checks.MutantStatus.NO_COVERAGE
+import com.jsoizo.komutant.checks.MutantStatus.SURVIVED
+import com.jsoizo.komutant.checks.MutantStatus.TIMEOUT
+import com.jsoizo.komutant.checks.readPlan
+import com.jsoizo.komutant.checks.readReport
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.UUID
@@ -19,8 +20,7 @@ import org.gradle.process.ExecOperations
 buildscript {
     repositories { mavenCentral() }
     dependencies {
-        val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
-        classpath(catalog.findLibrary("kotlinx-serialization-json").get())
+        classpath("com.jsoizo.build:build-logic")
     }
 }
 
@@ -86,7 +86,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
     val probe = providers.gradleProperty("integration.probe")
 
     doLast {
-        val standardStatuses = listOf("KILLED", "SURVIVED", "NO_COVERAGE")
+        val standardStatuses = listOf(KILLED, SURVIVED, NO_COVERAGE)
         val probes = mapOf(
             "cross-target" to standardStatuses,
         )
@@ -104,26 +104,26 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             mapOf(
                 "statuses" to standardStatuses,
                 // This scenario has duplicate originals and is checked separately below; only its statuses feed the exit-code checks.
-                "boolean-return" to listOf("KILLED", "SURVIVED", "NO_COVERAGE"),
+                "boolean-return" to listOf(KILLED, SURVIVED, NO_COVERAGE),
                 "fail-on-survivors-disabled" to standardStatuses,
                 "fail-on-survivors-overridden" to standardStatuses,
                 "junit4" to standardStatuses,
-                "failing-finalizer" to listOf("ERROR", "ERROR", "ERROR"),
+                "failing-finalizer" to listOf(ERROR, ERROR, ERROR),
                 "reset-environment" to standardStatuses,
-                "failing-baseline" to listOf("ERROR", "ERROR", "ERROR"),
+                "failing-baseline" to listOf(ERROR, ERROR, ERROR),
                 "test-process-crash" to standardStatuses,
-                "post-test-failure" to listOf("ERROR", "ERROR", "NO_COVERAGE"),
+                "post-test-failure" to listOf(ERROR, ERROR, NO_COVERAGE),
                 "kover" to standardStatuses,
-                "serialization" to standardStatuses + listOf("KILLED", "KILLED"),
-                "selected-tests-and-operators" to listOf("NO_COVERAGE", "SURVIVED", "NO_COVERAGE", "KILLED"),
+                "serialization" to standardStatuses + listOf(KILLED, KILLED),
+                "selected-tests-and-operators" to listOf(NO_COVERAGE, SURVIVED, NO_COVERAGE, KILLED),
                 "select-relevant-tests" to standardStatuses,
                 "excluded-operators" to emptyList(),
                 "file-patterns" to standardStatuses,
                 "fail-fast" to standardStatuses,
                 "fail-fast-overridden" to standardStatuses,
-                "timeout" to listOf("TIMEOUT", "KILLED", "NO_COVERAGE"),
-                "endless-output" to listOf("TIMEOUT", "SURVIVED", "NO_COVERAGE"),
-                "daemon-crash" to listOf("ERROR", "SURVIVED", "NO_COVERAGE"),
+                "timeout" to listOf(TIMEOUT, KILLED, NO_COVERAGE),
+                "endless-output" to listOf(TIMEOUT, SURVIVED, NO_COVERAGE),
+                "daemon-crash" to listOf(ERROR, SURVIVED, NO_COVERAGE),
                 "worker-settings" to standardStatuses,
             )
         } else if (requested == "test-tasks") {
@@ -158,7 +158,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }.exitValue
         }
 
-        fun verifyScenario(scenario: String, expectedStatuses: List<String>) {
+        fun verifyScenario(scenario: String, expectedStatuses: List<MutantStatus>) {
             Files.deleteIfExists(reportFile.toPath())
             Files.deleteIfExists(htmlReport.toPath())
             val postTestRun = if (scenario == "post-test-failure") {
@@ -186,16 +186,15 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
             val exitCode = runFixture(":shared:testMutant", log, options)
             requireOutcome(reportFile.isFile && htmlReport.isFile) { "$scenario did not produce both reports." }
-            val report = JsonSlurper().parse(reportFile) as Map<*, *>
-            val targets = report["targets"] as Map<*, *>
-            requireOutcome(report["schemaVersion"] == 1 && report["complete"] == true && targets.keys == setOf("jvm")) {
+            val report = readReport(reportFile)
+            requireOutcome(report.schemaVersion == 1 && report.complete && report.targets.keys == setOf("jvm")) {
                 "Unexpected report schema or targets in $reportFile."
             }
             val excludedTests = if (scenario == "selected-tests-and-operators") listOf("integration.LimitsTest.checksBoundary") else null
-            requireOutcome(report["excludedTests"] == excludedTests) {
-                "$scenario expected the excluded tests $excludedTests, got ${report["excludedTests"]}."
+            requireOutcome(report.excludedTests == excludedTests) {
+                "$scenario expected the excluded tests $excludedTests, got ${report.excludedTests}."
             }
-            val filePatterns = listOf(report["includedFiles"], report["excludedFiles"])
+            val filePatterns = listOf(report.includedFiles, report.excludedFiles)
             val expectedPatterns =
                 if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
             requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
@@ -204,19 +203,21 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "boolean-return" -> listOf("boolean-return")
                 else -> null
             }
-            requireOutcome(report["includedOperators"] == includedOperators) {
-                "$scenario expected the included mutation operators $includedOperators, got ${report["includedOperators"]}."
+            requireOutcome(report.includedOperators == includedOperators) {
+                "$scenario expected the included mutation operators $includedOperators, got ${report.includedOperators}."
             }
-            val jvm = targets["jvm"] as Map<*, *>
-            val baseline = (jvm["baseline"] as Map<*, *>?).orEmpty()
-            val mutants = (jvm["mutants"] as List<*>).map { it as Map<*, *> }
-            val expectedBaseline = if (scenario in setOf("failing-baseline", "failing-finalizer")) "ERROR" else "PASSED"
-            requireOutcome(baseline["status"] == expectedBaseline) {
+            val jvm = report.targets.getValue("jvm")
+            val baseline = jvm.baseline
+            val mutants = jvm.mutants
+            val expectedBaseline =
+                if (scenario in setOf("failing-baseline", "failing-finalizer")) BaselineStatus.ERROR else BaselineStatus.PASSED
+            requireOutcome(baseline?.status == expectedBaseline) {
                 "$scenario expected baseline $expectedBaseline, got $baseline."
             }
             if (scenario == "failing-finalizer") {
-                val logFile = output.resolve(baseline["log"] as String)
-                requireOutcome(baseline["failedTests"] == null && "Fixture cleanup failed" in logFile.readText()) {
+                requireOutcome(
+                    baseline != null && baseline.failedTests == null && "Fixture cleanup failed" in output.resolve(baseline.log).readText(),
+                ) {
                     "Expected a Gradle cleanup failure after passing tests, got $baseline."
                 }
             }
@@ -228,13 +229,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             )
             val expected = if (scenario == "boolean-return") emptyMap() else expressions.zip(expectedStatuses).toMap()
             if (postTestRun != null) {
-                val expectedActionFailures = expected.filterValues { it == "ERROR" }.keys.map { (original, _) -> original }
-                val actionFailures = mutants.filter { it["original"] in expectedActionFailures }
-                val logs = actionFailures.mapNotNull { (it["log"] as? String)?.let { path -> output.resolve(path) } }.toSet()
+                val expectedActionFailures = expected.filterValues { it == ERROR }.keys.map { (original, _) -> original }
+                val actionFailures = mutants.filter { it.original in expectedActionFailures }
+                val logs = actionFailures.mapNotNull { it.log?.let(output::resolve) }.toSet()
                 val message = "Fixture post-test action failed ($postTestRun)"
                 requireOutcome(
                     logs.size == expectedActionFailures.size &&
-                        actionFailures.all { it["failedTests"] == null } &&
+                        actionFailures.all { it.failedTests == null } &&
                         logs.all { it.isFile && it.useLines { lines -> lines.any { line -> message in line } } },
                 ) {
                     "$scenario expected each covered mutant to reach the failing post-test action after passing its tests. Got $actionFailures."
@@ -242,15 +243,15 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
             if (scenario == "boolean-return") {
                 val expectedBooleanReturns = mapOf(
-                    Triple("value < 10", limits, "true") to "KILLED",
-                    Triple("value < 10", limits, "false") to "SURVIVED",
-                    Triple("age < 12", limits, "true") to "SURVIVED",
-                    Triple("age < 12", limits, "false") to "KILLED",
-                    Triple("temperature < 15", limits, "true") to "NO_COVERAGE",
-                    Triple("temperature < 15", limits, "false") to "NO_COVERAGE",
+                    Triple("value < 10", limits, "true") to KILLED,
+                    Triple("value < 10", limits, "false") to SURVIVED,
+                    Triple("age < 12", limits, "true") to SURVIVED,
+                    Triple("age < 12", limits, "false") to KILLED,
+                    Triple("temperature < 15", limits, "true") to NO_COVERAGE,
+                    Triple("temperature < 15", limits, "false") to NO_COVERAGE,
                 )
                 val actualBooleanReturns = mutants.associate {
-                    Triple(it["original"], it["file"], it["replacement"]) to it["status"]
+                    Triple(it.original, it.file, it.replacement) to it.status
                 }
                 requireOutcome(mutants.size == expectedBooleanReturns.size && actualBooleanReturns == expectedBooleanReturns) {
                     "$scenario expected $expectedBooleanReturns, got $actualBooleanReturns. See $reportFile."
@@ -259,25 +260,25 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "value < 10" to listOf("integration.LimitsTest.checksBoundary()[jvm]"),
                     "age < 12" to listOf("integration.LimitsTest.coversChildAge()[jvm]"),
                 )
-                val killed = mutants.filter { it["status"] == "KILLED" }
-                requireOutcome(killed.size == failedTests.size && killed.all { it["failedTests"] == failedTests[it["original"]] }) {
+                val killed = mutants.filter { it.status == KILLED }
+                requireOutcome(killed.size == failedTests.size && killed.all { it.failedTests == failedTests[it.original] }) {
                     "$scenario expected killed mutants to fail $failedTests, got $killed."
                 }
             } else {
-                val actual = mutants.associate { (it["original"] to it["file"]) to it["status"] }
+                val actual = mutants.associate { (it.original to it.file) to it.status }
                 requireOutcome(mutants.size == expected.size && actual == expected) {
                     "$scenario expected $expected, got $actual. See $reportFile."
                 }
                 if (scenario == "select-relevant-tests") {
-                    val killed = mutants.single { it["status"] == "KILLED" }
-                    val survived = mutants.single { it["status"] == "SURVIVED" }
-                    requireOutcome(killed["log"].toString().endsWith("-selected.log") &&
-                        survived["log"] == "jvm/${survived["id"]}.log") {
+                    val killed = mutants.single { it.status == KILLED }
+                    val survived = mutants.single { it.status == SURVIVED }
+                    requireOutcome(killed.log.orEmpty().endsWith("-selected.log") && survived.log == "jvm/${survived.id}.log") {
                         "$scenario expected a selected kill and a full-suite confirmation of the surviving mutant, got $mutants."
                     }
                 }
-                val failure = if (scenario == "failing-baseline") baseline else mutants.singleOrNull { it["status"] == "KILLED" }
-                if (failure != null) {
+                val killed = mutants.singleOrNull { it.status == KILLED }
+                if (scenario == "failing-baseline" || killed != null) {
+                    val actualFailedTests = if (scenario == "failing-baseline") baseline?.failedTests else killed?.failedTests
                     val detected = "integration.LimitsTest.checksBoundary()[jvm]"
                     val detectedAgain = "integration.LimitsTest.checksBoundaryAgain()[jvm]"
                     val failedTests = when (scenario) {
@@ -289,7 +290,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                         "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
                         else -> listOf(listOf(detected))
                     }
-                    requireOutcome(failure["failedTests"] in failedTests) { "$scenario expected $failedTests, got $failure." }
+                    requireOutcome(actualFailedTests in failedTests) { "$scenario expected $failedTests, got $actualFailedTests." }
                 }
             }
             val expectedLog = when (scenario) {
@@ -298,7 +299,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 else -> emptyList()
             }
             if (expectedLog.isNotEmpty()) {
-                val workerLog = output.resolve(mutants.single { it["original"] == expressions.first().first }["log"] as String).readText()
+                val workerLog = output.resolve(checkNotNull(mutants.single { it.original == expressions.first().first }.log)).readText()
                 requireOutcome(expectedLog.all { it in workerLog }) { "$scenario expected $expectedLog in the worker log, got:\n$workerLog" }
             }
             if (scenario == "failing-finalizer") {
@@ -316,15 +317,15 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "$scenario logged unexpected unmatched includes: $unmatchedIncludes."
             }
             val expectedFailure = when {
-                "ERROR" in expectedStatuses -> "Mutation testing failed."
-                "SURVIVED" in expectedStatuses && scenario != "fail-on-survivors-disabled" -> "Mutation testing found surviving mutants."
+                ERROR in expectedStatuses -> "Mutation testing failed."
+                SURVIVED in expectedStatuses && scenario != "fail-on-survivors-disabled" -> "Mutation testing found surviving mutants."
                 else -> null
             }
             val expectedExit = if (expectedFailure == null) 0 else 1
             requireOutcome(exitCode == expectedExit && (expectedFailure == null || expectedFailure in log.readText())) {
                 "$scenario expected Gradle exit $expectedExit${expectedFailure?.let { " with $it" }.orEmpty()}, got $exitCode."
             }
-            if ("SURVIVED" in expectedStatuses) {
+            if (SURVIVED in expectedStatuses) {
                 requireOutcome(">SURVIVED<" in htmlReport.readText()) { "$scenario did not show the survivor in the HTML report." }
             }
         }
@@ -339,10 +340,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             check(exitCode == 0 && jvmReportFile.isFile) {
                 "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" + log.readLines().takeLast(30).joinToString("\n")
             }
-            val targets = (JsonSlurper().parse(jvmReportFile) as Map<*, *>)["targets"] as Map<*, *>
-            val actual = targets.mapValues { (_, target) ->
-                ((target as Map<*, *>)["mutants"] as List<*>).map { it as Map<*, *> }.map { it["original"] to it["status"] }
-            }
+            val actual = readReport(jvmReportFile).targets.mapValues { (_, result) -> result.mutants.map { it.original to it.status } }
             val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(standardStatuses))
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
         }
@@ -367,8 +365,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "Expected :$module:$name to pass.\n" + log.readLines().takeLast(30).joinToString("\n")
                 }
             }
-            fun targetReport(file: String) = Json.parseToJsonElement(mutationOutput.resolve(file).readText()).jsonObject
-                .getValue("targets").jsonObject.getValue(target).jsonObject
+            fun targetReport() = readReport(mutationOutput.resolve("report.json")).targets.getValue(target)
+            fun targetPlan() = readPlan(mutationOutput.resolve("plan.json")).targets.getValue(target)
             fun tasksIn(logPath: String) = mutationOutput.resolve(logPath).useLines { lines ->
                 lines.filter { it.startsWith("> Task ") }.map { it.removePrefix("> Task ").substringBefore(' ') }.toSet()
             }
@@ -376,31 +374,27 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val selectedTaskPath = ":$module:$selectedTask"
 
             runTask("testMutant", emptyList())
-            check(targetReport("report.json").getValue("mutants").jsonArray
-                .single { it.jsonObject["original"] == JsonPrimitive(original) }.jsonObject["status"] == JsonPrimitive("NO_COVERAGE")) {
+            check(targetReport().mutants.single { it.original == original }.status == NO_COVERAGE) {
                 "Expected $defaultTask to miss $original. See $mutationOutput/report.json."
             }
             check(defaultTaskPath in tasksIn("$target/baseline.log"))
 
             runTask("planMutant", listOf(override))
-            val plannedTests = targetReport("plan.json").getValue("testTimes").jsonArray
-                .map { it.jsonObject.getValue("test").jsonPrimitive.content }
+            val plannedTests = targetPlan().testTimes.orEmpty().map { it.test }
             check(plannedTests.size == 1 && plannedTests.single().contains(testName)) {
                 "Expected only $testName in the plan for $selectedTask, got $plannedTests."
             }
 
             runTask("testMutant", listOf(override, "-x", selectedTaskPath))
-            val report = targetReport("report.json")
-            val mutant = report.getValue("mutants").jsonArray
-                .single { it.jsonObject["original"] == JsonPrimitive(original) }.jsonObject
-            check(mutant["status"] == JsonPrimitive("KILLED")) {
+            val report = targetReport()
+            val mutant = report.mutants.single { it.original == original }
+            check(mutant.status == KILLED) {
                 "Expected :$module:$selectedTask to kill $original. See $mutationOutput/report.json."
             }
-            val baselines = listOf("baseline", "finalBaseline").map { report.getValue(it).jsonObject }
-            check(baselines.all { it["status"] == JsonPrimitive("PASSED") })
-            val runs = baselines + mutant + targetReport("plan.json").getValue("baseline").jsonObject
-            for (run in runs) {
-                val logPath = run.getValue("log").jsonPrimitive.content
+            val baselines = listOf(report.baseline, report.finalBaseline)
+            check(baselines.all { it?.status == BaselineStatus.PASSED })
+            val logPaths = (baselines + targetPlan().baseline).map { it?.log } + mutant.log
+            for (logPath in logPaths.map { checkNotNull(it) }) {
                 val executedTasks = tasksIn(logPath)
                 check(selectedTaskPath in executedTasks && defaultTaskPath !in executedTasks) {
                     "Expected $selectedTaskPath and no $defaultTaskPath in $logPath."
@@ -514,34 +508,25 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                         console.takeLast(30).joinToString("\n")
                 }
                 check(planFile.isFile && !Files.isSymbolicLink(planFile.toPath())) { "Expected a standalone $planFile for $scenario." }
-                val plan = Json.parseToJsonElement(planFile.readText()).jsonObject
-                val targets = plan.getValue("targets").jsonObject
-                check(plan["schemaVersion"] == JsonPrimitive(1) && plan["complete"] == JsonPrimitive(true) &&
-                    plan["requestedTargets"] == JsonArray(listOf(JsonPrimitive("jvm"))) &&
-                    targets.keys == setOf("jvm")) {
+                val plan = readPlan(planFile)
+                check(plan.schemaVersion == 1 && plan.complete && plan.requestedTargets == listOf("jvm") && plan.targets.keys == setOf("jvm")) {
                     "Unexpected plan metadata for $scenario. See $planFile."
                 }
-                val jvm = targets.getValue("jvm").jsonObject
-                val baseline = jvm["baseline"]?.jsonObject
+                val jvm = plan.targets.getValue("jvm")
                 if (scenario == successScenario) {
                     val slowTest = Regex(""" +\d+\.\d{3}s  integration\.LimitsTest\.checksBoundary""")
                     check(console.any(slowTest::matches)) { "Expected plan to show the time of LimitsTest.checksBoundary. See $log." }
-                    val boundaryTest = JsonPrimitive("integration.LimitsTest.checksBoundary")
-                    val hasBoundaryTime = jvm.getValue("testTimes").jsonArray.any { result ->
-                        val timing = result.jsonObject
-                        val milliseconds = timing.getValue("milliseconds").jsonPrimitive
-                        timing["test"] == boundaryTest && !milliseconds.isString && (milliseconds.longOrNull ?: -1L) >= 0
-                    }
-                    val expectedCounts = JsonObject(mapOf("src/commonMain/kotlin/Limits.kt" to JsonPrimitive(2)))
-                    check(baseline?.get("status") == JsonPrimitive("PASSED") && jvm["mutantsByFile"] == expectedCounts &&
-                        jvm["noCoverageCount"] == JsonPrimitive(1) && hasBoundaryTime) {
+                    val hasBoundaryTime = jvm.testTimes.orEmpty()
+                        .any { it.test == "integration.LimitsTest.checksBoundary" && it.milliseconds >= 0 }
+                    check(jvm.baseline?.status == BaselineStatus.PASSED && jvm.mutantsByFile == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
+                        jvm.noCoverageCount == 1 && hasBoundaryTime) {
                         "Expected counts and baseline test timings for $scenario. See $planFile."
                     }
                 } else {
-                    val failure = if (scenario == "compile-error") jvm["manifestError"]?.jsonObject else baseline
+                    val failureLog = if (scenario == "compile-error") jvm.manifestError?.log else jvm.baseline?.log
                     val expectedLog = if (scenario == "compile-error") "plan/jvm/build.log" else "plan/jvm/baseline.log"
-                    check(failure?.get("log") == JsonPrimitive(expectedLog) && output.resolve(expectedLog).isFile &&
-                        jvm["mutantsByFile"] == null && jvm["testTimes"] == null) {
+                    check(failureLog == expectedLog && output.resolve(expectedLog).isFile &&
+                        jvm.mutantsByFile == null && jvm.testTimes == null) {
                         "Expected failure details for $scenario. See $planFile."
                     }
                 }
@@ -585,7 +570,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
             val diffOutput = project.resolve("shared/build/komutant")
             val diffOptions = listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization")
-            fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, String>?) {
+            val expectedDiff = Diff(base = "base", mergeBase = mergeBase)
+            fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, MutantStatus>?) {
                 val log = fixture.resolve("build/diff-$case.log")
                 val exitCode = runFixture(
                     ":shared:testMutant", log, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
@@ -595,17 +581,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
                 val diffReport = diffOutput.resolve("report.json")
                 requireOutcome(exitCode == 0 && diffReport.isFile) { "Expected Gradle exit 0 and a report, got exit $exitCode." }
-                val report = JsonSlurper().parse(diffReport) as Map<*, *>
-                val expectedDiff = mapOf("base" to "base", "mergeBase" to mergeBase)
-                requireOutcome(report["diff"] == expectedDiff) { "Expected the diff $expectedDiff, got ${report["diff"]}." }
+                val report = readReport(diffReport)
+                requireOutcome(report.diff == expectedDiff) { "Expected the diff $expectedDiff, got ${report.diff}." }
                 requireOutcome(log.readLines().any { it.startsWith(summary) }) { "Expected a log line that starts with: $summary" }
-                val actual = (report["targets"] as Map<*, *>).mapValues { (_, target) ->
-                    val fields = target as Map<*, *>
-                    val statuses = (fields["mutants"] as List<*>).map { it as Map<*, *> }
-                        .associate { (it["original"] to it["file"]) to it["status"] }
-                    (fields["baseline"] as Map<*, *>)["status"] to statuses
+                val actual = report.targets.mapValues { (_, target) ->
+                    target.baseline?.status to target.mutants.associate { (it.original to it.file) to it.status }
                 }
-                val expected = if (expectedStatuses == null) emptyMap() else mapOf("jvm" to ("PASSED" to expectedStatuses))
+                val expected = if (expectedStatuses == null) emptyMap() else mapOf("jvm" to (BaselineStatus.PASSED to expectedStatuses))
                 requireOutcome(actual == expected) { "Expected $expected, got $actual. See $diffReport." }
             }
 
@@ -616,9 +598,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             )
             val planFile = diffOutput.resolve("plan.json")
             check(planExit == 0 && planFile.isFile) { "Expected a plan for an unchanged diff. See $planLog." }
-            val plan = Json.parseToJsonElement(planFile.readText()).jsonObject
-            val expectedDiff = JsonObject(mapOf("base" to JsonPrimitive("base"), "mergeBase" to JsonPrimitive(mergeBase)))
-            check(plan["complete"] == JsonPrimitive(true) && plan["targets"] == JsonObject(emptyMap()) && plan["diff"] == expectedDiff) {
+            val plan = readPlan(planFile)
+            check(plan.complete && plan.targets.isEmpty() && plan.diff == expectedDiff) {
                 "Expected a complete plan with no targets for an unchanged diff. See $planFile."
             }
             check(!diffOutput.resolve("jvm").exists() && !diffOutput.resolve("work").exists()) {
@@ -629,7 +610,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             project.resolve("shared/$order").appendText("// Changed\n")
             verifyDiff(
                 "changed-source", "Selected only the mutants in Kotlin source files",
-                mapOf(("quantity > 0" to order) to "KILLED", ("require(quantity > 0)" to order) to "KILLED"),
+                mapOf(("quantity > 0" to order) to KILLED, ("require(quantity > 0)" to order) to KILLED),
             )
             git("checkout", "-q", ".")
 
