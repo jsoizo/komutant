@@ -1,4 +1,5 @@
 import com.jsoizo.komutant.MutationOperator
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -16,6 +17,10 @@ repositories {
 val windowsProbe = providers.gradleProperty("sample.windowsProbe").orNull.toBoolean()
 
 kotlin {
+    providers.gradleProperty("sample.apiVersion").orNull?.let { version ->
+        compilerOptions { apiVersion = KotlinVersion.fromVersion(version) }
+    }
+
     jvm()
     macosArm64()
     linuxX64()

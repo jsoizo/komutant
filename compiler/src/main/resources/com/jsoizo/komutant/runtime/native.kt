@@ -1,8 +1,8 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
 package com.jsoizo.komutant.runtime
 
-import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.AtomicReference
 import kotlinx.cinterop.toKString
 import platform.posix.fclose
 import platform.posix.fopen
@@ -22,14 +22,14 @@ private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
 
 public fun enterScope(owner: String) {
     while (true) {
-        val active = scopes.load()
+        val active = scopes.value
         if (scopes.compareAndSet(active, active + (owner to (active[owner] ?: 0) + 1))) return
     }
 }
 
 public fun exitScope(owner: String) {
     while (true) {
-        val active = scopes.load()
+        val active = scopes.value
         val count = active[owner] ?: return
         val remaining = if (count <= 1) active - owner else active + (owner to count - 1)
         if (scopes.compareAndSet(active, remaining)) return
@@ -44,7 +44,7 @@ internal fun recordHit(directory: String, id: Int) {
 }
 
 internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
-    val owners = scopes.load().keys.sorted()
+    val owners = scopes.value.keys.sorted()
     val attributed = owners.ifEmpty { listOf("") }
     attributed.forEach { owner ->
         if (recordedTestHits.add(id to owner)) {
