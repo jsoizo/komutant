@@ -25,7 +25,6 @@ internal class MutationIrExtension(
     excludedCalls: List<String> = emptyList(),
     private val sourceFilter: SourceFilter = SourceFilter(),
 ) : IrGenerationExtension {
-    // A wrapper must embed after operators that rewrite calls into temporaries inside the same block.
     private val operators = operators.sortedBy { it.wrapsOthers }
     private val sourceRoot = sourceRoot.canonicalFile.toPath()
     private val buildRoot = buildRoot.canonicalFile.toPath()

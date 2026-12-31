@@ -129,13 +129,16 @@ class BooleanReturnMutationTest {
         assertEquals(listOf("value true", "evaluations 1", "boom"), baseline.output)
         val returnMutants = program.manifest.filter { it.text("original") == "evaluate()" }
         assertEquals(2, returnMutants.size)
+        assertEquals(returnMutants.map { it.id }.toSet(), baseline.hits)
         returnMutants.forEach { mutant ->
             assertEquals(listOf("value ${mutant.text("replacement")}", "evaluations 1", "boom"), program.run(mutant.id).output)
         }
         val throwingMutants = program.manifest.filter { it.text("original") == "fail()" }
         assertEquals(2, throwingMutants.size)
         throwingMutants.forEach { mutant ->
-            assertEquals(emptySet(), program.run(mutant.id).hits)
+            val run = program.run(mutant.id)
+            assertEquals(baseline.output, run.output)
+            assertEquals(emptySet(), run.hits)
         }
     }
 
@@ -184,6 +187,39 @@ class BooleanReturnMutationTest {
             ),
             manifest.changes(),
         )
+    }
+
+    @Test
+    fun mutatesReturnsToNamedFunctionsInsideInlineLambdas() {
+        val program = compile(
+            directory,
+            operators = listOf("boolean-return"),
+            jvm = """
+                fun nested(value: Boolean): Boolean = run {
+                    fun inner(): Boolean = !value
+                    inner()
+                }
+                fun nonLocal(value: Boolean): Boolean {
+                    run { return value }
+                }
+                fun main() {
+                    println(nested(true))
+                    println(nonLocal(true))
+                }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("false", "true"), program.run(0).output)
+        val nested = program.manifest.filter { it.text("original") == "!value" }
+        val nonLocal = program.manifest.filter { it.text("original") == "value" }
+        assertEquals(listOf("true", "false"), nested.map { it.text("replacement") })
+        assertEquals(listOf("true", "false"), nonLocal.map { it.text("replacement") })
+        for (mutant in nested) {
+            assertEquals(listOf(mutant.text("replacement"), "true"), program.run(mutant.id).output)
+        }
+        for (mutant in nonLocal) {
+            assertEquals(listOf("false", mutant.text("replacement")), program.run(mutant.id).output)
+        }
     }
 
     @Test
@@ -277,20 +313,23 @@ class BooleanReturnMutationTest {
     fun selectedOperatorsHaveStableEmbeddingOrderRegardlessOfInputOrder() {
         val source = """
             fun check(value: Int): Boolean = value < 0
-            fun main() { println(check(-1)); println(check(1)) }
+            fun main() {
+                println("below ${'$'}{check(-1)}")
+                println("at ${'$'}{check(0)}")
+                println("above ${'$'}{check(1)}")
+            }
         """.trimIndent()
         val forward = compile(directory.resolve("forward").apply { mkdirs() }, operators = listOf("boundary", "boolean-return"), jvm = source)
         val reverse = compile(directory.resolve("reverse").apply { mkdirs() }, operators = listOf("boolean-return", "boundary"), jvm = source)
 
         assertEquals(forward.manifest.map { it - "id" }, reverse.manifest.map { it - "id" })
-        assertEquals(forward.run(0).output, reverse.run(0).output)
-        assertEquals(
-            listOf("value < 0" to "value <= 0", "value < 0" to "true", "value < 0" to "false"),
-            forward.manifest.changes(),
-        )
-        assertEquals(
-            listOf(listOf("true", "false"), listOf("true", "true"), listOf("false", "false")),
-            forward.manifest.map { mutant -> forward.run(mutant.id).output },
-        )
+        for (program in listOf(forward, reverse)) {
+            program.assertMutantOutputs(
+                listOf("below true", "at false", "above false"),
+                ("value < 0" to "value <= 0") to listOf("at true"),
+                ("value < 0" to "true") to listOf("at true", "above true"),
+                ("value < 0" to "false") to listOf("below false"),
+            )
+        }
     }
 }

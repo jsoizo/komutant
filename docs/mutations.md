@@ -214,7 +214,7 @@ Replaces a computed result from a source-declared function returning non-null `B
 | `const val ENABLED = true; fun enabled() = ENABLED` | `ENABLED`: `true`, `false` |
 | `fun enabled() = true` | None; `boolean-literal` handles the source literal |
 
-Applies to expression bodies and explicit `return` expressions in declared functions, including local, member, top-level, extension, operator, `inline`, and `suspend` functions. It skips nullable `Boolean`, `Nothing`, `tailrec` functions, and functions declaring contracts. Contract functions are skipped because changing their result can invalidate a caller's smart-cast guarantee.
+Applies to expression bodies and explicit `return` expressions in declared functions, including local, member, top-level, extension, operator, `inline`, and `suspend` functions. This includes functions declared inside lambdas and nonlocal returns from inline lambdas to a declared function. It skips nullable `Boolean`, `Nothing`, and `tailrec` functions. By default, it skips functions declaring contracts because changing their result can invalidate a caller's smart-cast guarantee.
 
 Also skipped for the result expressions of lambdas and anonymous functions themselves, property getters and initializers, and returns to an `IrReturnableBlock`. A lambda inside a computed result, such as `xs.any { it > 0 }` or `run { a > 0 }`, does not prevent mutating the outer function's result; the lambda's own result expression is skipped, and a `return@run` inside it does not disable the outer mutant. A source-written `true` or `false` is left to `boolean-literal`; a `const val` reference is not a source literal and is eligible here.
 
@@ -326,7 +326,7 @@ Skipped calls:
 
 - Covers code after an `if` when the skipped branch exits the function/loop or assigns the variable, or when the taken branch contains `break`.
 - The rule recognizes checks stored in a `val` and calls with contracts such as `s.isNullOrEmpty()`. Calls without contracts, such as `list.contains(s)`, do not count as checks of `s`.
-- `boolean-return` skips functions declaring contracts, because their return values may guarantee smart casts at call sites.
+- By default, `boolean-return` skips functions declaring contracts because their return values may guarantee smart casts at call sites.
 - After a check that only rules out `null`, the following uses are treated as independent of the smart cast (other nullable uses such as `val t: String? = s` still count as relying on it):
   - string templates after the first part (e.g., `"name: $s"`)
   - arguments to nullable Kotlin parameters (e.g., `s.isNullOrEmpty()`)

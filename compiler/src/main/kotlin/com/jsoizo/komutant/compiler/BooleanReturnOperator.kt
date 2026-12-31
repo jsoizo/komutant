@@ -25,12 +25,12 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
     val parent = parentOf(expression) as? IrReturn ?: return null
     val function = parent.returnTargetSymbol.owner as? IrSimpleFunction ?: return null
     if (function.correspondingPropertySymbol != null || function.isTailrec) return null
+    if (parentOf(function) is IrFunctionExpression) return null
     if (!function.returnType.isBoolean() || !expression.type.isBoolean()) return null
 
     val range = rangeOf(expression) ?: return null
     val original = textOf(range)
     if (original == "true" || original == "false") return null
-    if (hasLambdaAncestor(expression)) return null
     if (skipsRequiredCode && function.declaresContract()) return null
 
     return listOf(true, false).map { replacement ->
@@ -40,9 +40,6 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
         }
     }
 }
-
-private fun MutationContext.hasLambdaAncestor(expression: IrExpression): Boolean =
-    generateSequence(parentOf(expression), ::parentOf).any { it is IrFunctionExpression }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrSimpleFunction.declaresContract(): Boolean =
