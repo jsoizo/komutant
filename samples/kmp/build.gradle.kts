@@ -19,8 +19,9 @@ val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
 
 kotlin {
     jvm()
-    listOf(macosArm64(), linuxX64()).forEach { target ->
-        if (selectTestTask) {
+    val nativeTargets = listOfNotNull(macosArm64(), linuxX64(), if (windowsProbe) mingwX64() else null)
+    if (selectTestTask) {
+        for (target in nativeTargets) {
             target.binaries.test("selected", listOf(NativeBuildType.DEBUG))
             target.testRuns.create("selected") {
                 setExecutionSourceFrom(target.binaries.getTest("selected", NativeBuildType.DEBUG))
@@ -29,8 +30,6 @@ kotlin {
             komutant { testTasks.put(target.name, "${target.name}SelectedTest") }
         }
     }
-    if (windowsProbe) mingwX64()
-
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }
         jvmTest.dependencies {
