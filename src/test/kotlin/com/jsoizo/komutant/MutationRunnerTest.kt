@@ -70,7 +70,7 @@ class MutationRunnerTest {
 
     @Test
     fun retriesSelectedTimeoutsWithTheFullSuite() {
-        for (behavior in listOf("selectedHang", "selectedHang+noHit")) {
+        for (behavior in listOf("selectedHang", "selectedHang+selectedNoHit")) {
             directory.resolve("invocations.txt").delete()
             val report = runner(
                 listOf("ok", "selection", "fail+selection+$behavior", "pass+selection", "pass+selection"),
@@ -585,7 +585,7 @@ internal object RunnerTestProcess {
                     }
                     if (behavior == "selectedForeignHit") invocation.resolve("hits/999").createNewFile()
                     if ("selectedHang" in behavior) {
-                        if ("noHit" !in behavior) invocation.resolve("hits/$activeId").createNewFile()
+                        if ("selectedNoHit" !in behavior) invocation.resolve("hits/$activeId").createNewFile()
                         Thread.sleep(30_000)
                     }
                     return
