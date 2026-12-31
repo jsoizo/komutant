@@ -30,15 +30,15 @@ internal class GradleInvocation(
 ) {
     private val rootDir = project.rootDir
     private val workerPath = project.path
-    private val unqualifiedTaskNames by lazy { project.rootProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names } }
     private val start = project.gradle.startParameter
     private val userHome = start.gradleUserHomeDir
     private val invokingProject by lazy {
         project.rootProject.allprojects.firstOrNull { it.projectDir == start.currentDir } ?: project.rootProject
     }
+    private val unqualifiedTaskNames by lazy { invokingProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names } }
     private val excludedTasks = start.excludedTaskNames.map { task ->
         when {
-            ':' !in task -> task
+            ':' !in task -> NameMatcher().find(task, unqualifiedTaskNames) ?: task
             task.startsWith(':') -> project.rootProject.resolveTaskPath(task)
             else -> invokingProject.resolveTaskPath(task)
         }
@@ -61,11 +61,8 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
-        val exclusions = excludedTasks.filterNot { task ->
-            task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
-        }
         val buildArguments = arguments + listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
-            exclusions.flatMap { listOf("--exclude-task", it) }
+            (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
             val windowsNative = target.platform == MutationPlatform.MINGW_X64

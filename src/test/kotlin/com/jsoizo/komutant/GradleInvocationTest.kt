@@ -85,11 +85,14 @@ class GradleInvocationTest {
         val root = ProjectBuilder.builder().build()
         val app = ProjectBuilder.builder().withParent(root).withName("app").build()
         val shared = ProjectBuilder.builder().withParent(app).withName("shared").build()
+        val sibling = ProjectBuilder.builder().withParent(root).withName("sibling").build()
         shared.tasks.register("jvmTest")
+        shared.tasks.register("shapeCheck")
+        sibling.tasks.register("jvmTask")
         root.gradle.startParameter.apply {
             setCurrentDir(app.projectDir)
             setExcludedTaskNames(
-                listOf("shared:jvmTest", "sha:jvmTest", ":app:shared:jT", "other:jvmTest", ":shared:jvmTest", "shared:lint"),
+                listOf("jT", "shaC", "shared:jvmTest", "sha:jvmTest", ":app:shared:jT", "other:jvmTest", ":shared:jvmTest", "shared:lint"),
             )
         }
 
@@ -97,7 +100,7 @@ class GradleInvocationTest {
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("jvm", "jvmTest")))
 
         assertEquals(
-            listOf(":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
+            listOf("shapeCheck", ":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
             command.command.zipWithNext().filter { it.first == "--exclude-task" }.map { it.second },
         )
     }
