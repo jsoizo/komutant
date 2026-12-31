@@ -53,21 +53,36 @@ class BooleanReturnMutationTest {
                 "!a" to "true", "!a" to "false",
                 "a" to "true", "a" to "false",
                 "nested()" to "true", "nested()" to "false",
-                "ENABLED" to "true", "ENABLED" to "false",
+                "ENABLED" to "false",
             ),
             manifest.changes(),
         )
         assertEquals(setOf("BooleanReturn"), manifest.map { it.text("mutatorName") }.toSet())
         assertEquals(
-            listOf(5, 5, 6, 6, 7, 7, 7, 7, 9, 9, 10, 10, 12, 12),
+            listOf(5, 5, 6, 6, 7, 7, 7, 7, 9, 9, 10, 10, 12),
             manifest.map { it.text("line").toInt() },
         )
-        manifest.chunked(2).forEach { pair ->
-            assertEquals(listOf("true", "false"), pair.map { it.text("replacement") })
-            assertEquals(pair.first().text("line"), pair.last().text("line"))
-            assertEquals(pair.first().text("column"), pair.last().text("column"))
-            assertEquals(pair.first().text("original"), pair.last().text("original"))
-        }
+    }
+
+    @Test
+    fun replacesAConstantReferenceOnlyWithTheOtherValue() {
+        val program = compile(
+            directory,
+            operators = listOf("boolean-return"),
+            jvm = """
+                const val ENABLED = true
+                object Flags { const val DEBUG = false }
+                fun enabled(): Boolean = ENABLED
+                fun debug(): Boolean { return Flags.DEBUG }
+                fun main() { println(enabled()); println(debug()) }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("ENABLED" to "false", "Flags.DEBUG" to "true"), program.manifest.changes())
+        assertEquals(
+            listOf(listOf("false", "false"), listOf("true", "true")),
+            program.manifest.map { program.run(it.id).output },
+        )
     }
 
     @Test

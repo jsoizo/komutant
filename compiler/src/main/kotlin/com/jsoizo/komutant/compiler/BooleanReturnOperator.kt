@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.ir.builders.irIfThenElse
 import org.jetbrains.kotlin.ir.builders.irTemporary
 import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrReturn
@@ -33,7 +34,8 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
     if (original == "true" || original == "false") return null
     if (skipsRequiredCode && function.declaresContract()) return null
 
-    return listOf(true, false).map { replacement ->
+    val constant = (expression as? IrConst)?.value
+    return listOf(true, false).filter { it != constant }.map { replacement ->
         Mutant(MutatorName.BooleanReturn, range, replacement.toString()) { current ->
             val result = ir.irTemporary(current)
             ir.irIfThenElse(current.type, select(), if (replacement) ir.irTrue() else ir.irFalse(), ir.irGet(result))

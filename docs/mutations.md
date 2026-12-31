@@ -211,12 +211,12 @@ Replaces a computed result from a source-declared function returning non-null `B
 | --- | --- |
 | `fun isAdult(age: Int): Boolean = age >= 18` | `age >= 18`: `true`, `false` |
 | `fun enabled(): Boolean { return config.enabled }` | `config.enabled`: `true`, `false` |
-| `const val ENABLED = true; fun enabled() = ENABLED` | `ENABLED`: `true`, `false` |
+| `const val ENABLED = true; fun enabled() = ENABLED` | `ENABLED`: `false` |
 | `fun enabled() = true` | None; `boolean-literal` handles the source literal |
 
 Applies to expression bodies and explicit `return` expressions in declared functions, including local, member, top-level, extension, operator, `inline`, and `suspend` functions. This includes functions declared inside lambdas and nonlocal returns from inline lambdas to a declared function. It skips nullable `Boolean`, `Nothing`, and `tailrec` functions. By default, it skips functions declaring contracts because changing their result can invalidate a caller's smart-cast guarantee.
 
-Also skipped for the result expressions of lambdas and anonymous functions themselves, property getters and initializers, and returns to an `IrReturnableBlock`. A lambda inside a computed result, such as `xs.any { it > 0 }` or `run { a > 0 }`, does not prevent mutating the outer function's result; the lambda's own result expression is skipped, and a `return@run` inside it does not disable the outer mutant. A source-written `true` or `false` is left to `boolean-literal`; a `const val` reference is not a source literal and is eligible here.
+Also skipped for the result expressions of lambdas and anonymous functions themselves, property getters and initializers, and returns to an `IrReturnableBlock`. A lambda inside a computed result, such as `xs.any { it > 0 }` or `run { a > 0 }`, does not prevent mutating the outer function's result; the lambda's own result expression is skipped, and a `return@run` inside it does not disable the outer mutant. A source-written `true` or `false` is left to `boolean-literal`; a `const val` reference is replaced only with the opposite value, because the other replacement would change nothing.
 
 ### `arithmetic`
 
