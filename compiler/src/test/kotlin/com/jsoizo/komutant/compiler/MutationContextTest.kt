@@ -24,6 +24,7 @@ class MutationContextTest {
             "r.items.isEmpty()",
             "(r.next ?: r).ok()",
             "((r)).ok()",
+            "( /* ( */ (r.next ?: r) // (\n ).ok()",
             "((r.next ?: r)/* ) */ // )\n    .named(\"(\")).ok()",
             "r.next?.next?.ok() == true",
             "(r.next?.next)!!.ok()",
