@@ -20,11 +20,12 @@ internal class MutationIrExtension(
     private val manifest: File,
     sourceRoot: File,
     buildRoot: File,
-    private val operators: List<MutantFinder>,
+    operators: List<MutantFinder>,
     private val skipsRequiredCode: Boolean = true,
     excludedCalls: List<String> = emptyList(),
     private val sourceFilter: SourceFilter = SourceFilter(),
 ) : IrGenerationExtension {
+    private val operators = operators.sortedBy { it.wrapsOthers }
     private val sourceRoot = sourceRoot.canonicalFile.toPath()
     private val buildRoot = buildRoot.canonicalFile.toPath()
     private val excludedCalls = excludedCalls.map { pattern -> pattern.split('*').joinToString(".*", transform = Regex::escape).toRegex() }

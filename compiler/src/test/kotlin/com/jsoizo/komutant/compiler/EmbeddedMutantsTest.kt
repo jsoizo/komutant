@@ -21,7 +21,7 @@ class EmbeddedMutantsTest {
     fun leavesOutOnlyExcludedOperators() {
         val manifest = compile(
             directory,
-            excludedOperators = listOf("arithmetic"),
+            excludedOperators = listOf("arithmetic", "boolean-return"),
             jvm = "fun f(a: Int, b: Int) = a + b < 0",
         ).manifest
 

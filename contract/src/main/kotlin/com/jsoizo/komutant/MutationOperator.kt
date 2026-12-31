@@ -42,7 +42,10 @@ enum class MutationOperator {
     LOOP_JUMP,
 
     /** `user.copy(name = n)` becomes `user.copy()`. */
-    COPY_ARGUMENT;
+    COPY_ARGUMENT,
+
+    /** A computed non-null `Boolean` function result becomes `true` or `false`. */
+    BOOLEAN_RETURN;
 
     /** The name in the reports and in `docs/mutations.md`. */
     val id: String get() = name.lowercase().replace('_', '-')

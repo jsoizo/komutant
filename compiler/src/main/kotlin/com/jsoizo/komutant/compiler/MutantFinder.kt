@@ -34,6 +34,8 @@ import java.util.TreeMap
 
 internal class MutantFinder(
     val enabledByDefault: Boolean,
+    /** Embed this finder after others on the same expression, so its temporary wraps their rewritten result. */
+    val wrapsOthers: Boolean = false,
     val find: MutationContext.(IrExpression) -> List<Mutant>,
 )
 
@@ -53,6 +55,7 @@ internal val MutationOperator.finder: MutantFinder
         MutationOperator.RANGE -> rangeOperator
         MutationOperator.LOOP_JUMP -> loopJumpOperator
         MutationOperator.COPY_ARGUMENT -> copyArgumentOperator
+        MutationOperator.BOOLEAN_RETURN -> booleanReturnOperator
     }
 
 internal class Mutant(
