@@ -355,11 +355,13 @@ Some mutation operators skip sites handled by another mutation operator (see the
 `testMutant` processes targets sequentially.
 
 1. Compile the target once with all mutants embedded, then compile and link its tests.
-2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM.
+2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM. [`testTasks`](../README.md#choose-a-test-task) can select another task.
 3. Run the test task for each reached mutant in a separate Gradle build with that mutant active. If `selectRelevantTests` is enabled, use the baseline's Kotlin IR scope attribution to try the recorded test owners first. Accept a selected failure when the run reached the mutant and the test inventory matches the selection. With `failFast`, the executed tests can also be a subset of that inventory. Report `TIMEOUT` if the selected Gradle build exceeds its deadline after reaching the mutant. Run the full configured suite when a hit has no recorded owner, an owner matches no baseline test, or the selection covers the full suite. Also run the full configured suite after a selected pass, an unverified failure, or a timeout before reaching the mutant.
 4. Run the final baseline if any mutant ended in `KILLED` or `TIMEOUT`. This can catch leftover state such as files created by a test that could invalidate the results.
 
-Both baselines use the full configured suite. All runs use tests from the same module and target and skip tests matched by [`excludedTests`](../README.md#configuration).
+Both baselines use the full configured suite. All runs of a target use the same test task from the same module and skip tests matched by [`excludedTests`](../README.md#configuration).
+
+Step 1 also runs the tasks that the test task depends on, including other test tasks. `excludedTests` does not apply to them. The finalizers of the test task do not run in step 1. If a dependency starts a server and a finalizer stops it, the dependency must be able to run again while the server is still running.
 
 Each mutant runs in a separate Gradle build, so project configuration, task dependencies, and finalizers run each time (including when `org.gradle.daemon=false`).
 

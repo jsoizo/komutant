@@ -32,7 +32,8 @@ internal fun configureWorker(project: Project) {
 private fun configureMutationTasks(project: Project, buildRoot: File, work: File) {
     val targetName = project.property(TARGET_PROPERTY)
     val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
-    val (mutationTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
+    val (defaultTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
+    val mutationTarget = defaultTarget.withTestTask(project.providers.gradleProperty(TEST_TASK_PROPERTY).get())
     if (mutationTarget is MutationTarget.Web && mutationTarget.runner.host == WebHost.NODE) {
         project.isolateNodeOutputs(work)
     }

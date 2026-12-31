@@ -1,11 +1,13 @@
 package com.jsoizo.komutant
 
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.withGroovyBuilder
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -13,6 +15,10 @@ import org.jetbrains.kotlin.gradle.targets.js.KotlinWasmTargetType
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.konan.target.KonanTarget
 
@@ -51,9 +57,12 @@ internal sealed interface MutationTarget {
         override val testTask: String,
     ) : MutationTarget
 
-    data class Web(override val name: String, val runner: WebRunner) : MutationTarget {
+    data class Web(
+        override val name: String,
+        val runner: WebRunner,
+        override val testTask: String = name + runner.host.testTaskSuffix,
+    ) : MutationTarget {
         override val platform get() = runner.platform
-        override val testTask get() = name + runner.host.testTaskSuffix
         override val workerArguments get() = listOf(
             "-Pkotlin.incremental.js=false",
             "-Pkotlin.incremental.js.klib=false",
@@ -80,6 +89,59 @@ internal fun configureAndroidHostTests(project: Project) {
 
 internal fun mutationTargets(project: Project): List<MutationTarget> =
     kotlinTargets(project).keys.sortedWith(compareBy({ it.platform }, { it.name }))
+
+internal fun Project.validateTestTaskTargets(testTasks: Map<String, String>) {
+    if (testTasks.isEmpty()) return
+    val declared = when (val kotlin = extensions.getByType(KotlinProjectExtension::class.java)) {
+        is KotlinJvmProjectExtension -> setOf("jvm")
+        is KotlinMultiplatformExtension -> kotlin.targets.filter { it.platformType != KotlinPlatformType.common }.map { it.name }
+        else -> error("Unsupported Kotlin project in $path")
+    }
+    for ((target, task) in testTasks) {
+        if (target !in declared) {
+            throw invalidTestTask(target, "Task '$task' refers to an undeclared target. Declared targets: ${declared.sorted()}.")
+        }
+    }
+}
+
+internal fun MutationTarget.selectTestTask(project: Project, taskName: String, defaultTaskOwner: String?): MutationTarget {
+    val expectedType = when (this) {
+        is MutationTarget.Jvm, is MutationTarget.Android -> Test::class.java
+        is MutationTarget.Web -> KotlinJsTest::class.java
+        is MutationTarget.Native -> when (platform) {
+            MutationPlatform.IOS_SIMULATOR_ARM64, MutationPlatform.TVOS_SIMULATOR_ARM64, MutationPlatform.WATCHOS_SIMULATOR_ARM64 ->
+                KotlinNativeSimulatorTest::class.java
+            else -> KotlinNativeHostTest::class.java
+        }
+    }
+    val expected = "Expected a ${expectedType.simpleName} task registered by exact name in project '${project.path}'."
+    val task = project.tasks.findByName(taskName)
+        ?: throw project.invalidTestTask(name, "Task '$taskName' was not found. $expected")
+    if (!expectedType.isInstance(task)) {
+        throw project.invalidTestTask(name, "Task '$taskName' has the wrong type. $expected")
+    }
+    val owner = when (task) {
+        is KotlinJvmTest -> task.targetName
+        is KotlinNativeTest -> task.targetName
+        is KotlinJsTest -> task.compilation.target.name
+        else -> null
+    } ?: defaultTaskOwner
+    if (owner != null && owner != name) {
+        throw project.invalidTestTask(name, "Task '$taskName' belongs to target '$owner'. $expected")
+    }
+    if (this is MutationTarget.Web && task is KotlinJsTest) task.requireWebTestFramework(this)
+    return withTestTask(taskName)
+}
+
+internal fun MutationTarget.withTestTask(taskName: String): MutationTarget = when (this) {
+    is MutationTarget.Jvm -> copy(testTask = taskName)
+    is MutationTarget.Native -> copy(testTask = taskName)
+    is MutationTarget.Web -> copy(testTask = taskName)
+    is MutationTarget.Android -> copy(testTask = taskName)
+}
+
+private fun Project.invalidTestTask(target: String, details: String): GradleException =
+    GradleException("Invalid komutant.testTasks entry for target '$target' in project '$path': $details")
 
 internal fun kotlinTargets(project: Project): Map<MutationTarget, KotlinTarget> =
     when (val kotlin = project.extensions.getByType(KotlinProjectExtension::class.java)) {

@@ -84,6 +84,14 @@ jobs:
           gradle -p samples/kmp planMutant --console=plain -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }} | tee "$plan_log"
           grep -E '^linuxX64: [1-9][0-9]* mutants to run, [0-9]+ not reached by the baseline$' "$plan_log"
 
+      - name: Check alternate Linux test binary
+        if: matrix.kotlin == '2.5.0' && matrix.java == 25
+        run: |
+          gradle -p samples/kmp testMutant -Pkomutant.targets=linuxX64 -Psample.selectTestTask
+          jq -e '.targets.linuxX64 | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+            ([.mutants[] | {key: .original, value: .status}] | from_entries | .["hour < 17"] == "KILLED" and .["age < 12"] == "NO_COVERAGE")' \
+            samples/kmp/build/komutant/report.json
+
       - name: Check Linux x86-64 mutation testing with an earlier API version
         if: matrix.api
         run: gradle -p samples/kmp planMutant -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }} -Psample.apiVersion=${{ matrix.api }}
@@ -106,6 +114,16 @@ jobs:
           test ! -d build/test-results/testAndroidHostTest
           gradle planMutant -Psample.androidFirst
           gradle planMutant -Psample.androidFirst -Psample.existingHostTests
+          gradle testMutant -Psample.selectTestTask
+          jq -e '.targets.android | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+            ([.mutants[] | {key: .original, value: .status}] | from_entries | .["sdk >= Build.VERSION_CODES.O"] == "KILLED" and
+            .["text.length <= 40"] == "NO_COVERAGE")' build/komutant/report.json
+          host_task_log="$RUNNER_TEMP/komutant-host-task-for-jvm.log"
+          if gradle planMutant -Pkomutant.targets=jvm -Psample.selectHostTaskForJvm > "$host_task_log" 2>&1; then
+            echo 'Expected Komutant to reject the Android host test task for a JVM target'
+            exit 1
+          fi
+          grep -F "Task 'testAndroidHostTest' belongs to target 'android'" "$host_task_log"
 
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
@@ -198,6 +216,26 @@ jobs:
                 "remaining < 0": "TIMEOUT"
               })
             )' samples/web/build/komutant/report.json
+
+      - name: Check alternate JS and Wasm test runs
+        if: matrix.suite == 'web'
+        shell: bash
+        run: |
+          gradle -p samples/web testMutant -Psample.selectTestTask
+          jq -e '(.targets | keys == ["js", "wasmJs", "wasmWasi"]) and all(.targets[];
+            .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+            ([.mutants[] | {key: .original, value: .status}] | from_entries) == {
+              "temperature < 0": "KILLED",
+              "quantity < 10": "NO_COVERAGE",
+              "attempts < 3": "NO_COVERAGE",
+              "remaining < 0": "NO_COVERAGE"
+            })' samples/web/build/komutant/report.json
+          browser_log="$RUNNER_TEMP/komutant-browser-test-task.log"
+          if gradle -p samples/web planMutant -Pkomutant.targets=js -Psample.selectBrowserTask > "$browser_log" 2>&1; then
+            echo 'Expected Komutant to reject the browser test task'
+            exit 1
+          fi
+          grep -F 'Unsupported test framework' "$browser_log"
 
       - name: Check test selection in the web sample
         if: matrix.suite == 'web'
@@ -348,6 +386,15 @@ jobs:
 
       - name: Check the iOS sample
         run: gradle checkIosSample -Psample.kotlinVersion=${{ matrix.kotlin }}
+
+      - name: Check alternate iOS simulator test run
+        if: matrix.kotlin == '2.5.0'
+        run: |
+          gradle -p samples/ios testMutant -Psample.selectTestTask
+          jq -e '.targets.iosSimulatorArm64 | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+            ([.mutants[] | {key: .original, value: .status}] | from_entries |
+              .["NSURL.fileURLWithPath(path).pathExtension == \"heic\""] == "KILLED" and .["photos <= 100"] == "NO_COVERAGE")' \
+            samples/ios/build/komutant/report.json
 
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'

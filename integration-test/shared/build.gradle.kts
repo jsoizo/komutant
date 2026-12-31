@@ -17,6 +17,7 @@ repositories {
 }
 
 val scenario = providers.gradleProperty("integration.scenario").get()
+val jvmTarget = if (scenario == "named-test-task") "desktop" else "jvm"
 if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
 val serialization = scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
@@ -67,7 +68,23 @@ val generateSource = tasks.register("generateSource") {
 }
 
 kotlin {
-    jvm()
+    jvm(jvmTarget) {
+        if (scenario == "named-test-task") {
+            val main = compilations.getByName("main")
+            val integrationTest = compilations.create("integrationTest") {
+                associateWith(main)
+                defaultSourceSet.dependencies {
+                    implementation(libs.kotlin.test)
+                    runtimeOnly(libs.junit.engine)
+                    runtimeOnly(libs.junit.launcher)
+                }
+            }
+            testRuns.create("integration") {
+                setExecutionSourceFrom(integrationTest)
+                executionTask.configure { useJUnitPlatform() }
+            }
+        }
+    }
     if (scenario == "cross-target") macosArm64()
 
     sourceSets {
@@ -93,17 +110,24 @@ kotlin {
             }
             jvmTest { kotlin.srcDir("src/serializationTest/kotlin") }
         }
-        jvmTest.dependencies {
-            implementation(libs.kotlin.test)
-            if (scenario != "junit4") {
-                runtimeOnly(libs.junit.engine)
-                runtimeOnly(libs.junit.launcher)
+        named("${jvmTarget}Test") {
+            if (scenario == "named-test-task") kotlin.srcDir("src/jvmTest/kotlin")
+            dependencies {
+                implementation(libs.kotlin.test)
+                if (scenario != "junit4") {
+                    runtimeOnly(libs.junit.engine)
+                    runtimeOnly(libs.junit.launcher)
+                }
             }
         }
     }
 }
 
-tasks.named<Test>("jvmTest") {
+providers.gradleProperty("integration.desktopTestTask").orNull?.let { task ->
+    komutant { testTasks.put("desktop", task) }
+}
+
+tasks.named<Test>("${jvmTarget}Test") {
     if (scenario == "junit4") useJUnit() else useJUnitPlatform()
     systemProperty("integration.scenario", scenario)
     systemProperty("integration.projectValue", providers.gradleProperty("integration.projectValue").get())

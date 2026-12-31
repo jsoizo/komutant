@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -160,6 +162,81 @@ class MutationPluginTest {
 
         assertTrue(project.tasks.getByName("testMutant").enabled)
         assertEquals(listOf(MutationTarget.Jvm("jvm", "test")), mutationTargets(project))
+    }
+
+    @Test
+    fun resolvesTestTasksOnlyForSelectedTargets() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            jvm("desktop")
+            macosArm64("mac")
+            linuxX64("linux")
+            mingwX64("windows")
+        }
+        project.tasks.register("integrationTest", GradleTest::class.java)
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.platforms.add(MutationPlatform.JVM)
+        extension.testTasks.putAll(mapOf("desktop" to "integrationTest", "mac" to "missing", "linux" to "missing", "windows" to "missing"))
+
+        assertEquals(listOf(MutationTarget.Jvm("desktop", "integrationTest")), runOptions(project, extension).targets)
+    }
+
+    @Test
+    fun rejectsATestTaskFromAnotherJvmTarget() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            jvm("desktop")
+            jvm("server")
+        }
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.testTasks.put("desktop", "serverTest")
+
+        val failure = assertFailsWith<GradleException> { runOptions(project, extension) }
+        assertContains(failure.message.orEmpty(), "target 'desktop' in project ':': Task 'serverTest' belongs to target 'server'.")
+    }
+
+    @Test
+    fun rejectsAMissingTestTaskOrOneOfTheWrongType() {
+        val cases = mapOf(
+            "missing" to "Task 'missing' was not found.",
+            ":test" to "Task ':test' was not found.",
+            "" to "Task '' was not found.",
+            "lint" to "Task 'lint' has the wrong type.",
+        )
+        for ((task, problem) in cases) {
+            val project = project("org.jetbrains.kotlin.jvm")
+            project.tasks.register("lint")
+            val extension = project.extensions.getByType(MutationExtension::class.java)
+            extension.testTasks.put("jvm", task)
+
+            assertEquals(
+                "Invalid komutant.testTasks entry for target 'jvm' in project ':': $problem " +
+                    "Expected a Test task registered by exact name in project ':'.",
+                assertFailsWith<GradleException> { runOptions(project, extension) }.message,
+            )
+        }
+    }
+
+    @Test
+    fun rejectsATestTaskForTheMetadataTarget() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.testTasks.put("metadata", "jvmTest")
+
+        val failure = assertFailsWith<GradleException> { runOptions(project, extension) }
+        assertContains(failure.message.orEmpty(), "Declared targets: [jvm].")
+    }
+
+    @Test
+    fun rejectsATestTaskForAnUndeclaredTarget() {
+        val project = project("org.jetbrains.kotlin.jvm")
+        val extension = project.extensions.getByType(MutationExtension::class.java)
+        extension.testTasks.put("desktop", "test")
+
+        val failure = assertFailsWith<GradleException> { runOptions(project, extension) }
+        assertContains(failure.message.orEmpty(), "target 'desktop' in project ':': Task 'test' refers to an undeclared target.")
+        assertContains(failure.message.orEmpty(), "Declared targets: [jvm].")
     }
 
     @Test

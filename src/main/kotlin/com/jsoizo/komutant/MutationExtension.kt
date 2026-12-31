@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
@@ -10,6 +11,14 @@ interface MutationExtension {
      * The Gradle property `komutant.targets` overrides this selection with exact target names.
      */
     val platforms: SetProperty<MutationPlatform>
+
+    /**
+     * Names of the test tasks to run, by Kotlin target name. A Kotlin/JVM module has the target `jvm`.
+     * A target without an entry runs its default task, such as `test` in a Kotlin/JVM module and `<target>Test` for a
+     * multiplatform JVM target. `testMutant` and `planMutant` fail if this module does not declare a target listed here, or if the
+     * task of a selected target is missing, has the wrong type, or belongs to another target.
+     */
+    val testTasks: MapProperty<String, String>
 
     /** Enable Android host tests in Android mutation workers only. Off by default. */
     val enableAndroidHostTests: Property<Boolean>

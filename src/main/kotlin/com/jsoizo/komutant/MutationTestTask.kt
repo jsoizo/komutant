@@ -66,7 +66,7 @@ internal fun AbstractTestTask.configureMutationTest(
             check(target is MutationTarget.Web) { "Expected a web target for $path." }
             ignoreRunFailures = false
             this.environment.putAll(environment)
-            configureWebMutationRunner(target.runner, mutation)
+            configureWebMutationRunner(target, mutation)
             configureExternalMutationTest(environment, failFast, failureRecorder, { this.environment }) {
                 stopTestProcesses(files.hits)
             }

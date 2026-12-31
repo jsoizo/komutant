@@ -7,12 +7,16 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
+val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
+val selectHostTaskForJvm = providers.gradleProperty("sample.selectHostTaskForJvm").isPresent
+
 kotlin {
     jvm()
     android {
         namespace = "sample"
         compileSdk = 36
         minSdk = 24
+        if (selectTestTask || selectHostTaskForJvm) withHostTest {}
     }
 
     sourceSets {
@@ -27,4 +31,15 @@ komutant {
     failOnSurvivors = false
     enableAndroidHostTests.set(true)
     platforms.add(MutationPlatform.ANDROID)
+    if (selectTestTask) testTasks.put("android", "androidSelectedTest")
+    if (selectHostTaskForJvm) testTasks.put("jvm", "testAndroidHostTest")
+}
+
+if (selectTestTask) {
+    tasks.register<Test>("androidSelectedTest") {
+        val hostTest = tasks.named<Test>("testAndroidHostTest").get()
+        testClassesDirs = hostTest.testClassesDirs
+        classpath = hostTest.classpath
+        filter.includeTestsMatching("sample.NotificationsTest.channelsAreRequiredSinceAndroid8")
+    }
 }

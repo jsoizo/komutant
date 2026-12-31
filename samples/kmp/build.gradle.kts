@@ -1,5 +1,6 @@
 import com.jsoizo.komutant.MutationOperator
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -15,6 +16,7 @@ repositories {
 }
 
 val windowsProbe = providers.gradleProperty("sample.windowsProbe").orNull.toBoolean()
+val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
 
 kotlin {
     providers.gradleProperty("sample.apiVersion").orNull?.let { version ->
@@ -22,10 +24,17 @@ kotlin {
     }
 
     jvm()
-    macosArm64()
-    linuxX64()
-    if (windowsProbe) mingwX64()
-
+    val nativeTargets = listOfNotNull(macosArm64(), linuxX64(), if (windowsProbe) mingwX64() else null)
+    if (selectTestTask) {
+        for (target in nativeTargets) {
+            target.binaries.test("selected", listOf(NativeBuildType.DEBUG))
+            target.testRuns.create("selected") {
+                setExecutionSourceFrom(target.binaries.getTest("selected", NativeBuildType.DEBUG))
+                filter { includeTestsMatching("sample.Boundary.deadlineHasPassedAtClosingTime") }
+            }
+            komutant { testTasks.put(target.name, "${target.name}SelectedTest") }
+        }
+    }
     sourceSets {
         commonTest.dependencies { implementation(libs.kotlin.test) }
         jvmTest.dependencies {
@@ -39,7 +48,7 @@ komutant {
     failOnSurvivors = false
     excludedTests.add("sample.LongPassengerListTest")
     excludedCalls.add("kotlin.check")
-    if (windowsProbe) {
+    if (windowsProbe || selectTestTask) {
         include("src/commonMain/kotlin/Logic.kt")
         includedOperators.add(MutationOperator.BOUNDARY)
     }

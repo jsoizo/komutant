@@ -22,11 +22,22 @@ internal data class RunOptions(
     val diffBase: String?,
 )
 
-internal fun runOptions(project: Project, extension: MutationExtension): RunOptions = runOptions(
-    mutationTargets(project), missingAndroidTests(project), extension.platforms::get,
-    project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
-    extension.failOnSurvivors.get(), extension.selectRelevantTests.get(),
-) { project.providers.gradleProperty(it).orNull }
+internal fun runOptions(project: Project, extension: MutationExtension): RunOptions {
+    val testTasks = extension.testTasks.get()
+    project.validateTestTaskTargets(testTasks)
+    val available = mutationTargets(project)
+    val options = runOptions(
+        available, missingAndroidTests(project), extension.platforms::get,
+        project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
+        extension.failOnSurvivors.get(), extension.selectRelevantTests.get(),
+    ) { project.providers.gradleProperty(it).orNull }
+    if (testTasks.isEmpty()) return options
+    val defaultTaskOwners = available.filterNot { it is MutationTarget.Android && it.createHostTest }
+        .associate { it.testTask to it.name }
+    return options.copy(targets = options.targets.map { target ->
+        testTasks[target.name]?.let { target.selectTestTask(project, it, defaultTaskOwners[it]) } ?: target
+    })
+}
 
 /** [property] also returns values from `gradle.properties`, while [commandLineNames] are only the names after `-P`. */
 internal fun runOptions(

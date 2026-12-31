@@ -9,6 +9,7 @@ internal const val WORKER_PROPERTY = "komutant.worker"
 internal const val FILTERS_PROPERTY = "komutant.filters"
 internal const val CREATE_HOST_TEST_PROPERTY = "komutant.createAndroidHostTest"
 internal const val TARGET_PROPERTY = "komutant.target"
+internal const val TEST_TASK_PROPERTY = "komutant.testTask"
 internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
 internal const val RECORD_TEST_HITS_PROPERTY = "komutant.recordTestHits"
 internal const val SELECTED_TEST_RUN_PROPERTY = "komutant.selectedTestRun"
@@ -37,6 +38,7 @@ internal class GradleInvocation(
     private val invokingProject by lazy {
         project.rootProject.allprojects.firstOrNull { it.projectDir == start.currentDir } ?: project.rootProject
     }
+    private val unqualifiedTaskNames by lazy { invokingProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names } }
     private val excludedTasks = start.excludedTaskNames.map { task ->
         when {
             ':' !in task -> task
@@ -62,8 +64,12 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
-        val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" + target.workerArguments +
-            (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
+        val exclusions = excludedTasks.filterNot { task ->
+            task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
+        }
+        val buildArguments = arguments +
+            listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
+            exclusions.flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
             val windowsNative = target.platform == MutationPlatform.MINGW_X64

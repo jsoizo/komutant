@@ -55,6 +55,18 @@ function Test-WindowsSample {
             $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$bin\", [StringComparison]::OrdinalIgnoreCase)
         }
         if ($leftover) { throw "Windows test process still running: $($leftover.ExecutablePath)" }
+
+        Write-Output 'Checking the alternate Windows test task'
+        Invoke-Gradle testMutant '-Psample.windowsProbe=true' '-Psample.selectTestTask' '-Pkomutant.targets=mingwX64'
+        $selected = (Get-Content build/komutant/report.json -Raw | ConvertFrom-Json).targets.mingwX64
+        if ($selected.baseline.status -ne 'PASSED' -or $selected.finalBaseline.status -ne 'PASSED') {
+            throw 'The alternate Windows test task baselines did not both pass'
+        }
+        $deadline = $selected.mutants | Where-Object original -eq 'hour < 17'
+        $childFare = $selected.mutants | Where-Object original -eq 'age < 12'
+        if ($deadline.status -ne 'KILLED' -or $childFare.status -ne 'NO_COVERAGE') {
+            throw 'The alternate Windows test task did not select only the deadline test'
+        }
     } finally {
         & $wrapper --stop
     }

@@ -222,6 +222,37 @@ komutant {
 - **`selectRelevantTests`:** Off by default. Tries the test classes or specs attributed to each mutant by Kotlin IR scope instrumentation on JVM, Android host tests, Kotlin/JS, Kotlin/Wasm, and Kotlin/Native targets. Use it for suites whose classes or specs can run independently. Shared state, fixtures, or execution order can change mutation outcomes when tests are omitted. Every scope open on any thread counts as an owner, so parallel or suspended tests can expand the selection. Komutant runs the full configured suite if attribution is missing or ambiguous, the selected tests pass, or a selected failure cannot be verified. A selected build that exceeds its deadline after reaching the mutant is reported as `TIMEOUT`. If it exceeds the deadline before reaching the mutant, Komutant retries with the full suite.
 - `failOnSurvivors` defaults to `true`. If any selected target reports a `SURVIVED` mutant, `testMutant` fails after writing both reports. Set `failOnSurvivors = false` to allow survivors.
 
+### Choose a test task
+
+Set `testTasks` to run a different suite or a different set of tests for a target. For example, in a Kotlin/JVM module with an `integrationTest` task:
+
+```kotlin
+komutant {
+    testTasks.put("jvm", "integrationTest")
+}
+```
+
+In a multiplatform module, use the declared target name, such as `testTasks.put("desktop", "desktopIntegrationTest")` for `jvm("desktop")`. Use `android` for Android KMP host tests. Each entry selects one existing task by its exact name in the same module. Targets without an entry use their default task, such as `test` in Kotlin/JVM modules and `<target>Test` for multiplatform JVM targets.
+
+To switch suites for a single run, read the task name from a Gradle property of your own:
+
+```kotlin
+komutant {
+    providers.gradleProperty("mutationTestTask").orNull?.let { testTasks.put("jvm", it) }
+}
+```
+
+`planMutant` runs the selected task for its baseline. `testMutant` runs it for the baseline, each reached mutant, and the final baseline when needed. The task keeps its test inputs, filters, and dependencies, with `excludedTests` applied to its existing filters. Test tasks that it depends on also run, [without `excludedTests`](docs/mutations.md#how-mutants-are-tested). Configure the task to run against the selected target's `main` outputs. Add `implementation(project())` for an additional JVM Test Suite, or use `associateWith(main)` for a KMP JVM test compilation.
+
+| Target | Task to select |
+| --- | --- |
+| JVM | A Gradle `Test` task with the target's production code on its runtime classpath. |
+| Native | A test task for the same Native target and execution environment, with the target's production code linked into its test binary. See the [KMP sample](samples/kmp/build.gradle.kts) for an additional binary. |
+| JS, Wasm JS, Wasm WASI | A `KotlinJsTest` task for the same target, using its supported Node.js or Wasmtime runner. The [web sample](samples/web/build.gradle.kts) selects a test run with its own filter. |
+| Android KMP | A Gradle `Test` task using the Android host test outputs. Enable host tests in the Android configuration before selecting an additional task. See the [Android sample](samples/android/build.gradle.kts). |
+
+### Command-line options
+
 | Flag | Purpose |
 | --- | --- |
 | `-Pkomutant.targets=<names>` | Override `platforms` with comma-separated target names (e.g. `jvm,macosArm64`). |

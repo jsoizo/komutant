@@ -15,12 +15,14 @@ class GradleInvocationTest {
         val gradleHome = File("Gradle home")
         val root = ProjectBuilder.builder().build()
         val shared = ProjectBuilder.builder().withParent(root).withName("shared").build()
+        shared.tasks.register("integrationTest")
         val output = shared.projectDir.resolve("build/komutant")
         root.gradle.startParameter.apply {
             projectProperties = linkedMapOf(
                 "sample.kotlinVersion" to "2.3.21",
                 "komutant.worker" to ":other",
                 "komutant.target" to "macosArm64",
+                "komutant.testTask" to "staleTest",
                 "komutant.activeId" to "999",
                 "komutant.invocationDir" to "stale",
                 "komutant.timeoutSeconds" to "60",
@@ -37,14 +39,16 @@ class GradleInvocationTest {
             setGradleUserHomeDir(File("user home").absoluteFile)
             addInitScript(File("company.gradle.kts").absoluteFile)
             includeBuild(File("included").absoluteFile)
-            setExcludedTaskNames(listOf(":shared:lint", "desktopTest", ":shared:desktopTest", "shared:desktopTest"))
+            setExcludedTaskNames(
+                listOf(":shared:lint", "desktopTest", "integrationTest", "integT", ":shared:integrationTest", "shared:integrationTest"),
+            )
         }
 
         val filters = MutationFilters(includedFiles = listOf("**/100%, \"quoted\"\\Logic.kt"))
         val invocation = GradleInvocation(gradleHome, shared, output, filters, daemonEnabled = true)
 
         val command = assertIs<GradleCommand.Tooling>(
-            invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")),
+            invocation.commandFor(MutationTarget.Jvm("desktop", "integrationTest")),
         )
 
         assertEquals(gradleHome, command.gradleHome)
@@ -68,7 +72,9 @@ class GradleInvocationTest {
                 "--init-script", File("company.gradle.kts").absolutePath,
                 "--include-build", File("included").absolutePath,
                 "-Pkomutant.target=desktop",
+                "-Pkomutant.testTask=integrationTest",
                 "--exclude-task", ":shared:lint",
+                "--exclude-task", "desktopTest",
             ),
             command.arguments,
         )
@@ -79,11 +85,14 @@ class GradleInvocationTest {
         val root = ProjectBuilder.builder().build()
         val app = ProjectBuilder.builder().withParent(root).withName("app").build()
         val shared = ProjectBuilder.builder().withParent(app).withName("shared").build()
+        val sibling = ProjectBuilder.builder().withParent(root).withName("sibling").build()
         shared.tasks.register("jvmTest")
+        shared.tasks.register("shapeCheck")
+        sibling.tasks.register("jvmTask")
         root.gradle.startParameter.apply {
             setCurrentDir(app.projectDir)
             setExcludedTaskNames(
-                listOf("shared:jvmTest", "sha:jvmTest", ":app:shared:jT", "other:jvmTest", ":shared:jvmTest", "shared:lint"),
+                listOf("jT", "shaC", "shared:jvmTest", "sha:jvmTest", ":app:shared:jT", "other:jvmTest", ":shared:jvmTest", "shared:lint"),
             )
         }
 
@@ -91,7 +100,7 @@ class GradleInvocationTest {
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("jvm", "jvmTest")))
 
         assertEquals(
-            listOf(":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
+            listOf("shaC", ":app:other:jvmTest", ":shared:jvmTest", ":app:shared:lint"),
             command.command.zipWithNext().filter { it.first == "--exclude-task" }.map { it.second },
         )
     }
@@ -116,7 +125,7 @@ class GradleInvocationTest {
         for ((target, arguments) in mapOf("desktop" to jvm, "host" to native)) {
             assertFalse("--offline" in arguments)
             assertEquals(
-                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}", "-Pkomutant.target=$target"),
+                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}", "-Pkomutant.target=$target", "-Pkomutant.testTask=${target}Test"),
                 arguments.filter { it.startsWith("-Pkomutant.") },
             )
         }
