@@ -23,6 +23,7 @@ internal val excludedOperators = CompilerConfigurationKey.create<List<MutationOp
 internal val excludedCallPatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded calls")
 internal val includedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant included files")
 internal val excludedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded files")
+internal val testScopeEnabled = CompilerConfigurationKey.create<Boolean>("Komutant test scope")
 
 class MutationCommandLineProcessor : CommandLineProcessor {
     private val options = CompilerOption.entries.associateBy {
@@ -51,6 +52,7 @@ class MutationCommandLineProcessor : CommandLineProcessor {
             CompilerOption.EXCLUDED_CALL -> configuration.add(excludedCallPatterns, value)
             CompilerOption.INCLUDED_FILE -> configuration.add(includedFilePatterns, value)
             CompilerOption.EXCLUDED_FILE -> configuration.add(excludedFilePatterns, value)
+            CompilerOption.TEST_SCOPE -> configuration.put(testScopeEnabled, value.toBooleanStrictOrNull() == true)
         }
     }
 }
@@ -60,6 +62,12 @@ class MutationCompilerPluginRegistrar : CompilerPluginRegistrar() {
     override val supportsK2 = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
+        val testScope = configuration.get(testScopeEnabled) == true
+        if (testScope) {
+            IrGenerationExtension.registerExtension(TestScopeIrExtension())
+            return
+        }
+
         val operators = configuration.get(selectedOperators) ?: MutationOperator.entries.filter { it.finder.enabledByDefault }
         val extension = MutationIrExtension(
             configuration.getNotNull(manifestPath),

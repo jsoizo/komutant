@@ -3,6 +3,7 @@ package com.jsoizo.komutant
 import org.w3c.dom.Element
 import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -22,6 +23,8 @@ internal sealed interface TestResultFiles {
 internal fun readTestResults(directory: Path, failFast: Boolean): TestResultFiles = try {
     TestResultFiles.Valid(parseTestResults(directory, failFast))
 } catch (error: SAXException) {
+    TestResultFiles.Invalid(error.reportMessage())
+} catch (error: IOException) {
     TestResultFiles.Invalid(error.reportMessage())
 }
 

@@ -219,6 +219,7 @@ komutant {
 - **`excludedTests`:** Gradle [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering), applied to all targets. Start each pattern with a package name or `*.` so Kotlin/Native can match it. For nested classes, use `*` between class names (for example, `com.example.CsvTest*Large.readsManyRows`). Exclude the whole class for Kotest specs, and for JUnit `@Nested` classes on Gradle 9.3.0.
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
 - **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
+- **`selectRelevantTests`:** Off by default. Tries the test classes or specs attributed to each mutant by Kotlin IR scope instrumentation on JVM, Android host tests, Kotlin/JS, Kotlin/Wasm, and Kotlin/Native targets. Use it for suites whose classes or specs can run independently. Shared state, fixtures, or execution order can change mutation outcomes when tests are omitted. Every scope open on any thread counts as an owner, so parallel or suspended tests can expand the selection. Komutant runs the full configured suite if attribution is missing or ambiguous, the selected tests pass, or a selected failure cannot be verified. A selected build that exceeds its deadline after reaching the mutant is reported as `TIMEOUT`. If it exceeds the deadline before reaching the mutant, Komutant retries with the full suite.
 - `failOnSurvivors` defaults to `true`. If any selected target reports a `SURVIVED` mutant, `testMutant` fails after writing both reports. Set `failOnSurvivors = false` to allow survivors.
 
 | Flag | Purpose |
@@ -228,6 +229,7 @@ komutant {
 | `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
 | `-Pkomutant.failOnSurvivors=<bool>` | Override `failOnSurvivors` for a single run. |
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
+| `-Pkomutant.selectRelevantTests=<true|false>` | Override test selection (default: `false`). |
 | `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout before and after reaching the mutation (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
 
 ## Reports

@@ -94,13 +94,42 @@ class MutationPluginTest {
     }
 
     @Test
+    fun wasmtimePreopensHitAndTestHitDirectoriesOnFd3AndFd4() {
+        val hits = directory.toPath().resolve("hits")
+        val testHits = directory.toPath().resolve("test-hits")
+
+        assertEquals(
+            listOf(
+                "--dir", "$hits::/komutant-hits",
+                "--env", "KOMUTANT_ID=7",
+                "--env", "KOMUTANT_HITS=3",
+                "--dir", "$testHits::/komutant-test-hits",
+                "--env", "KOMUTANT_TEST_HITS=4",
+            ),
+            MutationEnvironment(7, hits, testHits).wasmtimeOptions(),
+        )
+    }
+
+    @Test
     @DisabledOnOs(OS.WINDOWS)
     fun rejectsHitDirectoriesThatWouldPreopenAnotherDirectoryInWasmtime() {
         val hits = directory.toPath().resolve("build::other/hits")
+        val testHits = directory.toPath().resolve("test-hits")
         val error = assertFailsWith<GradleException> {
-            MutationEnvironment(0, hits).wasmtimeOptions()
+            MutationEnvironment(0, hits, testHits).wasmtimeOptions()
         }
         assertTrue(error.message.orEmpty().contains(hits.toString()))
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    fun rejectsTestHitDirectoriesContainingWasmtimeSeparator() {
+        val hits = directory.toPath().resolve("hits")
+        val testHits = directory.toPath().resolve("build::other/test-hits")
+        val error = assertFailsWith<GradleException> {
+            MutationEnvironment(0, hits, testHits).wasmtimeOptions()
+        }
+        assertTrue(error.message.orEmpty().contains(testHits.toString()))
     }
 
     @Test

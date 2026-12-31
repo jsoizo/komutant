@@ -49,6 +49,7 @@ val expectedFailedTests = mapOf(
 val frameworkReports = expectedFailedTests.mapValues { (path, _) ->
     project(path).layout.buildDirectory.file("komutant/report.json")
 }
+val selectionEnabled = providers.gradleProperty("komutant.selectRelevantTests").map(String::toBoolean).orElse(false)
 
 tasks.register("checkMutationResults") {
     group = "verification"
@@ -87,6 +88,15 @@ tasks.register("checkMutationResults") {
             check(failedTests == listOf(expectedFailure)) {
                 "$framework expected the failed test $expectedFailure, got $failedTests. See $reportFile."
             }
+            val selected = mutants.filter { it["log"].toString().endsWith("-selected.log") }.map { it["original"] }.toSet()
+            val expectedSelection = if (selectionEnabled.get()) {
+                when (framework) {
+                    // The other frameworks have a single test class, so selection would cover the entire suite.
+                    ":junit5", ":kotest" -> setOf("weight < 10")
+                    else -> emptySet()
+                }
+            } else emptySet()
+            check(selected == expectedSelection) { "$framework expected selection for $expectedSelection, got $selected." }
             logger.lifecycle("$framework: both baselines passed, verified ${actual.values.joinToString()} ($failedTests)")
         }
     }
