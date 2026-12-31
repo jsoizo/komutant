@@ -21,14 +21,14 @@ private val scopes = AtomicReference(mapOf<String, Int>())
 @ThreadLocal
 private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
 
-fun enterScope(owner: String) {
+public fun enterScope(owner: String) {
     while (true) {
         val active = scopes.load()
         if (scopes.compareAndSet(active, active + (owner to (active[owner] ?: 0) + 1))) return
     }
 }
 
-fun exitScope(owner: String) {
+public fun exitScope(owner: String) {
     while (true) {
         val active = scopes.load()
         val count = active[owner] ?: return

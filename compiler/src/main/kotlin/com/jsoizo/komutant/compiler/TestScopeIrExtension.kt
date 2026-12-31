@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.expressions.IrExpressionBody
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -44,7 +45,7 @@ internal class TestScopeIrExtension : IrGenerationExtension {
         val exit = runtimeFunction(pluginContext, "exitScope")
         val subclasses = moduleSubclasses(moduleFragment)
         for (file in moduleFragment.files) {
-            file.acceptVoid(TestScopeVisitor(pluginContext, enter, exit, file, subclasses, facadeOwner(file)))
+            file.acceptVoid(TestScopeVisitor(pluginContext, enter, exit, subclasses, facadeOwner(file)))
         }
     }
 
@@ -60,6 +61,7 @@ internal class TestScopeIrExtension : IrGenerationExtension {
 }
 
 /** The named classes of the module that extend [key], directly or through other classes of the module. */
+@OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun moduleSubclasses(moduleFragment: IrModuleFragment): Map<IrClass, List<IrClass>> {
     val classes = buildList {
         for (file in moduleFragment.files) {
@@ -91,7 +93,6 @@ private class TestScopeVisitor(
     private val pluginContext: IrPluginContext,
     private val enter: IrSimpleFunctionSymbol,
     private val exit: IrSimpleFunctionSymbol,
-    private val file: IrFile,
     private val subclasses: Map<IrClass, List<IrClass>>,
     private var owner: String?,
     private var ownerClass: IrClass? = null,
@@ -106,7 +107,7 @@ private class TestScopeVisitor(
                 val outerMember = member
                 if (element.isTestClass()) {
                     ownerClass = element
-                    owner = classOwner(element, file)
+                    owner = classOwner(element)
                     member = null
                 }
                 element.acceptChildrenVoid(this)
@@ -149,7 +150,7 @@ private class TestScopeVisitor(
         val clazz = ownerClass ?: return listOf(declaring)
         val inherited = subclasses[clazz].orEmpty()
         val base = if (direct) function else member
-        return (listOf(declaring) + inherited.filter { base == null || !overrides(it, base) }.mapNotNull { classOwner(it, file) })
+        return (listOf(declaring) + inherited.filter { base == null || !overrides(it, base) }.mapNotNull(::classOwner))
             .distinct()
     }
 
@@ -182,9 +183,9 @@ private class TestScopeVisitor(
 private fun IrClass.isTestClass(): Boolean = !isCompanion && fqNameWhenAvailable != null && (parent is IrClass || parent is IrFile)
 
 /** The pattern of the nearest named class, or null for local and anonymous classes. */
-private fun classOwner(clazz: IrClass, file: IrFile): String? {
+private fun classOwner(clazz: IrClass): String? {
     val fqName = clazz.fqNameWhenAvailable?.asString()?.takeIf { it.isNotEmpty() } ?: return null
-    val packageName = file.packageFqName.asString()
+    val packageName = clazz.fileOrNull?.packageFqName?.asString() ?: return null
     val nestedName = when {
         packageName.isEmpty() -> fqName
         fqName.startsWith("$packageName.") -> fqName.removePrefix("$packageName.")

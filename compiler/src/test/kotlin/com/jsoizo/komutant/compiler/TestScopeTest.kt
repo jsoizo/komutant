@@ -94,6 +94,7 @@ class TestScopeTest {
                     val inheritedLambda = ChildTest().lambda()
                     val overridden = OverridingTest().shared()
                     val inheritedInitializer = ShapeChild()
+                    val inheritedFromAnotherPackage = external.ExternalTest().shared()
                     fun topLevel() = hit(1)
 
                     fun main() {
@@ -116,6 +117,11 @@ class TestScopeTest {
                         hit(17)
                     }
                 """.trimIndent(),
+                additionalTestSources = mapOf("ExternalTest.kt" to """
+                    package external
+
+                    class ExternalTest : com.example.probe.BaseTest()
+                """.trimIndent()),
             )
             val owners = lines.groupBy({ it.substringBefore('\t').toInt() }, { it.split('\t')[1] })
                 .mapValues { (_, owners) -> owners.toSet() }
@@ -140,8 +146,9 @@ class TestScopeTest {
             assertEquals(setOf(""), owners[16])
             assertEquals(setOf(facade), owners[17])
             // An inherited function runs on behalf of the subclass, an overridden one does not.
-            assertEquals(setOf("com.example.probe.BaseTest", "com.example.probe.ChildTest"), owners[21])
-            assertEquals(setOf("com.example.probe.BaseTest", "com.example.probe.ChildTest", "com.example.probe.OverridingTest"), owners[22])
+            val baseAndChildren = setOf("com.example.probe.BaseTest", "com.example.probe.ChildTest", "external.ExternalTest")
+            assertEquals(baseAndChildren, owners[21])
+            assertEquals(baseAndChildren + "com.example.probe.OverridingTest", owners[22])
             assertEquals(setOf("com.example.probe.OverridingTest"), owners[23])
             assertEquals(setOf("com.example.probe.BaseShape", "com.example.probe.ShapeChild"), owners[24])
             assertEquals(setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24), owners.keys)

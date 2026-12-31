@@ -36,10 +36,8 @@ internal fun readTestHits(directory: Path): Map<Int, Set<String>> = try {
 internal data class SelectedTests(val classes: Set<String>, val expected: Map<TestCase, Int>)
 
 internal fun BaselineResult.Passed.selectTests(id: Int): SelectedTests? {
-    val classes = testClassesByHit[id].orEmpty()
-        .filter { owner -> tests.keys.any { !it.skipped && it.belongsTo(owner) } }
-        .toSet()
-        .takeIf { it.isNotEmpty() } ?: return null
+    val classes = testClassesByHit[id]?.takeIf { it.isNotEmpty() } ?: return null
+    if (classes.any { owner -> tests.keys.none { !it.skipped && it.belongsTo(owner) } }) return null
     val expected = tests.filterKeys { test -> classes.any { test.belongsTo(it) } }
     if (expected == tests) return null
     return SelectedTests(classes, expected)
@@ -55,14 +53,9 @@ internal fun TestCase.belongsTo(pattern: String): Boolean = className.replace('$
 )
 
 internal fun SelectedTests.fallbackReason(run: TestExecution, id: Int, failFast: Boolean): String? = when (run) {
-    // A selected test that hangs after reaching the mutant would hang in the full suite as well.
-    is TestExecution.Timeout -> if (id in run.hits) null else "selected test run timed out before reaching the mutant"
+    is TestExecution.Timeout -> "selected test run timed out"
     is TestExecution.Error -> run.reason.describe()
-    is TestExecution.Passed -> when {
-        id !in run.hits -> "selected tests did not reach the mutant"
-        run.tests != expected -> "test inventory differs from the selection"
-        else -> null
-    }
+    is TestExecution.Passed -> "selected tests passed"
     is TestExecution.Failed -> when {
         id !in run.hits -> "selected tests did not reach the mutant"
         run.cause is KillCause.TestTaskFailure -> "selected test task failed without a test failure"

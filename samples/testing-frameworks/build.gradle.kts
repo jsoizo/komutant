@@ -92,7 +92,7 @@ tasks.register("checkMutationResults") {
             val expectedSelection = if (selectionEnabled.get()) {
                 when (framework) {
                     // The other frameworks have a single test class, so selection would cover the entire suite.
-                    ":junit5", ":kotest" -> setOf("weight < 10", "minutes < 30")
+                    ":junit5", ":kotest" -> setOf("weight < 10")
                     else -> emptySet()
                 }
             } else emptySet()

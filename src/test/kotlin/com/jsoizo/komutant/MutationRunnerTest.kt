@@ -57,27 +57,30 @@ class MutationRunnerTest {
     }
 
     @Test
-    fun keepsASelectedTimeoutThatReachedTheMutant() {
+    fun confirmsASurvivingSelectionWithTheFullSuite() {
         val report = runner(
-            listOf("ok", "selection", "selectedHang", "pass+selection", "pass+selection"),
-            timeout = 3, selectRelevantTests = true,
+            listOf("ok", "selection", "fail+selection+selectedPass", "pass+selection", "pass+selection"),
+            selectRelevantTests = true,
         ).run().toReport()
 
-        assertEquals(listOf(MutantStatus.TIMEOUT, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
-        assertEquals(listOf("build", "0", "1-selected", "2", "0"), invocations())
-        assertEquals("jvm/1-selected.log", report.mutants.first().log)
+        assertEquals(MutantStatus.KILLED, report.mutants.first().status)
+        assertEquals(listOf("sample.Boundary.equal"), report.mutants.first().failedTests)
+        assertEquals(listOf("build", "0", "1-selected", "1", "2", "0"), invocations())
     }
 
     @Test
-    fun retriesASelectedTimeoutThatDidNotReachTheMutant() {
-        val report = runner(
-            listOf("ok", "selection", "selectedHang+noHit", "pass+selection", "pass+selection"),
-            timeout = 3, selectRelevantTests = true,
-        ).run().toReport()
+    fun retriesSelectedTimeoutsWithTheFullSuite() {
+        for (behavior in listOf("selectedHang", "selectedHang+noHit")) {
+            directory.resolve("invocations.txt").delete()
+            val report = runner(
+                listOf("ok", "selection", "fail+selection+$behavior", "pass+selection", "pass+selection"),
+                timeout = 3, selectRelevantTests = true,
+            ).run().toReport()
 
-        assertEquals(listOf(MutantStatus.ERROR, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
-        assertEquals(listOf("build", "0", "1-selected", "1", "2"), invocations())
-        assertEquals("jvm/1.log", report.mutants.first().log)
+            assertEquals(MutantStatus.KILLED, report.mutants.first().status)
+            assertEquals(listOf("build", "0", "1-selected", "1", "2", "0"), invocations())
+            assertEquals("jvm/1.log", report.mutants.first().log)
+        }
     }
 
     @Test
@@ -568,6 +571,18 @@ internal object RunnerTestProcess {
                     check(selected == listOf("--tests", "sample.Boundary"))
                     directory.resolve("invocations.txt").appendText("$activeId-selected\n")
                     val behavior = args[behaviorIndex(directory, activeId)]
+                    if ("selectedPass" in behavior) {
+                        invocation.resolve("hits/$activeId").createNewFile()
+                        invocation.resolve("test-results/TEST-Boundary.xml").apply {
+                            parentFile.mkdirs()
+                            writeText("""
+                                <testsuite tests="2" skipped="1">
+                                    <testcase classname="sample.Boundary" name="equal"/>
+                                    <testcase classname="sample.Boundary" name="skipped"><skipped/></testcase>
+                                </testsuite>
+                            """.trimIndent())
+                        }
+                    }
                     if (behavior == "selectedForeignHit") invocation.resolve("hits/999").createNewFile()
                     if ("selectedHang" in behavior) {
                         if ("noHit" !in behavior) invocation.resolve("hits/$activeId").createNewFile()

@@ -42,7 +42,12 @@ internal fun readJournal(directory: File, id: Int): List<String> = directory.lis
     .filter { it.name.endsWith(".log") }.flatMap { it.readLines() }.filter { it.startsWith("$id\t") }
 
 /** Compiles a main module with the runtime and a test module with `testScope`, runs its main function and returns the journal. */
-internal fun compileTestScope(directory: File, mainSource: String, testSource: String): List<String> {
+internal fun compileTestScope(
+    directory: File,
+    mainSource: String,
+    testSource: String,
+    additionalTestSources: Map<String, String> = emptyMap(),
+): List<String> {
     val mainDir = directory.resolve("main").apply { mkdirs() }
     val testDir = directory.resolve("test").apply { mkdirs() }
     val mainClasses = directory.resolve("main-classes")
@@ -51,8 +56,11 @@ internal fun compileTestScope(directory: File, mainSource: String, testSource: S
 
     val mainFile = mainDir.resolve("Main.kt").apply { writeText(mainSource) }
     val testFile = testDir.resolve("TopLevelTest.kt").apply { writeText(testSource) }
+    val testFiles = listOf(testFile) + additionalTestSources.map { (name, source) ->
+        testDir.resolve(name).apply { writeText(source) }
+    }
     compileModule(listOf(mainFile, runtimeSources.resolve("common.kt"), runtimeSources.resolve("jvm.kt")), listOf(testedStdlib), mainClasses)
-    compileModule(listOf(testFile), listOf(testedStdlib, mainClasses.path), testClasses, testScopeArguments())
+    compileModule(testFiles, listOf(testedStdlib, mainClasses.path), testClasses, testScopeArguments())
 
     val run = runProgram(
         listOf(testClasses, mainClasses, File(testedStdlib)), "com.example.probe.TopLevelTestKt", emptyList(),

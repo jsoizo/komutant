@@ -10,11 +10,11 @@ private val recorded = ConcurrentHashMap.newKeySet<Int>()
 // Shared by every thread, because a coroutine can leave a scope on one thread and resume on another.
 private val scopes = ConcurrentHashMap<String, Int>()
 
-fun enterScope(owner: String) {
+public fun enterScope(owner: String) {
     scopes.merge(owner, 1, Int::plus)
 }
 
-fun exitScope(owner: String) {
+public fun exitScope(owner: String) {
     scopes.computeIfPresent(owner) { _, count -> if (count <= 1) null else count - 1 }
 }
 

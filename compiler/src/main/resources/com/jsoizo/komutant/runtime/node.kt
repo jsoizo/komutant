@@ -7,11 +7,11 @@ internal fun environment(name: String): String? = js("process.env[name] == null 
 private val scopes = mutableMapOf<String, Int>()
 private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
 
-fun enterScope(owner: String) {
+public fun enterScope(owner: String) {
     scopes[owner] = (scopes[owner] ?: 0) + 1
 }
 
-fun exitScope(owner: String) {
+public fun exitScope(owner: String) {
     val count = scopes[owner] ?: return
     if (count <= 1) scopes.remove(owner) else scopes[owner] = count - 1
 }

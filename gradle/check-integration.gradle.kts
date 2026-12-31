@@ -235,9 +235,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "$scenario expected $expected, got $actual. See $reportFile."
             }
             if (scenario == "select-relevant-tests") {
-                val reached = mutants.filter { it["status"] != "NO_COVERAGE" }
-                requireOutcome(reached.size == 2 && reached.all { (it["log"] as String).endsWith("-selected.log") }) {
-                    "$scenario expected both reached mutants to run only the tests that reached them, got $reached."
+                val killed = mutants.single { it["status"] == "KILLED" }
+                val survived = mutants.single { it["status"] == "SURVIVED" }
+                requireOutcome(killed["log"].toString().endsWith("-selected.log") &&
+                    survived["log"] == "jvm/${survived["id"]}.log") {
+                    "$scenario expected a selected kill and a full-suite confirmation of the surviving mutant, got $mutants."
                 }
             }
             val failure = if (scenario == "failing-baseline") baseline else mutants.singleOrNull { it["status"] == "KILLED" }

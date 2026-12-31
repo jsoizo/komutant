@@ -39,15 +39,15 @@ class TestSelectionTest {
     }
 
     @Test
-    fun dropsOwnersThatMatchNoBaselineTestAndWholeSuiteSelections() {
+    fun selectsOnlyWhenAllOwnersMatchSomeButNotAllBaselineTests() {
         val alpha = TestCase("probe.AlphaTest", "alpha", false)
         val beta = TestCase("probe.BetaTest", "beta", false)
         val baseline = BaselineResult.Passed("baseline.log", mapOf(alpha to 1, beta to 1), setOf(1), testClassesByHit = mapOf(1 to setOf("probe.Helper", "probe.AlphaTest")))
 
-        val selection = baseline.selectTests(1)
-        assertEquals(setOf("probe.AlphaTest"), selection?.classes)
-
-        val full = BaselineResult.Passed("baseline.log", mapOf(alpha to 1, beta to 1), setOf(1), testClassesByHit = mapOf(1 to setOf("probe.AlphaTest", "probe.BetaTest")))
+        assertNull(baseline.selectTests(1))
+        val verified = baseline.copy(testClassesByHit = mapOf(1 to setOf("probe.AlphaTest")))
+        assertEquals(SelectedTests(setOf("probe.AlphaTest"), mapOf(alpha to 1)), verified.selectTests(1))
+        val full = baseline.copy(testClassesByHit = mapOf(1 to setOf("probe.AlphaTest", "probe.BetaTest")))
         assertNull(full.selectTests(1))
         assertNull(baseline.selectTests(999))
     }
