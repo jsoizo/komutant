@@ -5,7 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.useLines
 
-private val classSelector = Regex("[a-z_][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")
+private val classSelector = Regex("[a-z_][A-Za-z0-9_$*]*(\\.[A-Za-z_$][A-Za-z0-9_$*]*)+")
 
 internal fun readTestHits(directory: Path): Map<Int, Set<String>> = try {
     if (Files.exists(directory.resolve("incomplete")) || !Files.isDirectory(directory)) {
@@ -36,14 +36,23 @@ internal fun readTestHits(directory: Path): Map<Int, Set<String>> = try {
 internal data class SelectedTests(val classes: Set<String>, val expected: Map<TestCase, Int>)
 
 internal fun BaselineResult.Passed.selectTests(id: Int): SelectedTests? {
-    val classes = testClassesByHit[id] ?: return null
+    val classes = testClassesByHit[id].orEmpty()
+        .filter { owner -> tests.keys.any { !it.skipped && it.belongsTo(owner) } }
+        .toSet()
+        .takeIf { it.isNotEmpty() } ?: return null
     val expected = tests.filterKeys { test -> classes.any { test.belongsTo(it) } }
-    if (expected == tests || classes.any { owner -> expected.keys.none { !it.skipped && it.belongsTo(owner) } }) return null
+    if (expected == tests) return null
     return SelectedTests(classes, expected)
 }
 
-private fun TestCase.belongsTo(owner: String): Boolean =
-    className == owner || className.startsWith("$owner.") || className.startsWith("$owner$")
+/**
+ * A baseline test belongs to an owner when its class name, with nested classes separated by `.`, is the owner pattern
+ * or ends with `.` followed by it. Kotlin/JS, Kotlin/Wasm and Kotlin/Native prefix the class name with the test task
+ * name, and the JVM separates nested classes with `$`.
+ */
+internal fun TestCase.belongsTo(pattern: String): Boolean = className.replace('$', '.').matches(
+    Regex("(?:.*\\.)?" + pattern.split('*').joinToString(".*", transform = Regex::escape) + "$"),
+)
 
 internal fun SelectedTests.fallbackReason(run: TestExecution, id: Int, failFast: Boolean): String? = when (run) {
     is TestExecution.Timeout -> "selected test run timed out"

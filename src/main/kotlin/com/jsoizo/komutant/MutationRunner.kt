@@ -34,6 +34,8 @@ internal class MutationRunner(
 ) {
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
+    // The worker build instruments test compilations only when test selection is on.
+    private val selection = "-P$SELECT_RELEVANT_TESTS_PROPERTY=$selectRelevantTests"
 
     fun plan(): TargetPlan = preparePlan(recordTimes = true)
 
@@ -113,7 +115,7 @@ internal class MutationRunner(
             "Could not load the mutation manifest because the preparation build failed.", cause, reportPath(log), buildErrors,
         )
         return try {
-            runGradle(gradleCommand, listOf(buildTaskPath), log, NO_MUTANT, null) { run, _ ->
+            runGradle(gradleCommand, listOf(buildTaskPath, selection), log, NO_MUTANT, null) { run, _ ->
                 when (run) {
                     is GradleRun.Completed ->
                         if (run.exitCode == 0) null else failure("Gradle exited with ${run.exitCode}", buildErrors(log))
@@ -134,6 +136,7 @@ internal class MutationRunner(
         val arguments = buildList {
             addAll(listOf(testTaskPath, "--rerun", "-P$FAIL_FAST_PROPERTY=$failFast", "-P$RECORD_TIMES_PROPERTY=$recordTimes"))
             add("-P$RECORD_TEST_HITS_PROPERTY=$recordTestHits")
+            add(selection)
             add("-P$SELECTED_TEST_RUN_PROPERTY=${selected != null}")
             if (selected != null) {
                 for (testClass in selected.classes.sorted()) addAll(listOf("--tests", testClass))

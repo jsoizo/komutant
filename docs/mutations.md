@@ -336,7 +336,7 @@ Some mutation operators skip sites handled by another mutation operator (see the
 
 1. Compile the target once with all mutants embedded, then compile and link its tests.
 2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM.
-3. Run the test task for each reached mutant in a separate Gradle build with that mutant active. If `selectRelevantTests` is enabled, use the baseline to select the JVM test classes or specs that reached the mutant. Run the full configured suite if Komutant cannot attribute a hit or verify the selected run.
+3. Run the test task for each reached mutant in a separate Gradle build with that mutant active. If `selectRelevantTests` is enabled, use the baseline test-hit journal to rerun only test owners that reached the mutant. The journal uses Kotlin IR scope attribution on JVM, Android host tests, Kotlin/JS, Kotlin/Wasm, and Kotlin/Native targets. Run the full configured suite if no owners are attributed, owners match no baseline test, the owners cover the full suite, or a selected run cannot verify the same test inventory.
 4. Run the final baseline if any mutant ended in `KILLED` or `TIMEOUT`. This can catch leftover state such as files created by a test that could invalidate the results.
 
 Both baselines use the full configured suite. All runs use tests from the same module and target and skip tests matched by [`excludedTests`](../README.md#configuration).

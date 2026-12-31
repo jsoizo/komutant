@@ -191,7 +191,7 @@ class MutationPlugin : Plugin<Project> {
                 project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
                 options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
                 diff?.files,
-                selectRelevantTests = options.selectRelevantTests && mutationTarget is MutationTarget.Jvm,
+                selectRelevantTests = options.selectRelevantTests,
             )
             val outcome = evaluate(runner)
             describe(target, outcome).forEach { project.logger.lifecycle(it) }

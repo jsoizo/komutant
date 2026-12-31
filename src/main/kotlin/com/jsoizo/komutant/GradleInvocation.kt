@@ -18,8 +18,9 @@ internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
 internal const val WINDOWS_JOB_PROPERTY = "komutant.windowsJob"
 internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
 internal const val HITS_ENV = "KOMUTANT_HITS"
+internal const val TEST_HITS_ENV = "KOMUTANT_TEST_HITS"
 
-internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV)
+internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV, TEST_HITS_ENV)
 
 internal class GradleInvocation(
     private val gradleHome: File,

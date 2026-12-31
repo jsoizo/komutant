@@ -30,11 +30,6 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
-val testHitListener = sourceSets.create("testHitListener")
-val testHitListenerJar = tasks.register<Jar>("testHitListenerJar") {
-    archiveFileName.set("test-hit-listener.jar")
-    from(testHitListener.output)
-}
 kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 
 gradlePlugin {
@@ -143,7 +138,6 @@ configurations.testImplementation { extendsFrom(bundled) }
 configurations.shadowRuntimeElements { extendsFrom(configurations.implementation.get()) }
 
 dependencies {
-    add(testHitListener.compileOnlyConfigurationName, libs.junit.launcher)
     bundled(project(":contract"))
     bundled(libs.kotlinx.html)
     compileOnly(gradleKotlinDsl())
@@ -174,7 +168,6 @@ tasks.test {
 }
 
 tasks.processResources {
-    from(testHitListenerJar) { into("com/jsoizo/komutant") }
     val metadata = mapOf(
         "group" to project.group.toString(),
         "version" to project.version.toString(),
