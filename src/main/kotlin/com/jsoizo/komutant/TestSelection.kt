@@ -55,7 +55,8 @@ internal fun TestCase.belongsTo(pattern: String): Boolean = className.replace('$
 )
 
 internal fun SelectedTests.fallbackReason(run: TestExecution, id: Int, failFast: Boolean): String? = when (run) {
-    is TestExecution.Timeout -> "selected test run timed out"
+    // A selected test that hangs after reaching the mutant would hang in the full suite as well.
+    is TestExecution.Timeout -> if (id in run.hits) null else "selected test run timed out before reaching the mutant"
     is TestExecution.Error -> run.reason.describe()
     is TestExecution.Passed -> when {
         id !in run.hits -> "selected tests did not reach the mutant"

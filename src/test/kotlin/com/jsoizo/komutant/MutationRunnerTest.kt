@@ -57,6 +57,30 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun keepsASelectedTimeoutThatReachedTheMutant() {
+        val report = runner(
+            listOf("ok", "selection", "selectedHang", "pass+selection", "pass+selection"),
+            timeout = 3, selectRelevantTests = true,
+        ).run().toReport()
+
+        assertEquals(listOf(MutantStatus.TIMEOUT, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
+        assertEquals(listOf("build", "0", "1-selected", "2", "0"), invocations())
+        assertEquals("jvm/1-selected.log", report.mutants.first().log)
+    }
+
+    @Test
+    fun retriesASelectedTimeoutThatDidNotReachTheMutant() {
+        val report = runner(
+            listOf("ok", "selection", "selectedHang+noHit", "pass+selection", "pass+selection"),
+            timeout = 3, selectRelevantTests = true,
+        ).run().toReport()
+
+        assertEquals(listOf(MutantStatus.ERROR, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE), report.mutants.map { it.status })
+        assertEquals(listOf("build", "0", "1-selected", "1", "2"), invocations())
+        assertEquals("jvm/1.log", report.mutants.first().log)
+    }
+
+    @Test
     fun refusesToRetrySelectionWithForeignHitsEvenWithoutXml() {
         val result = assertIs<TargetResult.ManifestLoaded>(runner(
             listOf("ok", "selection", "selectedForeignHit", "pass+selection", "pass+selection"),
@@ -545,6 +569,10 @@ internal object RunnerTestProcess {
                     directory.resolve("invocations.txt").appendText("$activeId-selected\n")
                     val behavior = args[behaviorIndex(directory, activeId)]
                     if (behavior == "selectedForeignHit") invocation.resolve("hits/999").createNewFile()
+                    if ("selectedHang" in behavior) {
+                        if ("noHit" !in behavior) invocation.resolve("hits/$activeId").createNewFile()
+                        Thread.sleep(30_000)
+                    }
                     return
                 }
                 val recordTimes = gradleArgs.single { it.startsWith("-P$RECORD_TIMES_PROPERTY=") }.substringAfter('=').toBooleanStrict()
