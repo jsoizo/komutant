@@ -1,4 +1,5 @@
 import com.jsoizo.komutant.MutationOperator
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 plugins {
@@ -18,6 +19,10 @@ val windowsProbe = providers.gradleProperty("sample.windowsProbe").orNull.toBool
 val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
 
 kotlin {
+    providers.gradleProperty("sample.apiVersion").orNull?.let { version ->
+        compilerOptions { apiVersion = KotlinVersion.fromVersion(version) }
+    }
+
     jvm()
     val nativeTargets = listOfNotNull(macosArm64(), linuxX64(), if (windowsProbe) mingwX64() else null)
     if (selectTestTask) {

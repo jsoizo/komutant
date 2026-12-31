@@ -6,9 +6,10 @@ import kotlin.time.Duration
 
 internal sealed interface TestExecution {
     val log: String
+    val hits: Set<Int>?
 
     sealed interface Recorded : TestExecution {
-        val hits: Set<Int>
+        override val hits: Set<Int>
     }
 
     data class Passed(
@@ -16,6 +17,7 @@ internal sealed interface TestExecution {
         override val hits: Set<Int>,
         val tests: Map<TestCase, Int>,
         val testTimes: List<TestTime> = emptyList(),
+        val testClassesByHit: Map<Int, Set<String>> = emptyMap(),
     ) : Recorded
 
     data class Failed(
@@ -26,7 +28,7 @@ internal sealed interface TestExecution {
     ) : Recorded
 
     data class Timeout(override val log: String, override val hits: Set<Int>, val timeoutSeconds: Int) : Recorded
-    data class Error(override val log: String, val reason: Reason) : TestExecution
+    data class Error(override val log: String, val reason: Reason, override val hits: Set<Int>? = null) : TestExecution
 }
 
 internal sealed interface BaselineResult {
@@ -37,6 +39,7 @@ internal sealed interface BaselineResult {
         val tests: Map<TestCase, Int>,
         val hits: Set<Int>,
         val testTimes: List<TestTime> = emptyList(),
+        val testClassesByHit: Map<Int, Set<String>> = emptyMap(),
     ) : BaselineResult
     data class Timeout(override val log: String, val timeoutSeconds: Int) : BaselineResult
     data class Error(val reason: Reason, override val log: String) : BaselineResult

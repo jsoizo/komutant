@@ -11,14 +11,17 @@ internal const val CREATE_HOST_TEST_PROPERTY = "komutant.createAndroidHostTest"
 internal const val TARGET_PROPERTY = "komutant.target"
 internal const val TEST_TASK_PROPERTY = "komutant.testTask"
 internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
+internal const val RECORD_TEST_HITS_PROPERTY = "komutant.recordTestHits"
+internal const val SELECTED_TEST_RUN_PROPERTY = "komutant.selectedTestRun"
 internal const val FAIL_FAST_PROPERTY = "komutant.failFast"
 internal const val ACTIVE_ID_PROPERTY = "komutant.activeId"
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
 internal const val WINDOWS_JOB_PROPERTY = "komutant.windowsJob"
 internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
 internal const val HITS_ENV = "KOMUTANT_HITS"
+internal const val TEST_HITS_ENV = "KOMUTANT_TEST_HITS"
 
-internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV)
+internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV, TEST_HITS_ENV)
 
 internal class GradleInvocation(
     private val gradleHome: File,

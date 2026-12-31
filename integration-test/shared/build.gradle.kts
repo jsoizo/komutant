@@ -34,6 +34,7 @@ if (scenario == "selected-tests-and-operators") {
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
+if (scenario == "select-relevant-tests") komutant { selectRelevantTests = true }
 if (scenario == "boolean-return") komutant { includedOperators.add(MutationOperator.BOOLEAN_RETURN) }
 else if (scenario != "excluded-operators") komutant { excludedOperators.add(MutationOperator.BOOLEAN_RETURN) }
 if (scenario == "excluded-operators") komutant { excludedOperators.set(MutationOperator.entries) }
@@ -95,6 +96,12 @@ kotlin {
                 kotlin.srcDir("src/dependentModuleTest/kotlin")
                 dependencies { implementation(project(":support")) }
             }
+        }
+        if (scenario == "select-relevant-tests") {
+            // Main code can depend on another compilation, which is compiled without the runtime.
+            val api = jvm().compilations.create("api")
+            jvmMain { dependencies { implementation(api.output.allOutputs) } }
+            jvmTest { kotlin.srcDir("src/selectionTest/kotlin") }
         }
         if (serialization) {
             jvmMain {

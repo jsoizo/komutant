@@ -104,6 +104,24 @@ private fun Project.configureMutationCompilation(
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
         }
     }
+    if (project.providers.gradleProperty(SELECT_RELEVANT_TESTS_PROPERTY).orNull.toBoolean()) {
+        // The main compilation can depend on another one, which is compiled without the runtime.
+        for (testCompilation in kotlinTarget.compilations.filter { compilation in it.associatedCompilations }) {
+            testCompilation.compileTaskProvider.configure { task ->
+                task.dependsOn(prepare)
+                task.inputs.file(compiler)
+                task.compilerOptions.freeCompilerArgs.addAll(CompilerOption.TEST_SCOPE.arguments(true.toString()))
+            }
+            when (mutationTarget.platform.backend) {
+                Backend.JVM, Backend.JS -> tasks.named(testCompilation.compileKotlinTaskName, BaseKotlinCompile::class.java).configure { task ->
+                    task.pluginClasspath.setFrom(compiler, task.pluginClasspath.from.toList())
+                }
+                Backend.NATIVE -> tasks.named(testCompilation.compileKotlinTaskName, KotlinNativeCompile::class.java).configure { task ->
+                    task.compilerPluginClasspath = project.files(task.compilerPluginClasspath, compiler)
+                }
+            }
+        }
+    }
     checkMutatedCodeStaysIn(work, compilation.compileTaskProvider)
 }
 

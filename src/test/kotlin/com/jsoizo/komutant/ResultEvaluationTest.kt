@@ -17,7 +17,7 @@ class ResultEvaluationTest {
             evaluateCompletedTestRun(1, TestResults(tests, failedTests), true, setOf(1), log),
         )
         assertEquals(
-            TestExecution.Error(log, Reason.GradleFailed(exitCode = 0, failedTests = 1)),
+            TestExecution.Error(log, Reason.GradleFailed(exitCode = 0, failedTests = 1), setOf(1)),
             evaluateCompletedTestRun(0, TestResults(tests, failedTests), false, setOf(1), log),
         )
     }
@@ -50,7 +50,7 @@ class ResultEvaluationTest {
         val skipped = mapOf(TestCase("Boundary", "equal", skipped = true) to 1)
         for (results in listOf(TestResults(skipped, emptyList()), TestResults(emptyMap(), emptyList()))) {
             assertEquals(
-                TestExecution.Error(log, Reason.NoExecutedTests),
+                TestExecution.Error(log, Reason.NoExecutedTests, setOf(1)),
                 evaluateCompletedTestRun(0, results, testRunFailed = false, setOf(1), log),
             )
         }

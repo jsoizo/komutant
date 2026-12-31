@@ -25,7 +25,7 @@ jobs:
       matrix:
         include:
           - { kotlin: 2.3.10, gradle: 9.9.4, java: 25, compiler-test: testKotlin23 }
-          - { kotlin: 2.3.21, gradle: 9.3.0, java: 25, compiler-test: testKotlin23, plugin-test: ':test' }
+          - { kotlin: 2.3.21, gradle: 9.3.0, java: 25, compiler-test: testKotlin23, plugin-test: ':test', api: '2.0' }
           - { kotlin: 2.4.10, gradle: 9.9.4, java: 25, compiler-test: testKotlin24 }
           - { kotlin: 2.4.21, gradle: 9.9.4, java: 25, compiler-test: testKotlin24 }
           - { kotlin: 2.5.0, gradle: 9.9.4, java: 25, compiler-test: test, plugin-test: ':test', testing-frameworks: true }
@@ -91,6 +91,10 @@ jobs:
           jq -e '.targets.linuxX64 | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
             ([.mutants[] | {key: .original, value: .status}] | from_entries | .["hour < 17"] == "KILLED" and .["age < 12"] == "NO_COVERAGE")' \
             samples/kmp/build/komutant/report.json
+
+      - name: Check Linux x86-64 mutation testing with an earlier API version
+        if: matrix.api
+        run: gradle -p samples/kmp planMutant -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }} -Psample.apiVersion=${{ matrix.api }}
 
       # Android Gradle plugin 9.5 needs Gradle 9.6 or later
       - name: Check the Android sample
@@ -232,6 +236,17 @@ jobs:
             exit 1
           fi
           grep -F 'Unsupported test framework' "$browser_log"
+
+      - name: Check test selection in the web sample
+        if: matrix.suite == 'web'
+        shell: bash
+        run: |
+          gradle -p samples/web testMutant --console=plain \
+            -Pkomutant.targets=wasmJs -Pkomutant.selectRelevantTests=true -Pkomutant.timeoutSeconds=15
+          jq -e '
+            .targets.wasmJs.mutants | map({key: .original, value: [.status, .log]}) | from_entries |
+            .["temperature < 0"] == ["KILLED", "wasmJs/1-selected.log"] and .["quantity < 10"][0] == "SURVIVED"
+          ' samples/web/build/komutant/report.json
 
       - name: Check Node.js runner failures and npm lock isolation
         if: matrix.suite == 'web'

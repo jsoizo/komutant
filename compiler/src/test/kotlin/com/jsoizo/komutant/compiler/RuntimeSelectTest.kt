@@ -10,6 +10,14 @@ class RuntimeSelectTest {
     lateinit var directory: File
 
     @Test
+    fun jvmRuntimeCompilesInStrictExplicitApiMode() {
+        compileModule(
+            listOf(runtimeSources.resolve("common.kt"), runtimeSources.resolve("jvm.kt")),
+            listOf(testedStdlib), directory.resolve("runtime"), listOf("-Xexplicit-api=strict"),
+        )
+    }
+
+    @Test
     fun selectsOnlyTheActiveIdAndRecordsWhatWasReached() {
         val program = compile(
             directory,

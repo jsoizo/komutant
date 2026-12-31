@@ -8,16 +8,22 @@ import org.jetbrains.kotlin.gradle.targets.js.testing.mocha.KotlinMocha
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
 private const val FIRST_WASI_PREOPEN = 3
+private const val TEST_HITS_WASI_PREOPEN = 4
 
 internal fun MutationEnvironment.wasmtimeOptions(): List<String> {
     if ("::" in hits.toString()) {
         throw GradleException("Wasmtime cannot mount '$hits'. Use a build path without the '::' separator.")
     }
+    if (testHits != null && "::" in testHits.toString()) {
+        throw GradleException("Wasmtime cannot mount '$testHits'. Use a build path without the '::' separator.")
+    }
     return listOf(
         "--dir", "$hits::/komutant-hits",
         "--env", "$ACTIVE_ID_ENV=$activeId",
         "--env", "$HITS_ENV=$FIRST_WASI_PREOPEN",
-    )
+    ) + testHits?.let {
+        listOf("--dir", "$it::/komutant-test-hits", "--env", "$TEST_HITS_ENV=$TEST_HITS_WASI_PREOPEN")
+    }.orEmpty()
 }
 
 internal fun KotlinJsTest.configureWebMutationRunner(target: MutationTarget.Web, mutation: MutationEnvironment) {
