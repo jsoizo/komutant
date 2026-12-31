@@ -101,6 +101,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         val scenarios = if (requested == null) {
             mapOf(
                 "statuses" to standardStatuses,
+                // This scenario has duplicate originals and is checked separately below; only its statuses feed the exit-code checks.
+                "boolean-return" to listOf("KILLED", "SURVIVED", "NO_COVERAGE"),
                 "fail-on-survivors-disabled" to standardStatuses,
                 "fail-on-survivors-overridden" to standardStatuses,
                 "junit4" to standardStatuses,
@@ -193,7 +195,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val expectedPatterns =
                 if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
             requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
-            val includedOperators = if (scenario == "selected-tests-and-operators") listOf("boundary") else null
+            val includedOperators = when (scenario) {
+                "selected-tests-and-operators" -> listOf("boundary")
+                "boolean-return" -> listOf("boolean-return")
+                else -> null
+            }
             requireOutcome(report["includedOperators"] == includedOperators) {
                 "$scenario expected the included mutation operators $includedOperators, got ${report["includedOperators"]}."
             }
@@ -216,7 +222,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "value < 10" to limits, "age < 12" to limits, "temperature < 15" to limits,
                 "quantity > 0" to order, "require(quantity > 0)" to order,
             )
-            val expected = expressions.zip(expectedStatuses).toMap()
+            val expected = if (scenario == "boolean-return") emptyMap() else expressions.zip(expectedStatuses).toMap()
             if (postTestRun != null) {
                 val expectedActionFailures = expected.filterValues { it == "ERROR" }.keys.map { (original, _) -> original }
                 val actionFailures = mutants.filter { it["original"] in expectedActionFailures }
@@ -230,32 +236,57 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "$scenario expected each covered mutant to reach the failing post-test action after passing its tests. Got $actionFailures."
                 }
             }
-            val actual = mutants.associate { (it["original"] to it["file"]) to it["status"] }
-            requireOutcome(mutants.size == expected.size && actual == expected) {
-                "$scenario expected $expected, got $actual. See $reportFile."
-            }
-            if (scenario == "select-relevant-tests") {
-                val killed = mutants.single { it["status"] == "KILLED" }
-                val survived = mutants.single { it["status"] == "SURVIVED" }
-                requireOutcome(killed["log"].toString().endsWith("-selected.log") &&
-                    survived["log"] == "jvm/${survived["id"]}.log") {
-                    "$scenario expected a selected kill and a full-suite confirmation of the surviving mutant, got $mutants."
+            if (scenario == "boolean-return") {
+                val expectedBooleanReturns = mapOf(
+                    Triple("value < 10", limits, "true") to "KILLED",
+                    Triple("value < 10", limits, "false") to "SURVIVED",
+                    Triple("age < 12", limits, "true") to "SURVIVED",
+                    Triple("age < 12", limits, "false") to "KILLED",
+                    Triple("temperature < 15", limits, "true") to "NO_COVERAGE",
+                    Triple("temperature < 15", limits, "false") to "NO_COVERAGE",
+                )
+                val actualBooleanReturns = mutants.associate {
+                    Triple(it["original"], it["file"], it["replacement"]) to it["status"]
                 }
-            }
-            val failure = if (scenario == "failing-baseline") baseline else mutants.singleOrNull { it["status"] == "KILLED" }
-            if (failure != null) {
-                val detected = "integration.LimitsTest.checksBoundary()[jvm]"
-                val detectedAgain = "integration.LimitsTest.checksBoundaryAgain()[jvm]"
-                val failedTests = when (scenario) {
-                    "test-process-crash" -> listOf(null)
-                    "timeout" -> listOf(listOf("integration.LimitsTest.coversChildAge()[jvm]"))
-                    "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
-                    "selected-tests-and-operators" -> listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
-                    "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
-                    "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
-                    else -> listOf(listOf(detected))
+                requireOutcome(mutants.size == expectedBooleanReturns.size && actualBooleanReturns == expectedBooleanReturns) {
+                    "$scenario expected $expectedBooleanReturns, got $actualBooleanReturns. See $reportFile."
                 }
-                requireOutcome(failure["failedTests"] in failedTests) { "$scenario expected $failedTests, got $failure." }
+                val failedTests = mapOf(
+                    "value < 10" to listOf("integration.LimitsTest.checksBoundary()[jvm]"),
+                    "age < 12" to listOf("integration.LimitsTest.coversChildAge()[jvm]"),
+                )
+                val killed = mutants.filter { it["status"] == "KILLED" }
+                requireOutcome(killed.size == failedTests.size && killed.all { it["failedTests"] == failedTests[it["original"]] }) {
+                    "$scenario expected killed mutants to fail $failedTests, got $killed."
+                }
+            } else {
+                val actual = mutants.associate { (it["original"] to it["file"]) to it["status"] }
+                requireOutcome(mutants.size == expected.size && actual == expected) {
+                    "$scenario expected $expected, got $actual. See $reportFile."
+                }
+                if (scenario == "select-relevant-tests") {
+                    val killed = mutants.single { it["status"] == "KILLED" }
+                    val survived = mutants.single { it["status"] == "SURVIVED" }
+                    requireOutcome(killed["log"].toString().endsWith("-selected.log") &&
+                        survived["log"] == "jvm/${survived["id"]}.log") {
+                        "$scenario expected a selected kill and a full-suite confirmation of the surviving mutant, got $mutants."
+                    }
+                }
+                val failure = if (scenario == "failing-baseline") baseline else mutants.singleOrNull { it["status"] == "KILLED" }
+                if (failure != null) {
+                    val detected = "integration.LimitsTest.checksBoundary()[jvm]"
+                    val detectedAgain = "integration.LimitsTest.checksBoundaryAgain()[jvm]"
+                    val failedTests = when (scenario) {
+                        "test-process-crash" -> listOf(null)
+                        "timeout" -> listOf(listOf("integration.LimitsTest.coversChildAge()[jvm]"))
+                        "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
+                        "selected-tests-and-operators" -> listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
+                        "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
+                        "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
+                        else -> listOf(listOf(detected))
+                    }
+                    requireOutcome(failure["failedTests"] in failedTests) { "$scenario expected $failedTests, got $failure." }
+                }
             }
             val expectedLog = when (scenario) {
                 "daemon-crash" -> listOf("Gradle build daemon disappeared unexpectedly")

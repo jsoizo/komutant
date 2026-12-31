@@ -1,0 +1,6 @@
+5:34 BooleanReturn  age >= 18 → true  [no effect: prints the same as the original]
+5:34 BooleanReturn  age >= 18 → false
+6:51 BooleanReturn  isAdmin → true  [no effect: prints the same as the original]
+6:51 BooleanReturn  isAdmin → false
+7:48 BooleanReturn  value == true → true
+7:48 BooleanReturn  value == true → false  [no effect: prints the same as the original]
