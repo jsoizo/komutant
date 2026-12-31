@@ -1,7 +1,8 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
 
 package com.jsoizo.komutant.runtime
 
+import kotlin.concurrent.atomics.AtomicReference
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.wcstr
 import platform.posix._wfopen
@@ -14,19 +15,26 @@ internal fun environment(name: String): String? = _wgetenv(name.wcstr)?.toKStrin
 @ThreadLocal
 private val recorded = mutableSetOf<Int>()
 
-@ThreadLocal
-private val scopes = mutableMapOf<String, Int>()
+// Shared by every thread, because a coroutine can leave a scope on one thread and resume on another.
+private val scopes = AtomicReference(mapOf<String, Int>())
 
 @ThreadLocal
 private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
 
 fun enterScope(owner: String) {
-    scopes[owner] = (scopes[owner] ?: 0) + 1
+    while (true) {
+        val active = scopes.load()
+        if (scopes.compareAndSet(active, active + (owner to (active[owner] ?: 0) + 1))) return
+    }
 }
 
 fun exitScope(owner: String) {
-    val count = scopes[owner] ?: return
-    if (count <= 1) scopes.remove(owner) else scopes[owner] = count - 1
+    while (true) {
+        val active = scopes.load()
+        val count = active[owner] ?: return
+        val remaining = if (count <= 1) active - owner else active + (owner to count - 1)
+        if (scopes.compareAndSet(active, remaining)) return
+    }
 }
 
 internal fun recordHit(directory: String, id: Int) {
@@ -37,7 +45,7 @@ internal fun recordHit(directory: String, id: Int) {
 }
 
 internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
-    val owners = scopes.entries.filter { it.value > 0 }.map { it.key }.sorted()
+    val owners = scopes.load().keys.sorted()
     val attributed = owners.ifEmpty { listOf("") }
     attributed.forEach { owner ->
         if (recordedTestHits.add(id to owner)) {

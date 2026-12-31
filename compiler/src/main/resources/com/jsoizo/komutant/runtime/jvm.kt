@@ -7,17 +7,15 @@ import java.util.concurrent.ConcurrentHashMap
 internal fun environment(name: String): String? = System.getProperty(name) ?: System.getenv(name)
 
 private val recorded = ConcurrentHashMap.newKeySet<Int>()
-private val scopes = ThreadLocal.withInitial { mutableMapOf<String, Int>() }
+// Shared by every thread, because a coroutine can leave a scope on one thread and resume on another.
+private val scopes = ConcurrentHashMap<String, Int>()
 
 fun enterScope(owner: String) {
-    val active = scopes.get()
-    active[owner] = (active[owner] ?: 0) + 1
+    scopes.merge(owner, 1, Int::plus)
 }
 
 fun exitScope(owner: String) {
-    val active = scopes.get()
-    val count = active[owner] ?: return
-    if (count <= 1) active.remove(owner) else active[owner] = count - 1
+    scopes.computeIfPresent(owner) { _, count -> if (count <= 1) null else count - 1 }
 }
 
 internal fun recordHit(directory: String, id: Int) {
@@ -31,7 +29,7 @@ internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? {
     val journal = lazy { File.createTempFile("hits-", ".log", directory) }
     val incomplete = directory.resolve("incomplete")
     return { id ->
-        val owners = scopes.get().entries.filter { it.value > 0 }.map { it.key }.sorted()
+        val owners = scopes.keys.sorted()
         val attributed = owners.ifEmpty { listOf("") }
         synchronized(journal) {
             attributed.forEach { owner ->

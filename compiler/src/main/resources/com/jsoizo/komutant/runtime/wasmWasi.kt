@@ -97,7 +97,7 @@ fun exitScope(owner: String) {
 }
 
 internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
-    val owners = scopes.entries.filter { it.value > 0 }.map { it.key }.sorted()
+    val owners = scopes.keys.sorted()
     val attributed = owners.ifEmpty { listOf("") }
     attributed.forEach { owner ->
         if (recordedTestHits.add(id to owner)) {
