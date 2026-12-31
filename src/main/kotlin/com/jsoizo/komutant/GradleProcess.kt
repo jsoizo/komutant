@@ -77,8 +77,8 @@ private fun terminate(process: Process, hits: Path, log: File) {
     process.destroyForcibly()
     descendants.asReversed().forEach { it.destroyForcibly() }
     try {
-        // The daemon of a command-line build is not a descendant. It has no file if it did not configure the project yet.
-        if (Files.exists(daemonPidFile(hits))) stopDaemon(hits, log)
+        // The daemon of a command-line build is not a descendant
+        stopDaemon(hits, log)
     } finally {
         stopTestProcesses(hits)
     }
