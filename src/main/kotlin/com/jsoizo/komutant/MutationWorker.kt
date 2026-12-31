@@ -104,7 +104,8 @@ private fun Project.configureMutationCompilation(
         }
     }
     if (project.providers.gradleProperty(SELECT_RELEVANT_TESTS_PROPERTY).orNull.toBoolean()) {
-        for (testCompilation in kotlinTarget.compilations.filter { it.name != "main" }) {
+        // The main compilation can depend on another one, which is compiled without the runtime.
+        for (testCompilation in kotlinTarget.compilations.filter { compilation in it.associatedCompilations }) {
             testCompilation.compileTaskProvider.configure { task ->
                 task.dependsOn(prepare)
                 task.inputs.file(compiler)

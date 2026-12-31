@@ -78,7 +78,12 @@ kotlin {
                 dependencies { implementation(project(":support")) }
             }
         }
-        if (scenario == "select-relevant-tests") jvmTest { kotlin.srcDir("src/selectionTest/kotlin") }
+        if (scenario == "select-relevant-tests") {
+            // Main code can depend on another compilation, which is compiled without the runtime.
+            val api = jvm().compilations.create("api")
+            jvmMain { dependencies { implementation(api.output.allOutputs) } }
+            jvmTest { kotlin.srcDir("src/selectionTest/kotlin") }
+        }
         if (serialization) {
             jvmMain {
                 kotlin.srcDir("src/serialization/kotlin")
