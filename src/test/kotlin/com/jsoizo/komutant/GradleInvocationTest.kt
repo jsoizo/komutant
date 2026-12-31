@@ -15,6 +15,7 @@ class GradleInvocationTest {
         val gradleHome = File("Gradle home")
         val root = ProjectBuilder.builder().build()
         val shared = ProjectBuilder.builder().withParent(root).withName("shared").build()
+        shared.tasks.register("integrationTest")
         val output = shared.projectDir.resolve("build/komutant")
         root.gradle.startParameter.apply {
             projectProperties = linkedMapOf(
@@ -39,7 +40,7 @@ class GradleInvocationTest {
             addInitScript(File("company.gradle.kts").absoluteFile)
             includeBuild(File("included").absoluteFile)
             setExcludedTaskNames(
-                listOf(":shared:lint", "desktopTest", "integrationTest", ":shared:integrationTest", "shared:integrationTest"),
+                listOf(":shared:lint", "desktopTest", "integrationTest", "integT", ":shared:integrationTest", "shared:integrationTest"),
             )
         }
 

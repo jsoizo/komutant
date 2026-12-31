@@ -316,6 +316,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             override: String,
             original: String,
             testName: String,
+            preparationTasks: List<String>,
         ) {
             val mutationOutput = fixture.resolve("$module/build/komutant")
             val log = fixture.resolve("build/test-tasks-$module.log")
@@ -366,7 +367,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
             val preparation = tasksIn("$target/build.log")
-            check(selectedTaskPath !in preparation && defaultTaskPath !in preparation)
+            val expectedPreparationTasks = preparationTasks.map { ":$module:$it" }
+            check(preparation.containsAll(expectedPreparationTasks) && selectedTaskPath !in preparation && defaultTaskPath !in preparation) {
+                "Expected $expectedPreparationTasks and no test execution in $target/build.log. Got $preparation."
+            }
         }
 
         fun verifyInvalidTestTasks() {
@@ -596,10 +600,12 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             verifyTestTaskSelection(
                 "server", "jvm", "test", "integrationTest", listOf("-Pintegration.scenario=kotlin-jvm"),
                 "-Pintegration.serverTestTask=integrationTest", "days < 7", "checksDaysBoundary",
+                listOf("compileIntegrationTestKotlin", "generateIntegrationResource"),
             )
             verifyTestTaskSelection(
                 "shared", "desktop", "desktopTest", "desktopIntegrationTest", listOf("-Pintegration.scenario=named-test-task"),
                 "-Pintegration.desktopTestTask=desktopIntegrationTest", "temperature < 15", "checksCoolBoundary",
+                listOf("compileIntegrationTestKotlinDesktop"),
             )
             verifyInvalidTestTasks()
             logger.lifecycle("Passed Gradle integration case test-tasks.")

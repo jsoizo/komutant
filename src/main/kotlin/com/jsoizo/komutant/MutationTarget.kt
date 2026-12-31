@@ -103,7 +103,7 @@ internal fun Project.validateTestTaskTargets(testTasks: Map<String, String>) {
     }
 }
 
-internal fun MutationTarget.selectTestTask(project: Project, taskName: String): MutationTarget {
+internal fun MutationTarget.selectTestTask(project: Project, taskName: String, defaultTaskOwner: String?): MutationTarget {
     val expectedType = when (this) {
         is MutationTarget.Jvm, is MutationTarget.Android -> Test::class.java
         is MutationTarget.Web -> KotlinJsTest::class.java
@@ -127,7 +127,7 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String): 
         is KotlinNativeTest -> task.targetName
         is KotlinJsTest -> task.compilation.target.name
         else -> null
-    }
+    } ?: defaultTaskOwner
     if (owner != null && owner != name) {
         throw project.invalidTestTask(name, "Task '$taskName' belongs to target '$owner'. $expected")
     }

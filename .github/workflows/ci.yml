@@ -114,6 +114,12 @@ jobs:
           jq -e '.targets.android | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
             ([.mutants[] | {key: .original, value: .status}] | from_entries | .["sdk >= Build.VERSION_CODES.O"] == "KILLED" and
             .["text.length <= 40"] == "NO_COVERAGE")' build/komutant/report.json
+          host_task_log="$RUNNER_TEMP/komutant-host-task-for-jvm.log"
+          if gradle planMutant -Pkomutant.targets=jvm -Psample.selectHostTaskForJvm > "$host_task_log" 2>&1; then
+            echo 'Expected Komutant to reject the Android host test task for a JVM target'
+            exit 1
+          fi
+          grep -F "Task 'testAndroidHostTest' belongs to target 'android'" "$host_task_log"
 
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
@@ -365,6 +371,15 @@ jobs:
 
       - name: Check the iOS sample
         run: gradle checkIosSample -Psample.kotlinVersion=${{ matrix.kotlin }}
+
+      - name: Check alternate iOS simulator test run
+        if: matrix.kotlin == '2.5.0'
+        run: |
+          gradle -p samples/ios testMutant -Psample.selectTestTask
+          jq -e '.targets.iosSimulatorArm64 | .baseline.status == "PASSED" and .finalBaseline.status == "PASSED" and
+            ([.mutants[] | {key: .original, value: .status}] | from_entries |
+              .["NSURL.fileURLWithPath(path).pathExtension == \"heic\""] == "KILLED" and .["photos <= 100"] == "NO_COVERAGE")' \
+            samples/ios/build/komutant/report.json
 
       - name: Save Gradle dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'

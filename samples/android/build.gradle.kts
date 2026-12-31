@@ -8,6 +8,7 @@ plugins {
 }
 
 val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
+val selectHostTaskForJvm = providers.gradleProperty("sample.selectHostTaskForJvm").isPresent
 
 kotlin {
     jvm()
@@ -15,7 +16,7 @@ kotlin {
         namespace = "sample"
         compileSdk = 36
         minSdk = 24
-        if (selectTestTask) withHostTest {}
+        if (selectTestTask || selectHostTaskForJvm) withHostTest {}
     }
 
     sourceSets {
@@ -31,6 +32,7 @@ komutant {
     enableAndroidHostTests.set(true)
     platforms.add(MutationPlatform.ANDROID)
     if (selectTestTask) testTasks.put("android", "androidSelectedTest")
+    if (selectHostTaskForJvm) testTasks.put("jvm", "testAndroidHostTest")
 }
 
 if (selectTestTask) {
