@@ -21,6 +21,7 @@ class GradleInvocationTest {
                 "sample.kotlinVersion" to "2.3.21",
                 "komutant.worker" to ":other",
                 "komutant.target" to "macosArm64",
+                "komutant.testTask" to "staleTest",
                 "komutant.activeId" to "999",
                 "komutant.invocationDir" to "stale",
                 "komutant.timeoutSeconds" to "60",
@@ -37,14 +38,16 @@ class GradleInvocationTest {
             setGradleUserHomeDir(File("user home").absoluteFile)
             addInitScript(File("company.gradle.kts").absoluteFile)
             includeBuild(File("included").absoluteFile)
-            setExcludedTaskNames(listOf(":shared:lint", "desktopTest", ":shared:desktopTest", "shared:desktopTest"))
+            setExcludedTaskNames(
+                listOf(":shared:lint", "desktopTest", "integrationTest", ":shared:integrationTest", "shared:integrationTest"),
+            )
         }
 
         val filters = MutationFilters(includedFiles = listOf("**/100%, \"quoted\"\\Logic.kt"))
         val invocation = GradleInvocation(gradleHome, shared, output, filters, daemonEnabled = true)
 
         val command = assertIs<GradleCommand.Tooling>(
-            invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")),
+            invocation.commandFor(MutationTarget.Jvm("desktop", "integrationTest")),
         )
 
         assertEquals(gradleHome, command.gradleHome)
@@ -68,7 +71,9 @@ class GradleInvocationTest {
                 "--init-script", File("company.gradle.kts").absolutePath,
                 "--include-build", File("included").absolutePath,
                 "-Pkomutant.target=desktop",
+                "-Pkomutant.testTask=integrationTest",
                 "--exclude-task", ":shared:lint",
+                "--exclude-task", "desktopTest",
             ),
             command.arguments,
         )
@@ -116,7 +121,7 @@ class GradleInvocationTest {
         for ((target, arguments) in mapOf("desktop" to jvm, "host" to native)) {
             assertFalse("--offline" in arguments)
             assertEquals(
-                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}", "-Pkomutant.target=$target"),
+                listOf("-Pkomutant.worker=:", "-Pkomutant.filters={}", "-Pkomutant.target=$target", "-Pkomutant.testTask=${target}Test"),
                 arguments.filter { it.startsWith("-Pkomutant.") },
             )
         }

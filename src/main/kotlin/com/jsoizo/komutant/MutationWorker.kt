@@ -41,7 +41,8 @@ private fun configureMutationTasks(project: Project, buildRoot: File, work: File
     daemonPidFile(invocation.hits).writeText(ProcessHandle.current().pid().toString())
 
     project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, work, files, compilerPlugin(project), filters)
-    val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
+    val testTaskName = project.providers.gradleProperty(TEST_TASK_PROPERTY).get()
+    val testTask = project.tasks.named(testTaskName, AbstractTestTask::class.java)
     testTask.configure { task ->
         task.configureMutationTest(invocation, filters.excludedTests, mutationTarget)
     }

@@ -20,17 +20,23 @@ internal fun MutationEnvironment.wasmtimeOptions(): List<String> {
     )
 }
 
-internal fun KotlinJsTest.configureWebMutationRunner(runner: WebRunner, mutation: MutationEnvironment) {
+internal fun KotlinJsTest.configureWebMutationRunner(target: MutationTarget.Web, mutation: MutationEnvironment) {
     doFirst {
-        val original = testFramework ?: throw GradleException("Missing Kotlin test framework on $path.")
-        val supported = when (runner) {
-            WebRunner.MOCHA -> original is KotlinMocha
-            WebRunner.WASM_NODE -> original.javaClass.name == "org.jetbrains.kotlin.gradle.targets.js.testing.KotlinWasmNode"
-            WebRunner.WASMTIME -> original.javaClass.name == "org.jetbrains.kotlin.gradle.targets.wasm.testing.KotlinWasmtime"
-        }
-        if (!supported) throw GradleException("Unsupported test framework for $runner on $path: ${original.javaClass.name}.")
-        testFramework = MutationTestFramework(original, runner.host, mutation)
+        testFramework = MutationTestFramework(requireWebTestFramework(target), target.runner.host, mutation)
     }
+}
+
+internal fun KotlinJsTest.requireWebTestFramework(target: MutationTarget.Web): KotlinJsTestFramework {
+    val runner = target.runner
+    val description = "$path (target '${target.name}')"
+    val framework = testFramework ?: throw GradleException("Missing Kotlin test framework for $runner on $description.")
+    val supported = when (runner) {
+        WebRunner.MOCHA -> framework is KotlinMocha
+        WebRunner.WASM_NODE -> framework.javaClass.name == "org.jetbrains.kotlin.gradle.targets.js.testing.KotlinWasmNode"
+        WebRunner.WASMTIME -> framework.javaClass.name == "org.jetbrains.kotlin.gradle.targets.wasm.testing.KotlinWasmtime"
+    }
+    if (!supported) throw GradleException("Unsupported test framework for $runner on $description: ${framework.javaClass.name}.")
+    return framework
 }
 
 private class MutationTestFramework(

@@ -1,4 +1,5 @@
 import com.jsoizo.komutant.MutationOperator
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -14,11 +15,20 @@ repositories {
 }
 
 val windowsProbe = providers.gradleProperty("sample.windowsProbe").orNull.toBoolean()
+val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
 
 kotlin {
     jvm()
-    macosArm64()
-    linuxX64()
+    listOf(macosArm64(), linuxX64()).forEach { target ->
+        if (selectTestTask) {
+            target.binaries.test("selected", listOf(NativeBuildType.DEBUG))
+            target.testRuns.create("selected") {
+                setExecutionSourceFrom(target.binaries.getTest("selected", NativeBuildType.DEBUG))
+                filter { includeTestsMatching("sample.Boundary.deadlineHasPassedAtClosingTime") }
+            }
+            komutant { testTasks.put(target.name, "${target.name}SelectedTest") }
+        }
+    }
     if (windowsProbe) mingwX64()
 
     sourceSets {
@@ -34,7 +44,7 @@ komutant {
     failOnSurvivors = false
     excludedTests.add("sample.LongPassengerListTest")
     excludedCalls.add("kotlin.check")
-    if (windowsProbe) {
+    if (windowsProbe || selectTestTask) {
         include("src/commonMain/kotlin/Logic.kt")
         includedOperators.add(MutationOperator.BOUNDARY)
     }

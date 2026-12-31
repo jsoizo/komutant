@@ -9,6 +9,7 @@ internal const val WORKER_PROPERTY = "komutant.worker"
 internal const val FILTERS_PROPERTY = "komutant.filters"
 internal const val CREATE_HOST_TEST_PROPERTY = "komutant.createAndroidHostTest"
 internal const val TARGET_PROPERTY = "komutant.target"
+internal const val TEST_TASK_PROPERTY = "komutant.testTask"
 internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
 internal const val FAIL_FAST_PROPERTY = "komutant.failFast"
 internal const val ACTIVE_ID_PROPERTY = "komutant.activeId"
@@ -59,7 +60,7 @@ internal class GradleInvocation(
 
     fun commandFor(target: MutationTarget): GradleCommand {
         val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
-        val buildArguments = arguments + "-P$TARGET_PROPERTY=${target.name}" + target.workerArguments +
+        val buildArguments = arguments + listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
             (excludedTasks - testTask).flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {

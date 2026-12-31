@@ -91,7 +91,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             "cross-target" to standardStatuses,
         )
         val requested = probe.orNull
-        require(requested == null || requested in probes) { "Set integration.probe to one of ${probes.keys}." }
+        require(requested == null || requested == "test-tasks" || requested in probes) {
+            "Set integration.probe to one of ${probes.keys + "test-tasks"}."
+        }
         if (requested == "cross-target") {
             require(System.getProperty("os.name") == "Mac OS X" && System.getProperty("os.arch") == "aarch64") {
                 "The cross-target probe requires Apple Silicon and the Kotlin/Native toolchain."
@@ -121,6 +123,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 "daemon-crash" to listOf("ERROR", "SURVIVED", "NO_COVERAGE"),
                 "worker-settings" to standardStatuses,
             )
+        } else if (requested == "test-tasks") {
+            emptyMap()
         } else {
             mapOf(requested to probes.getValue(requested))
         }
@@ -301,6 +305,80 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
             val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(standardStatuses))
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
+        }
+
+        fun verifyTestTaskSelection(
+            module: String,
+            target: String,
+            defaultTask: String,
+            selectedTask: String,
+            options: List<String>,
+            override: String,
+            original: String,
+            testName: String,
+        ) {
+            val mutationOutput = fixture.resolve("$module/build/komutant")
+            val log = fixture.resolve("build/test-tasks-$module.log")
+            log.parentFile.mkdirs()
+            val args = options + listOf("-Pkomutant.targets=$target", "-Pkomutant.failOnSurvivors=false")
+            fun runTask(name: String, extra: List<String>) {
+                check(runFixture(":$module:$name", log, args + extra) == 0) {
+                    "Expected :$module:$name to pass.\n" + log.readLines().takeLast(30).joinToString("\n")
+                }
+            }
+            fun targetReport(file: String) = Json.parseToJsonElement(mutationOutput.resolve(file).readText()).jsonObject
+                .getValue("targets").jsonObject.getValue(target).jsonObject
+            fun tasksIn(logPath: String) = mutationOutput.resolve(logPath).useLines { lines ->
+                lines.filter { it.startsWith("> Task ") }.map { it.removePrefix("> Task ").substringBefore(' ') }.toSet()
+            }
+            val defaultTaskPath = ":$module:$defaultTask"
+            val selectedTaskPath = ":$module:$selectedTask"
+
+            runTask("testMutant", emptyList())
+            check(targetReport("report.json").getValue("mutants").jsonArray
+                .single { it.jsonObject["original"] == JsonPrimitive(original) }.jsonObject["status"] == JsonPrimitive("NO_COVERAGE")) {
+                "Expected $defaultTask to miss $original. See $mutationOutput/report.json."
+            }
+            check(defaultTaskPath in tasksIn("$target/baseline.log"))
+
+            runTask("planMutant", listOf(override))
+            val plannedTests = targetReport("plan.json").getValue("testTimes").jsonArray
+                .map { it.jsonObject.getValue("test").jsonPrimitive.content }
+            check(plannedTests.size == 1 && plannedTests.single().contains(testName)) {
+                "Expected only $testName in the plan for $selectedTask, got $plannedTests."
+            }
+
+            runTask("testMutant", listOf(override, "-x", selectedTaskPath))
+            val report = targetReport("report.json")
+            val mutant = report.getValue("mutants").jsonArray
+                .single { it.jsonObject["original"] == JsonPrimitive(original) }.jsonObject
+            check(mutant["status"] == JsonPrimitive("KILLED")) {
+                "Expected :$module:$selectedTask to kill $original. See $mutationOutput/report.json."
+            }
+            val baselines = listOf("baseline", "finalBaseline").map { report.getValue(it).jsonObject }
+            check(baselines.all { it["status"] == JsonPrimitive("PASSED") })
+            val runs = baselines + mutant + targetReport("plan.json").getValue("baseline").jsonObject
+            for (run in runs) {
+                val logPath = run.getValue("log").jsonPrimitive.content
+                val executedTasks = tasksIn(logPath)
+                check(selectedTaskPath in executedTasks && defaultTaskPath !in executedTasks) {
+                    "Expected $selectedTaskPath and no $defaultTaskPath in $logPath."
+                }
+            }
+            val preparation = tasksIn("$target/build.log")
+            check(selectedTaskPath !in preparation && defaultTaskPath !in preparation)
+        }
+
+        fun verifyInvalidTestTasks() {
+            for ((task, expected) in mapOf("missing" to "was not found", "classes" to "wrong type", ":shared:jvmTest" to "Invalid task name")) {
+                val log = fixture.resolve("build/test-tasks-invalid.log")
+                val exitCode = runFixture(
+                    ":server:planMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pintegration.serverTestTask=$task"),
+                )
+                check(exitCode != 0 && log.readLines().any { line ->
+                    listOf("komutant.testTasks", "jvm", ":server", task, expected).all { it in line }
+                }) { "Expected a diagnostic for invalid task '$task' in project ':server'. See $log." }
+            }
         }
 
         fun verifyCompileError() {
@@ -512,6 +590,20 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
             project.resolve("shared/src/jvmTest/kotlin/LimitsTest.kt").appendText("// Changed\n")
             verifyDiff("changed-test", "No mutants were selected because the Kotlin source files", emptyMap())
+        }
+
+        if (requested == null || requested == "test-tasks") {
+            verifyTestTaskSelection(
+                "server", "jvm", "test", "integrationTest", listOf("-Pintegration.scenario=kotlin-jvm"),
+                "-Pintegration.serverTestTask=integrationTest", "days < 7", "checksDaysBoundary",
+            )
+            verifyTestTaskSelection(
+                "shared", "desktop", "desktopTest", "desktopIntegrationTest", listOf("-Pintegration.scenario=named-test-task"),
+                "-Pintegration.desktopTestTask=desktopIntegrationTest", "temperature < 15", "checksCoolBoundary",
+            )
+            verifyInvalidTestTasks()
+            logger.lifecycle("Passed Gradle integration case test-tasks.")
+            if (requested == "test-tasks") return@doLast
         }
 
         for ((scenario, expectedStatuses) in scenarios) {

@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.mutation)
 }
 
+val selectTestTask = providers.gradleProperty("sample.selectTestTask").isPresent
+
 repositories {
     exclusiveContent {
         forRepository { maven { url = uri(rootDir.resolve("../../build/compiler-repo")) } }
@@ -14,7 +16,13 @@ repositories {
 }
 
 kotlin {
-    iosSimulatorArm64()
+    iosSimulatorArm64 {
+        if (selectTestTask) {
+            testRuns.create("selected") {
+                filter { includeTestsMatching("sample.PhotosTest.recognizesPhotosByExtension") }
+            }
+        }
+    }
     tvosSimulatorArm64()
     watchosSimulatorArm64()
 
@@ -26,4 +34,5 @@ kotlin {
 komutant {
     failOnSurvivors = false
     platforms.add(MutationPlatform.IOS_SIMULATOR_ARM64)
+    if (selectTestTask) testTasks.put("iosSimulatorArm64", "iosSimulatorArm64SelectedTest")
 }

@@ -49,6 +49,7 @@ class MutationPlugin : Plugin<Project> {
             extension.platforms, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
             extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
         ).forEach { it.finalizeValueOnRead() }
+        extension.testTasks.convention(emptyMap()).finalizeValueOnRead()
         extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
         extension.failOnSurvivors.convention(true)

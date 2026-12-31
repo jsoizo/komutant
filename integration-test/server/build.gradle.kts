@@ -18,3 +18,24 @@ dependencies {
 }
 
 tasks.test { useJUnitPlatform() }
+
+val generateIntegrationResource = tasks.register("generateIntegrationResource") {
+    val directory = layout.buildDirectory.dir("generated/integrationTest")
+    outputs.dir(directory)
+    doLast {
+        directory.get().file("suite.txt").asFile.writeText("integration")
+    }
+}
+
+testing.suites.register<JvmTestSuite>("integrationTest") {
+    useJUnit("4.13.2")
+    dependencies { implementation(project()) }
+    sources.resources.srcDir(generateIntegrationResource)
+    targets.configureEach {
+        testTask.configure { filter.includeTestsMatching("integration.server.RequestsIntegrationTest.checksDaysBoundary") }
+    }
+}
+
+providers.gradleProperty("integration.serverTestTask").orNull?.let { task ->
+    komutant { testTasks.put("jvm", task) }
+}
