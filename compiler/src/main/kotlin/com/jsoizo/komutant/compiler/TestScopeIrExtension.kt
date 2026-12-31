@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrExpressionBody
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -31,17 +32,19 @@ import org.jetbrains.kotlin.name.Name
 private val sourceOrigins = setOf("DEFINED", "LOCAL_FUNCTION", "LOCAL_FUNCTION_FOR_LAMBDA")
 
 /**
- * Wraps the functions of a test compilation so that the runtime knows which test class or file is running.
- * Every wrapped function records its owner as a Gradle test filter pattern, such as `sample.LimitsTest`,
- * `sample.Outer*Inner` or `sample.LimitsTestKt`.
+ * Wraps the functions of a test compilation so that the runtime knows which test classes or files are running.
+ * Every wrapped function records its owners as Gradle test filter patterns, such as `sample.LimitsTest`,
+ * `sample.Outer*Inner` or `sample.LimitsTestKt`. A function of a base class is also owned by the subclasses that
+ * inherit it, because a test runner calls it on behalf of the subclass.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class TestScopeIrExtension : IrGenerationExtension {
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
         val enter = runtimeFunction(pluginContext, "enterScope")
         val exit = runtimeFunction(pluginContext, "exitScope")
+        val subclasses = moduleSubclasses(moduleFragment)
         for (file in moduleFragment.files) {
-            file.acceptVoid(TestScopeVisitor(pluginContext, enter, exit, file, facadeOwner(file)))
+            file.acceptVoid(TestScopeVisitor(pluginContext, enter, exit, file, subclasses, facadeOwner(file)))
         }
     }
 
@@ -56,31 +59,75 @@ internal class TestScopeIrExtension : IrGenerationExtension {
     }
 }
 
+/** The named classes of the module that extend [key], directly or through other classes of the module. */
+private fun moduleSubclasses(moduleFragment: IrModuleFragment): Map<IrClass, List<IrClass>> {
+    val classes = buildList {
+        for (file in moduleFragment.files) {
+            file.acceptVoid(object : IrVisitorVoid() {
+                override fun visitElement(element: IrElement) {
+                    if (element is IrClass && element.isTestClass()) add(element)
+                    element.acceptChildrenVoid(this)
+                }
+            })
+        }
+    }
+    val declared = classes.toSet()
+    val subclasses = mutableMapOf<IrClass, MutableList<IrClass>>()
+    for (subclass in classes) {
+        val seen = mutableSetOf<IrClass>()
+        val supertypes = ArrayDeque(subclass.superTypes.mapNotNull { it.classOrNull?.owner })
+        while (supertypes.isNotEmpty()) {
+            val superclass = supertypes.removeFirst()
+            if (!seen.add(superclass)) continue
+            if (superclass in declared) subclasses.getOrPut(superclass, ::mutableListOf).add(subclass)
+            supertypes.addAll(superclass.superTypes.mapNotNull { it.classOrNull?.owner })
+        }
+    }
+    return subclasses
+}
+
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class TestScopeVisitor(
     private val pluginContext: IrPluginContext,
     private val enter: IrSimpleFunctionSymbol,
     private val exit: IrSimpleFunctionSymbol,
     private val file: IrFile,
+    private val subclasses: Map<IrClass, List<IrClass>>,
     private var owner: String?,
+    private var ownerClass: IrClass? = null,
+    private var member: IrSimpleFunction? = null,
     private var insideInline: Boolean = false,
 ) : IrVisitorVoid() {
     override fun visitElement(element: IrElement) {
         when (element) {
             is IrClass -> {
-                val outer = owner
-                if (!element.isCompanion) owner = classOwner(element, file) ?: owner
+                val outerOwner = owner
+                val outerClass = ownerClass
+                val outerMember = member
+                if (element.isTestClass()) {
+                    ownerClass = element
+                    owner = classOwner(element, file)
+                    member = null
+                }
                 element.acceptChildrenVoid(this)
-                owner = outer
+                owner = outerOwner
+                ownerClass = outerClass
+                member = outerMember
             }
             is IrFunction -> {
-                val outer = insideInline
+                val outerInline = insideInline
+                val outerMember = member
                 insideInline = insideInline || element.isInline
-                val scope = owner
                 val simple = element as? IrSimpleFunction
-                if (simple != null && scope != null && !insideInline && wraps(simple)) wrap(simple, scope)
+                val direct = simple != null && simple.parent === ownerClass
+                if (direct) member = simple
+                if (simple != null && !insideInline && wraps(simple)) {
+                    val owners = ownersOf(simple, direct)
+                    if (owners.isNotEmpty()) wrap(simple, owners)
+                }
                 element.acceptChildrenVoid(this)
-                insideInline = outer
+                insideInline = outerInline
+                member = outerMember
             }
             else -> element.acceptChildrenVoid(this)
         }
@@ -88,12 +135,30 @@ private class TestScopeVisitor(
 
     private fun wraps(function: IrSimpleFunction): Boolean =
         function.body != null &&
-        !function.isFakeOverride &&
-        !function.isTailrec &&
-        function.correspondingPropertySymbol == null &&
-        function.origin.name in sourceOrigins
+            !function.isFakeOverride &&
+            !function.isTailrec &&
+            function.correspondingPropertySymbol == null &&
+            function.origin.name in sourceOrigins
 
-    private fun wrap(function: IrSimpleFunction, owner: String) {
+    /**
+     * The classes that can run [function]. A test runner calls an inherited function on behalf of the subclass, and a
+     * constructor or initializer of a base class runs for every subclass.
+     */
+    private fun ownersOf(function: IrSimpleFunction, direct: Boolean): List<String> {
+        val declaring = owner ?: return emptyList()
+        val clazz = ownerClass ?: return listOf(declaring)
+        val inherited = subclasses[clazz].orEmpty()
+        val base = if (direct) function else member
+        return (listOf(declaring) + inherited.filter { base == null || !overrides(it, base) }.mapNotNull { classOwner(it, file) })
+            .distinct()
+    }
+
+    private fun overrides(subclass: IrClass, function: IrSimpleFunction): Boolean =
+        subclass.declarations.filterIsInstance<IrSimpleFunction>().any { candidate ->
+            !candidate.isFakeOverride && candidate.overriddenSymbols.any { it.owner === function }
+        }
+
+    private fun wrap(function: IrSimpleFunction, owners: List<String>) {
         val body = checkNotNull(function.body)
         val builder = DeclarationIrBuilder(pluginContext, function.symbol, function.startOffset, function.endOffset)
         val unit = pluginContext.irBuiltIns.unitType
@@ -105,11 +170,16 @@ private class TestScopeVisitor(
             }
         }
         function.body = builder.irBlockBody {
-            +irCall(enter).apply { arguments[0] = irString(owner) }
-            +irTry(unit, statements, emptyList(), irCall(exit).apply { arguments[0] = irString(owner) })
+            owners.forEach { owner -> +irCall(enter).apply { arguments[0] = irString(owner) } }
+            +irTry(unit, statements, emptyList(), builder.irBlock(resultType = unit) {
+                owners.forEach { owner -> +irCall(exit).apply { arguments[0] = irString(owner) } }
+            })
         }
     }
 }
+
+/** A class that a test runner can name: a class declared in a file or in another class, but not a local or anonymous one. */
+private fun IrClass.isTestClass(): Boolean = !isCompanion && fqNameWhenAvailable != null && (parent is IrClass || parent is IrFile)
 
 /** The pattern of the nearest named class, or null for local and anonymous classes. */
 private fun classOwner(clazz: IrClass, file: IrFile): String? {

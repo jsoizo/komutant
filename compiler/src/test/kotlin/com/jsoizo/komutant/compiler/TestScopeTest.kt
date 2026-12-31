@@ -1,13 +1,12 @@
 package com.jsoizo.komutant.compiler
 
 import java.nio.file.Files
-import kotlin.test.assertContains
+import kotlin.test.Test
 import kotlin.test.assertEquals
-import org.junit.jupiter.api.Test
 
 class TestScopeTest {
     @Test
-    fun recordsTheOwnerOfEverySourceFunction() {
+    fun recordsTheOwnersOfEverySourceFunction() {
         val directory = Files.createTempDirectory("test-scope").toFile()
         try {
             val lines = compileTestScope(
@@ -78,8 +77,23 @@ class TestScopeTest {
                         tailrec fun repeated(n: Int): Int = if (n <= 0) n else repeated(n - 1)
                     }
 
+                    open class BaseTest {
+                        open fun shared() = hit(21)
+                        fun lambda() = run { hit(22) }
+                    }
+                    class ChildTest : BaseTest()
+                    class OverridingTest : BaseTest() {
+                        override fun shared() = hit(23)
+                    }
+                    open class BaseShape { init { run { hit(24) } } }
+                    class ShapeChild : BaseShape()
+
                     val noScope = hit(16)
                     val accessorOutside = ScopeTest().accessor
+                    val inherited = ChildTest().shared()
+                    val inheritedLambda = ChildTest().lambda()
+                    val overridden = OverridingTest().shared()
+                    val inheritedInitializer = ShapeChild()
                     fun topLevel() = hit(1)
 
                     fun main() {
@@ -103,26 +117,34 @@ class TestScopeTest {
                     }
                 """.trimIndent(),
             )
+            val owners = lines.groupBy({ it.substringBefore('\t').toInt() }, { it.split('\t')[1] })
+                .mapValues { (_, owners) -> owners.toSet() }
 
             val facade = "com.example.probe.TopLevelTestKt"
             val scope = "com.example.probe.ScopeTest"
-            assertContains(lines, "1\t$facade\t")
-            assertContains(lines, "2\tcom.example.probe.NestedJvmTest*Inner\t")
-            assertContains(lines, "3\tcom.example.probe.CompanionTest\t")
-            assertContains(lines, "4\t\t")
-            assertContains(lines, "5\t$scope\t")
-            assertContains(lines, "6\t$scope\t")
-            assertContains(lines, "7\t$scope\t")
-            assertContains(lines, "8\t$scope\t")
-            assertContains(lines, "9\t$scope\t")
-            assertContains(lines, "10\t$scope\t")
-            assertContains(lines, "12\t$scope\t")
-            assertContains(lines, "13\tcom.example.probe.KotestTest\t")
-            assertContains(lines, "14\t$scope\t")
-            assertContains(lines, "15\t$scope\t")
-            assertContains(lines, "16\t\t")
-            assertContains(lines, "17\t$facade\t")
-            assertEquals(emptyList(), lines.filter { it.startsWith("17\t") && it != "17\t$facade\t" })
+            val fromMain = setOf(facade, scope)
+            assertEquals(setOf(facade), owners[1])
+            assertEquals(setOf(facade, "com.example.probe.NestedJvmTest*Inner"), owners[2])
+            assertEquals(setOf(facade, "com.example.probe.CompanionTest"), owners[3])
+            assertEquals(setOf(""), owners[4])
+            assertEquals(fromMain, owners[5])
+            assertEquals(fromMain, owners[6])
+            assertEquals(fromMain, owners[7])
+            assertEquals(fromMain, owners[8])
+            assertEquals(fromMain, owners[9])
+            assertEquals(fromMain, owners[10])
+            assertEquals(fromMain, owners[12])
+            assertEquals(setOf(facade, "com.example.probe.KotestTest"), owners[13])
+            assertEquals(fromMain, owners[14])
+            assertEquals(fromMain, owners[15])
+            assertEquals(setOf(""), owners[16])
+            assertEquals(setOf(facade), owners[17])
+            // An inherited function runs on behalf of the subclass, an overridden one does not.
+            assertEquals(setOf("com.example.probe.BaseTest", "com.example.probe.ChildTest"), owners[21])
+            assertEquals(setOf("com.example.probe.BaseTest", "com.example.probe.ChildTest", "com.example.probe.OverridingTest"), owners[22])
+            assertEquals(setOf("com.example.probe.OverridingTest"), owners[23])
+            assertEquals(setOf("com.example.probe.BaseShape", "com.example.probe.ShapeChild"), owners[24])
+            assertEquals(setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24), owners.keys)
         } finally {
             directory.deleteRecursively()
         }
