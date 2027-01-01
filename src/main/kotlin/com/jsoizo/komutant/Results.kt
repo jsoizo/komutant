@@ -166,6 +166,12 @@ internal sealed interface TargetPlan : TargetOutcome {
 private fun MutationManifest.mutationsIn(changedFiles: Set<String>?): Map<Int, Mutation> =
     mutations.associateTo(sortedMapOf()) { it.id to it.mutation }.filterValues { changedFiles == null || it.file in changedFiles }
 
+internal fun TargetPlan.Executable.mutantsByFile(): Map<String, Int> =
+    mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
+        .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file }).toMap()
+
+internal val TargetPlan.Executable.noCoverageCount: Int get() = mutations.size - mutationsToRun.size
+
 internal sealed interface TargetResult : TargetOutcome {
     data class ManifestLoaded(
         override val baseline: BaselineResult,

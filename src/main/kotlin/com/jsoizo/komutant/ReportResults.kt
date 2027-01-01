@@ -7,8 +7,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import java.util.Locale
-import kotlin.math.roundToInt
 
 internal enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
 
@@ -147,94 +145,3 @@ private fun MutantOutcome.log(): String? = when (this) {
     is MutantOutcome.Timeout -> log
     is MutantOutcome.Error -> log
 }
-
-internal fun MutantOutcome.reasonText(): String? =
-    reasons().takeIf { it.isNotEmpty() }?.joinToString("; ") { it.describe() }
-
-internal fun Reason.describe(): String = when (this) {
-    Reason.BaselineDidNotPass -> "baseline did not pass"
-    is Reason.BaselineTestsFailed -> "baseline tests failed"
-    Reason.HitsMissingFromManifest -> "baseline recorded hit IDs absent from manifest"
-    Reason.MutantListChangedDuringBaseline -> "mutant list changed during the baseline"
-    Reason.MutantListChangedAfterBaseline -> "mutant list changed after the baseline"
-    Reason.NoExecutedTests -> "test result XML is missing or has no executed tests"
-    Reason.TestInventoryChanged -> "test inventory differs from baseline"
-    Reason.TestTaskFailed -> "test task failed without reporting a failed test"
-    is Reason.GradleFailed -> "Gradle exited with $exitCode, XML reported $failedTests failures"
-    is Reason.RunUnreadable -> message
-    is Reason.TimedOut -> "Gradle exceeded ${seconds}s"
-    is Reason.UnexpectedHits -> "expected hit for $expected, found ${hits.sorted()}"
-}
-
-internal fun TargetOutcome.headline(name: String): String = when (this) {
-    is TargetOutcome.ManifestUnavailable -> "$name: $summary $cause"
-    is TargetOutcome.ManifestLoaded -> with(baseline.toReport()) {
-        "$name baseline: $status" + reason?.let { " ($it)" }.orEmpty()
-    }
-}
-
-internal fun TargetPlan.Executable.describe(name: String): List<String> {
-    val total = mutationsToRun.size
-    val mutantLabel = if (total == 1) "mutant" else "mutants"
-    val rows = mutantsByFile()
-        .map { (file, count) -> Triple("$count", "(${(count * 100.0 / total).roundToInt()}%)", file) }
-    val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
-    val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
-    return listOf("$name: $total $mutantLabel to run, $noCoverageCount not reached by the baseline") +
-        rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" } +
-        describeSlowestTests(name, testTimes)
-}
-
-internal fun TargetPlan.Executable.mutantsByFile(): Map<String, Int> =
-    mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
-        .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file }).toMap()
-
-internal val TargetPlan.Executable.noCoverageCount: Int get() = mutations.size - mutationsToRun.size
-
-internal fun List<TestTime>.slowestFirst(): List<TestTime> =
-    sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test))
-
-private fun describeSlowestTests(name: String, times: List<TestTime>): List<String> {
-    if (times.isEmpty()) return listOf("$name: test times are not available")
-    val rows = times.slowestFirst().take(10)
-        .map { "%.3fs".format(Locale.ROOT, it.milliseconds / 1000.0) to it.test }
-    val timeWidth = rows.maxOf { (time) -> time.length }
-    return listOf("$name: slowest tests in the baseline") + rows.map { (time, test) -> "  ${time.padStart(timeWidth)}  $test" }
-}
-
-internal fun TargetOutcome.warnings(name: String): List<String> = when (this) {
-    is TargetOutcome.ManifestUnavailable -> emptyList()
-    is TargetPlan.ManifestLoaded -> listOfNotNull(skippedSourcesWarning(name))
-    is TargetResult.ManifestLoaded -> listOfNotNull(
-        finalBaseline?.takeIf { unreliable }?.toReport()?.let {
-            "$name did not pass its final run without a mutation (${it.reason}), so KILLED and TIMEOUT results can be wrong. " +
-                "A test may have left files or other state behind. See ${it.log}."
-        },
-        skippedSourcesWarning(name),
-    )
-}
-
-private fun TargetOutcome.ManifestLoaded.skippedSourcesWarning(name: String): String? =
-    "$name skipped sources outside the module directory: ${skippedSources.joinToString(", ")}".takeIf { skippedSources.isNotEmpty() }
-
-internal fun Collection<TargetOutcome>.unmatchedIncludesWarning(): String? =
-    map { target ->
-        when (target) {
-            is TargetOutcome.ManifestUnavailable -> emptySet()
-            is TargetOutcome.ManifestLoaded -> target.unmatchedIncludes.toSet()
-        }
-    }.reduceOrNull(Set<String>::intersect)?.takeIf { it.isNotEmpty() }
-        ?.let { "No source file matches these include patterns: ${it.joinToString(", ")}" }
-
-internal fun SourceDiff.summary(targets: Collection<TargetOutcome>, complete: Boolean = true): String {
-    val range = "since $mergeBase, the merge base with $base"
-    return when {
-        files.isEmpty() -> "No mutants were selected because no Kotlin source file of this module was added or modified $range."
-        complete && targets.all { it is TargetOutcome.ManifestLoaded && !it.hasMutants } ->
-            "No mutants were selected because the Kotlin source files added or modified $range have no mutants to run."
-        else -> "Selected only the mutants in Kotlin source files added or modified $range."
-    }
-}
-
-internal fun Throwable.reportMessage(): String =
-    message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName.ifEmpty { javaClass.name }

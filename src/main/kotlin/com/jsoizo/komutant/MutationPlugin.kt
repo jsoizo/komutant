@@ -8,7 +8,6 @@ import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import java.io.File
-import java.nio.file.Files
 import java.util.Properties
 
 private val compilerPublication by lazy {
@@ -90,14 +89,7 @@ public class MutationPlugin : Plugin<Project> {
         val options = runOptions(project, extension)
         val results = runTargets(
             project, extension, options, output, MutationRunner::run,
-            describe = { target, result ->
-                when (result) {
-                    is TargetOutcome.ManifestUnavailable -> result.describe(target, output)
-                    is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, outcome) ->
-                        "$target ${mutation.file}:${mutation.line}:${mutation.column} ${outcome.status}"
-                    }
-                }
-            },
+            describe = { target, result -> result.consoleLines(target, output) },
             save = { targets, requestedTargets, filters, diff ->
                 MutationReport.write(output, project.projectDir, targets, requestedTargets, filters, diff)
             },
@@ -114,20 +106,13 @@ public class MutationPlugin : Plugin<Project> {
 
     private fun planMutations(project: Project, extension: MutationExtension) {
         val output = mutationOutput(project)
+        rejectSymbolicLink(output.toPath(), "plan")
         val logs = output.resolve(MutationPlan.LOG_DIRECTORY)
-        if (Files.isSymbolicLink(logs.toPath())) {
-            throw GradleException("Cannot write plan logs through a symbolic link: $logs")
-        }
+        rejectSymbolicLink(logs.toPath(), "plan logs")
         MutationPlan.delete(output)
         val plans = runTargets(
             project, extension, runOptions(project, extension), logs, MutationRunner::plan,
-            describe = { target, plan ->
-                when (plan) {
-                    is TargetOutcome.ManifestUnavailable -> plan.describe(target, logs)
-                    is TargetPlan.BaselineFailed -> plan.describeBaseline(target, logs)
-                    is TargetPlan.Executable -> plan.describe(target)
-                }
-            },
+            describe = { target, plan -> plan.consoleLines(target, logs) },
             save = { targets, requestedTargets, _, diff ->
                 MutationPlan.write(output, targets, requestedTargets, diff)
             },
@@ -136,24 +121,6 @@ public class MutationPlugin : Plugin<Project> {
     }
 
     private fun mutationOutput(project: Project): File = project.layout.buildDirectory.dir(OUTPUT_DIRECTORY).get().asFile
-
-    private fun TargetOutcome.ManifestUnavailable.describe(target: String, logs: File): List<String> =
-        listOf(headline(target)) + buildErrors + "Build log: ${logs.resolve(log)}"
-
-    private fun TargetOutcome.ManifestLoaded.describeBaseline(target: String, logs: File): List<String> {
-        val baseline = baseline
-        if (baseline is BaselineResult.Passed) return listOf(headline(target))
-        val log = logs.resolve(baseline.log)
-        val errors = when (baseline) {
-            is BaselineResult.Timeout -> emptyList()
-            is BaselineResult.Error -> when (baseline.reason) {
-                is Reason.GradleFailed, Reason.TestTaskFailed -> buildErrors(log)
-                is Reason.BaselineTestsFailed, Reason.HitsMissingFromManifest, Reason.MutantListChangedDuringBaseline,
-                Reason.NoExecutedTests, is Reason.RunUnreadable -> emptyList()
-            }
-        }
-        return listOf(headline(target)) + errors + "Baseline log: $log"
-    }
 
     private fun <T : TargetOutcome> runTargets(
         project: Project,

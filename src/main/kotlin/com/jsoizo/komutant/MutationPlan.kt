@@ -9,10 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 internal object MutationPlan {
     const val LOG_DIRECTORY = "plan"
@@ -20,6 +17,7 @@ internal object MutationPlan {
     private val json = Json { prettyPrint = true }
 
     fun delete(output: File) {
+        rejectSymbolicLink(output.toPath(), "plan")
         Files.deleteIfExists(output.toPath().resolve(FILE_NAME))
     }
 
@@ -31,19 +29,7 @@ internal object MutationPlan {
             diff = diff?.let { ReportDiff(it.base, it.mergeBase) },
             targets = targets.mapValues { (_, target) -> target.toPlan() },
         )
-        val directory = Files.createDirectories(output.toPath())
-        val file = directory.resolve(FILE_NAME)
-        val temporary = Files.createTempFile(directory, "plan-", ".tmp")
-        try {
-            Files.writeString(temporary, json.encodeToString(plan) + "\n")
-            try {
-                Files.move(temporary, file, ATOMIC_MOVE, REPLACE_EXISTING)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary, file, REPLACE_EXISTING)
-            }
-        } finally {
-            Files.deleteIfExists(temporary)
-        }
+        writeReportFile(output.resolve(FILE_NAME), json.encodeToString(plan) + "\n")
     }
 
     private fun TargetPlan.toPlan(): PlanTarget = when (this) {

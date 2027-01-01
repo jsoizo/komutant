@@ -33,7 +33,7 @@ public interface MutationExtension {
     public val excludedFiles: SetProperty<String>
 
     /**
-     * Tests that `testMutant` does not run, for example because they are slow. Other test tasks still run them.
+     * Tests that `testMutant` and `planMutant` do not run, for example because they are slow. Other test tasks still run them.
      * Uses the patterns of Gradle's test filter, such as `com.example.SlowTest` or `*.SlowTest.readsLargeFile`.
      * Kotlin/Native does not match a class name without its package or `*.`.
      */

@@ -173,7 +173,7 @@ Run in PowerShell:
 .\gradlew.bat testMutant '-Pkomutant.targets=mingwX64'
 ```
 
-For `mingwX64`, the paths of `TEMP`, `TMP`, and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After changing `TEMP` or `TMP`, run `.\gradlew.bat --stop` because on Windows mutation workers use a Gradle daemon even with `org.gradle.daemon=false`, so running daemons keep the old path.
+For `mingwX64`, the paths of `TEMP`, `TMP`, and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After changing `TEMP` or `TMP`, run `.\gradlew.bat --stop` because on Windows mutation workers use a Gradle daemon even with `org.gradle.daemon=false`, so running daemons keep the old path. Avoid holding `report.html`, `report.json`, or `plan.json` open in a program that locks the file during a run, or the next report write can fail.
 
 ### Apple simulators
 
@@ -276,7 +276,7 @@ komutant {
 | `ERROR` | Baseline failed, Gradle failed outside tests, the mutant list changed, or run data was invalid. See `build/komutant/<target>/`. |
 | `ABSENT` | Not present in this target's manifest (`report.html` only). |
 
-The task fails if either baseline fails or any mutant ends in `ERROR`. See [docs/mutations.md](docs/mutations.md#how-mutants-are-tested) for execution flow and [status precedence](docs/mutations.md#status).
+The task fails if the preparation build or manifest fails, either baseline fails, any mutant ends in `ERROR`, or a mutant survives while `failOnSurvivors` is enabled. See [docs/mutations.md](docs/mutations.md#how-mutants-are-tested) for execution flow and [status precedence](docs/mutations.md#status).
 
 ## Samples
 

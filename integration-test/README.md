@@ -4,7 +4,7 @@ Run `./gradlew checkGradleIntegration` from the repository root. The task publis
 
 See [`gradle/check-integration.gradle.kts`](../gradle/check-integration.gradle.kts) for the covered scenarios.
 
-Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/komutant/` directory.
+Find child Gradle logs in `integration-test/build/` and the latest reports, plan, and worker logs in the module's `build/komutant/` directory.
 
 ## Apple Silicon scenario
 
