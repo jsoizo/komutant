@@ -59,6 +59,9 @@ internal sealed interface RunMode {
     ) : Tests
 }
 
+@Serializable
+internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterReachingMutant: Int)
+
 internal enum class BaselineRecording {
     TEST_TIMES,
     TEST_HITS,

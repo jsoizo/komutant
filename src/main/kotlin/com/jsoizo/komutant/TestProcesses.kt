@@ -1,6 +1,7 @@
 package com.jsoizo.komutant
 
 import org.gradle.api.logging.Logging
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.io.File
 import java.io.IOException
 import java.nio.file.Path
@@ -18,6 +19,16 @@ internal enum class TestProcessCleanup {
         WINDOWS_JOB -> WindowsTestJob.create().use { job -> build(job.name(), job::close) }
     }
 }
+
+internal fun KotlinNativeTest.startInWindowsJob(windowsJob: String) {
+    doFirst {
+        environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
+        args = WindowsTestJob.launcherArguments(windowsJob) + args
+        executable(File(WindowsTestJob.javaExecutable()))
+    }
+}
+
+internal fun stopWindowsJob(windowsJob: String): Unit = WindowsTestJob.stop(windowsJob)
 
 internal fun stopTestProcesses(hits: Path) {
     // A Gradle daemon can exit while its test process is still running.

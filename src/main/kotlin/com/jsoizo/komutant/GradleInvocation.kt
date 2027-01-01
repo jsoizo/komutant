@@ -4,12 +4,6 @@ import org.gradle.api.Project
 import org.gradle.util.internal.NameMatcher
 import java.io.File
 
-internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
-internal const val HITS_ENV = "KOMUTANT_HITS"
-internal const val TEST_HITS_ENV = "KOMUTANT_TEST_HITS"
-
-internal val mutationEnvironmentKeys = setOf(ACTIVE_ID_ENV, HITS_ENV, TEST_HITS_ENV)
-
 internal class GradleInvocation(
     private val gradleHome: File,
     project: Project,

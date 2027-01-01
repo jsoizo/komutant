@@ -19,11 +19,6 @@ import java.nio.file.Path
 
 private const val NO_MUTANT = 0
 
-internal class MutationEnvironment(val activeId: Int, val hits: Path, val testHits: Path?) {
-    val host = mapOf(ACTIVE_ID_ENV to activeId.toString(), HITS_ENV to hits.toString()) +
-        testHits?.let { mapOf(TEST_HITS_ENV to it.toString()) }.orEmpty()
-}
-
 internal fun AbstractTestTask.configureMutationTest(
     files: InvocationFiles,
     settings: WorkerSettings,
@@ -90,18 +85,12 @@ private fun KotlinNativeTest.configureNativeMutationTest(
     failFast: Boolean,
     failureRecorder: TestRunFailureRecorder,
 ) {
-    if (windowsJob != null) {
-        doFirst {
-            environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
-            args = WindowsTestJob.launcherArguments(windowsJob) + args
-            executable(File(WindowsTestJob.javaExecutable()))
-        }
-    }
+    if (windowsJob != null) startInWindowsJob(windowsJob)
     // simctl passes only variables with this prefix to the tests, without the prefix
     val launcherSettings = if (simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
     launcherSettings.forEach { (key, value) -> environment(key, value) }
     configureExternalMutationTest(launcherSettings, failFast, failureRecorder, { environment }) {
-        if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)
+        if (windowsJob != null) stopWindowsJob(windowsJob) else stopTestProcesses(hits)
     }
 }
 

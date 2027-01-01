@@ -19,6 +19,8 @@ import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
+internal const val BUILD_TASK = "buildMutationTests"
+
 internal fun configureWorker(project: Project, worker: WorkerInvocation) {
     val buildRoot = project.layout.buildDirectory.get().asFile
     val work = buildRoot.resolve(OUTPUT_DIRECTORY).resolve("work")

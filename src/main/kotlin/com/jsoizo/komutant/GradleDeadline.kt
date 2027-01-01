@@ -1,15 +1,11 @@
 package com.jsoizo.komutant
 
-import kotlinx.serialization.Serializable
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
-
-@Serializable
-internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterReachingMutant: Int)
 
 internal sealed interface GradleDeadline {
     data object None : GradleDeadline
