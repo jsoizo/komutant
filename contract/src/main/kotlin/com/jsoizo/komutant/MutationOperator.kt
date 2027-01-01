@@ -49,4 +49,9 @@ public enum class MutationOperator {
 
     /** The name in the reports and in `docs/mutations.md`. */
     public val id: String get() = name.lowercase().replace('_', '-')
+
+    public companion object {
+        /** Returns the mutation operator with this [MutationOperator.id], or null if there is none. */
+        public fun fromId(id: String): MutationOperator? = entries.find { it.id == id }
+    }
 }

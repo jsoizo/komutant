@@ -1,22 +1,9 @@
 package com.jsoizo.komutant
 
-import kotlinx.serialization.json.Json
 import org.gradle.api.Project
 import org.gradle.util.internal.NameMatcher
 import java.io.File
 
-internal const val WORKER_PROPERTY = "komutant.worker"
-internal const val FILTERS_PROPERTY = "komutant.filters"
-internal const val CREATE_HOST_TEST_PROPERTY = "komutant.createAndroidHostTest"
-internal const val TARGET_PROPERTY = "komutant.target"
-internal const val TEST_TASK_PROPERTY = "komutant.testTask"
-internal const val RECORD_TIMES_PROPERTY = "komutant.recordTimes"
-internal const val RECORD_TEST_HITS_PROPERTY = "komutant.recordTestHits"
-internal const val SELECTED_TEST_RUN_PROPERTY = "komutant.selectedTestRun"
-internal const val FAIL_FAST_PROPERTY = "komutant.failFast"
-internal const val ACTIVE_ID_PROPERTY = "komutant.activeId"
-internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
-internal const val WINDOWS_JOB_PROPERTY = "komutant.windowsJob"
 internal const val ACTIVE_ID_ENV = "KOMUTANT_ID"
 internal const val HITS_ENV = "KOMUTANT_HITS"
 internal const val TEST_HITS_ENV = "KOMUTANT_TEST_HITS"
@@ -27,7 +14,8 @@ internal class GradleInvocation(
     private val gradleHome: File,
     project: Project,
     output: File,
-    filters: MutationFilters,
+    private val filters: MutationFilters,
+    private val selectRelevantTests: Boolean,
     private val daemonEnabled: Boolean,
     private val windows: Boolean = HostOs.current == HostOs.WINDOWS,
 ) {
@@ -55,8 +43,6 @@ internal class GradleInvocation(
             .forEach { (key, value) -> add("-P$key=$value") }
         start.systemPropertiesArgs.forEach { (key, value) -> add("-D$key=$value") }
         add("-Dorg.gradle.logging.level=${start.logLevel.name.lowercase()}")
-        add("-P$WORKER_PROPERTY=$workerPath")
-        add("-P$FILTERS_PROPERTY=${Json.encodeToString(filters)}")
         if (start.isOffline) add("--offline")
         start.initScripts.forEach { addAll(listOf("--init-script", it.absolutePath)) }
         start.includedBuilds.forEach { addAll(listOf("--include-build", it.absolutePath)) }
@@ -67,18 +53,18 @@ internal class GradleInvocation(
         val exclusions = excludedTasks.filterNot { task ->
             task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
         }
-        val buildArguments = arguments +
-            listOf("-P$TARGET_PROPERTY=${target.name}", "-P$TEST_TASK_PROPERTY=${target.testTask}") + target.workerArguments +
-            exclusions.flatMap { listOf("--exclude-task", it) }
-        // A command line for gradle.bat would lose the quotes of the filters JSON
+        val buildArguments = arguments + target.workerArguments + exclusions.flatMap { listOf("--exclude-task", it) }
+        val settings = WorkerSettings(workerPath, target, filters, selectRelevantTests)
+        // gradle.bat would lose the quotes in the user's properties, and only a Tooling API build can use a Windows job
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
-            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, target.testProcessCleanup)
+            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, target.testProcessCleanup, settings)
         } else {
             GradleCommand.Cli(
                 listOf(
                     gradleHome.resolve("bin/gradle").absolutePath, "-p", rootDir.absolutePath,
                     "--gradle-user-home", userHome.absolutePath,
                 ) + buildArguments,
+                settings,
             )
         }
     }
@@ -98,12 +84,15 @@ private fun Project.resolveTaskPath(path: String): String {
 }
 
 internal sealed interface GradleCommand {
-    data class Cli(val command: List<String>) : GradleCommand
+    val settings: WorkerSettings
+
+    data class Cli(val command: List<String>, override val settings: WorkerSettings) : GradleCommand
     data class Tooling(
         val gradleHome: File,
         val userHome: File,
         val rootDir: File,
         val arguments: List<String>,
         val testProcessCleanup: TestProcessCleanup,
+        override val settings: WorkerSettings,
     ) : GradleCommand
 }

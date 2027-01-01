@@ -53,17 +53,18 @@ public class MutationPlugin : Plugin<Project> {
         extension.selectRelevantTests.convention(false)
         extension.failOnSurvivors.convention(true)
         extension.baselineTimeoutSeconds.convention(900)
-        if (project.findProperty(WORKER_PROPERTY) == project.path && project.hasProperty(CREATE_HOST_TEST_PROPERTY)) {
-            configureAndroidHostTests(project)
+        val worker = workerInvocation(project)
+        if (worker != null && worker.mutates(project)) {
+            val target = worker.configuration.settings.target
+            if (target is MutationTarget.Android && target.createHostTest) configureAndroidHostTests(project)
         }
         for (kotlinPlugin in listOf(KOTLIN_MULTIPLATFORM_PLUGIN, "org.jetbrains.kotlin.jvm")) {
-            project.pluginManager.withPlugin(kotlinPlugin) { registerTasks(project, extension) }
+            project.pluginManager.withPlugin(kotlinPlugin) { registerTasks(project, extension, worker) }
         }
     }
 
-    private fun registerTasks(project: Project, extension: MutationExtension) {
-        val worker = project.findProperty(WORKER_PROPERTY)
-        if (worker == project.path) project.afterEvaluate { configureWorker(project) }
+    private fun registerTasks(project: Project, extension: MutationExtension, worker: WorkerInvocation?) {
+        if (worker != null && worker.mutates(project)) project.afterEvaluate { configureWorker(project, worker) }
         val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
             it.maxParallelUsages.set(1)
         }
@@ -187,6 +188,7 @@ public class MutationPlugin : Plugin<Project> {
             project = project,
             output = output,
             filters = filters,
+            selectRelevantTests = options.selectRelevantTests,
             daemonEnabled = daemon == null || daemon.toBoolean(),
         )
         val outcomes = options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
@@ -196,7 +198,6 @@ public class MutationPlugin : Plugin<Project> {
                 project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
                 options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
                 diff?.files,
-                selectRelevantTests = options.selectRelevantTests,
             )
             val outcome = evaluate(runner)
             describe(target, outcome).forEach { project.logger.lifecycle(it) }
