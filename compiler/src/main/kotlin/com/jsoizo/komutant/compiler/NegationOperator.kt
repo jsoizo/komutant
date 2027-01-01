@@ -1,7 +1,6 @@
 package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
-import org.jetbrains.kotlin.ir.builders.irNotEquals
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -25,7 +24,7 @@ private fun MutationContext.negationMutant(expression: IrExpression): Mutant? {
     }
     if (negation == null || isConditionOrOperand(expression) || isNegated(expression)) return null
     if (breaksSmartCast(expression, true) || breaksSmartCast(expression, false)) return null
-    return Mutant(negation.mutatorName, range, negation.replacement) { current -> ir.irNotEquals(current, select()) }
+    return Mutant(negation.mutatorName, range, negation.replacement, Rewrite.Negate(expression))
 }
 
 private fun MutationContext.isConditionOrOperand(expression: IrExpression): Boolean {

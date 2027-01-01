@@ -1,9 +1,5 @@
 package com.jsoizo.komutant.compiler
 
-import org.jetbrains.kotlin.ir.builders.irCall
-import org.jetbrains.kotlin.ir.builders.irFalse
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
-import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 
 /** Returns null for the `||` of `1, 2 ->` and the `&&` of a guard, which are not in the source. */
@@ -24,12 +20,3 @@ internal fun MutationContext.conditionRange(condition: IrExpression): SourceRang
     val isWritten = findLogicalToken(operator, left, right) != null
     return if (isWritten) source.rangeOf(condition) else SourceRange(left.start, right.end)
 }
-
-internal fun MutationBuilder.and(left: IrExpression, right: IrExpression): IrExpression =
-    ir.irIfThenElse(ir.context.irBuiltIns.booleanType, left, right, ir.irFalse())
-
-internal fun MutationBuilder.or(left: IrExpression, right: IrExpression): IrExpression =
-    ir.irIfThenElse(ir.context.irBuiltIns.booleanType, left, ir.irTrue(), right)
-
-internal fun MutationBuilder.not(operand: IrExpression): IrExpression =
-    ir.irCall(ir.context.irBuiltIns.booleanNotSymbol).apply { arguments[0] = operand }

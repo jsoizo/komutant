@@ -29,7 +29,5 @@ private fun MutationContext.conditionMutant(condition: IrExpression, fixed: Bool
     if (!canBeFixed || isUnchanged || breaksSmartCast(condition, fixed)) return null
 
     val range = conditionRange(condition) ?: return null
-    return Mutant(MutatorName.ConditionalExpression, range, fixed.toString()) { current ->
-        if (fixed) or(current, select()) else and(current, not(select()))
-    }
+    return Mutant(MutatorName.ConditionalExpression, range, fixed.toString(), Rewrite.FixCondition(condition, fixed))
 }

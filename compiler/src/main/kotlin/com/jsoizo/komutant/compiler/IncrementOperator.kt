@@ -43,11 +43,7 @@ private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
         val ranges = assignment.mapNotNull(source::rangeOf).ifEmpty { return null }
         val range = SourceRange(ranges.minOf { it.start }, ranges.maxOf { it.end })
         val replacement = source.replaceToken(range, searchedRange(range), change.token, change.changedToken) ?: return null
-        return Mutant(mutatorName, range, replacement) { current ->
-            // By this origin, the JVM backend expects the operation as a direct child and casts it to IrCall
-            assignment.forEach { it.assignmentOrigin = null }
-            callInstead(call, changedFunction, current)
-        }
+        return Mutant(mutatorName, range, replacement, Rewrite.ChangeCall(call, changedFunction, assignment = assignment))
     }
     return mutant(MutatorName.UpdateOperator, prefixChanges) { it.copy(end = it.start + 2) }
         ?: mutant(MutatorName.UpdateOperator, postfixChanges) { it.copy(start = it.end - 2) }
@@ -59,7 +55,7 @@ private fun MutationContext.assignmentAround(call: IrCall): List<IrElement> =
         .takeWhile { it.assignmentOrigin == call.origin || it.coercedToUnit() != null }
         .toList()
 
-private var IrElement.assignmentOrigin: IrStatementOrigin?
+internal var IrElement.assignmentOrigin: IrStatementOrigin?
     get() = when (this) {
         is IrContainerExpression -> origin
         is IrSetValue -> origin

@@ -26,7 +26,7 @@ private fun MutationContext.binaryMutant(call: IrCall): Mutant? {
     val changedFunction = counterpartOf(call, change.changedFunction) ?: return null
     val range = source.rangeOf(call) ?: return null
     val replacement = source.replaceToken(range, betweenOperands(call), change.token, change.changedToken) ?: return null
-    return Mutant(MutatorName.ArithmeticOperator, range, replacement) { current -> callInstead(call, changedFunction, current) }
+    return Mutant(MutatorName.ArithmeticOperator, range, replacement, Rewrite.ChangeCall(call, changedFunction))
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -44,7 +44,6 @@ private fun MutationContext.unaryMinusMutant(call: IrCall): Mutant? {
 
     val range = source.rangeOf(call) ?: return null
     val replacement = source.replaceToken(range, SourceRange(range.start, range.start + 1), "-", "") ?: return null
-    return Mutant(MutatorName.ArithmeticOperator, range, replacement.trimStart()) { current ->
-        if (widening != null) callInstead(call, widening, current) else useInstead(call, index, current)
-    }
+    val rewrite = if (widening != null) Rewrite.ChangeCall(call, widening) else Rewrite.UseArgument(call, index)
+    return Mutant(MutatorName.ArithmeticOperator, range, replacement.trimStart(), rewrite)
 }

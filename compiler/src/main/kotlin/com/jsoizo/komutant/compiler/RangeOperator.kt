@@ -42,9 +42,7 @@ private fun MutationContext.rangeMutant(call: IrCall): Mutant? {
     } else {
         replaced
     }
-    return Mutant(MutatorName.RangeOperator, range, replacement) { current ->
-        callInstead(call, changedFunction, current)
-    }
+    return Mutant(MutatorName.RangeOperator, range, replacement, Rewrite.ChangeCall(call, changedFunction))
 }
 
 /**
