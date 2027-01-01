@@ -65,16 +65,9 @@ internal fun runToolingBuild(
             })
         started = true
 
-        val timedOut = try {
+        val timedOut = cancelOnInterruption(::cancelBuild) {
             if (deadline == null) finished.get()
             awaitGradleTimeout(deadline, hits, onTimeout = ::cancelBuild) { finished.isDoneWithin(it) }
-        } catch (interrupted: InterruptedException) {
-            try {
-                cancelBuild()
-            } catch (error: Exception) {
-                interrupted.addSuppressed(error)
-            }
-            throw interrupted
         }
         if (timedOut != null) return timedOut
         val exitCode = when (val failure = finished.get()) {

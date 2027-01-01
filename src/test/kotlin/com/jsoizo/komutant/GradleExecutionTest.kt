@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class GradleExecutionTest {
@@ -52,6 +53,17 @@ class GradleExecutionTest {
         }
 
         assertNull(timedOut)
+    }
+
+    @Test
+    fun reportsTheInterruptionEvenIfCancellingTheBuildFails() {
+        val interruption = InterruptedException()
+        val failure = IllegalStateException("Could not list the processes")
+
+        val thrown = assertFailsWith<InterruptedException> { cancelOnInterruption({ throw failure }) { throw interruption } }
+
+        assertSame(interruption, thrown)
+        assertEquals(listOf<Throwable>(failure), thrown.suppressedExceptions)
     }
 
     @Test

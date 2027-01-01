@@ -142,6 +142,23 @@ class GradleInvocationTest {
     }
 
     @Test
+    fun selectsTheWindowsJobCleanupOnlyForNativeWindowsTargets() {
+        val root = ProjectBuilder.builder().build()
+        val invocation = GradleInvocation(
+            File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), daemonEnabled = true, windows = true,
+        )
+        val targets = listOf(
+            MutationTarget.Jvm("desktop", "desktopTest"),
+            MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest"),
+        )
+
+        assertEquals(
+            listOf(TestProcessCleanup.HITS_PATH, TestProcessCleanup.WINDOWS_JOB),
+            targets.map { assertIs<GradleCommand.Tooling>(invocation.commandFor(it)).testProcessCleanup },
+        )
+    }
+
+    @Test
     fun disablesBothWebKlibIncrementalCompilationModes() {
         val project = ProjectBuilder.builder().build()
         val properties = listOf("kotlin.incremental.js", "kotlin.incremental.js.klib")

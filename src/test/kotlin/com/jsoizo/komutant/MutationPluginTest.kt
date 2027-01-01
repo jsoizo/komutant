@@ -88,7 +88,7 @@ class MutationPluginTest {
                 nodejs()
             }
         }
-        val expected = if (runsOnWindows) emptyList() else listOf(
+        val expected = if (HostOs.current == HostOs.WINDOWS) emptyList() else listOf(
             MutationPlatform.WASM_JS to "webNodeTest",
             MutationPlatform.JS to "scriptsNodeTest",
         )
@@ -115,7 +115,7 @@ class MutationPluginTest {
             wasmWasi("nodeGuest") { nodejs() }
         }
         val registeredTasks = project.tasks.names.toSet()
-        val expected = if (runsOnWindows) emptyList() else listOf(
+        val expected = if (HostOs.current == HostOs.WINDOWS) emptyList() else listOf(
             MutationPlatform.WASM_WASI to "guestWasmtimeTest",
         )
 

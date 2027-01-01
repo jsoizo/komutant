@@ -29,7 +29,7 @@ internal class GradleInvocation(
     output: File,
     filters: MutationFilters,
     private val daemonEnabled: Boolean,
-    private val windows: Boolean = runsOnWindows,
+    private val windows: Boolean = HostOs.current == HostOs.WINDOWS,
 ) {
     private val rootDir = project.rootDir
     private val workerPath = project.path
@@ -72,8 +72,7 @@ internal class GradleInvocation(
             exclusions.flatMap { listOf("--exclude-task", it) }
         // A command line for gradle.bat would lose the quotes of the filters JSON
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
-            val windowsNative = target.platform == MutationPlatform.MINGW_X64
-            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, windowsNative)
+            GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, target.testProcessCleanup)
         } else {
             GradleCommand.Cli(
                 listOf(
@@ -105,6 +104,6 @@ internal sealed interface GradleCommand {
         val userHome: File,
         val rootDir: File,
         val arguments: List<String>,
-        val windowsNative: Boolean = false,
+        val testProcessCleanup: TestProcessCleanup,
     ) : GradleCommand
 }

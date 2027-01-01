@@ -1,6 +1,5 @@
 package com.jsoizo.komutant
 
-import org.gradle.api.GradleException
 import org.gradle.api.logging.Logging
 import java.io.File
 import java.io.IOException
@@ -38,14 +37,8 @@ internal fun <T> runGradle(
                 builder.environment().keys.removeAll(mutationEnvironmentKeys)
                 awaitExit(builder.start(), hits, log, deadline)
             }
-            is GradleCommand.Tooling -> {
-                val job = if (command.windowsNative && deadline != null) WindowsTestJob.create() else null
-                job.use {
-                    val workerArguments = if (job == null) arguments else arguments + "-P$WINDOWS_JOB_PROPERTY=${job.name()}"
-                    runToolingBuild(command, workerArguments, log, hits, deadline) {
-                        if (command.windowsNative) job?.close() else stopTestProcesses(hits)
-                    }
-                }
+            is GradleCommand.Tooling -> command.testProcessCleanup.track(hits, runsTests = deadline != null) { jobArguments, stopTests ->
+                runToolingBuild(command, arguments + jobArguments, log, hits, deadline, stopTests)
             }
         }
         return consume(run, files)
@@ -59,17 +52,14 @@ internal fun <T> runGradle(
     }
 }
 
-private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun = try {
-    awaitGradleTimeout(deadline, hits, onTimeout = { terminate(process, hits, log) }) {
-        process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-    } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
-} catch (interrupted: InterruptedException) {
-    try {
-        terminate(process, hits, log)
-    } catch (error: GradleException) {
-        interrupted.addSuppressed(error)
+private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun {
+    fun cancelBuild() = terminate(process, hits, log)
+
+    return cancelOnInterruption(::cancelBuild) {
+        awaitGradleTimeout(deadline, hits, onTimeout = ::cancelBuild) {
+            process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
     }
-    throw interrupted
 }
 
 private fun terminate(process: Process, hits: Path, log: File) {
