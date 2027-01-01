@@ -28,7 +28,7 @@ internal sealed interface TestExecution {
     ) : Recorded
 
     data class Timeout(override val log: String, override val hits: Set<Int>, val timeoutSeconds: Int) : Recorded
-    data class Error(override val log: String, val reason: Reason, override val hits: Set<Int>? = null) : TestExecution
+    data class Error(override val log: String, val reason: Reason.Execution, override val hits: Set<Int>? = null) : TestExecution
 }
 
 internal sealed interface BaselineResult {
@@ -42,7 +42,7 @@ internal sealed interface BaselineResult {
         val testClassesByHit: Map<Int, Set<String>> = emptyMap(),
     ) : BaselineResult
     data class Timeout(override val log: String, val timeoutSeconds: Int) : BaselineResult
-    data class Error(val reason: Reason, override val log: String) : BaselineResult
+    data class Error(val reason: Reason.Baseline, override val log: String) : BaselineResult
 }
 
 internal sealed interface MutantOutcome {
@@ -53,13 +53,13 @@ internal sealed interface MutantOutcome {
 
     @ConsistentCopyVisibility
     data class Error private constructor(
-        val reasons: List<Reason>,
+        val reasons: List<Reason.Mutant>,
         val log: String?,
         val testFailures: KillCause.TestFailures?,
     ) : MutantOutcome {
         constructor(
-            firstReason: Reason,
-            additionalReasons: List<Reason> = emptyList(),
+            firstReason: Reason.Mutant,
+            additionalReasons: List<Reason.Mutant> = emptyList(),
             log: String? = null,
             testFailures: KillCause.TestFailures? = null,
         ) : this(nonEmptyList(firstReason, additionalReasons), log, testFailures)
@@ -82,19 +82,24 @@ private fun <T> nonEmptyList(first: T, rest: List<T>): List<T> = buildList(1 + r
 }
 
 internal sealed interface Reason {
-    data object BaselineDidNotPass : Reason
-    data object HitsMissingFromManifest : Reason
-    data object MutantListChangedDuringBaseline : Reason
-    data object MutantListChangedAfterBaseline : Reason
-    data object NoExecutedTests : Reason
-    data object TestInventoryChanged : Reason
-    data object TestTaskFailed : Reason
-    data class BaselineTestsFailed(val failures: KillCause.TestFailures) : Reason
-    data class GradleFailed(val exitCode: Int, val failedTests: Int) : Reason
-    data class RunUnreadable(val message: String) : Reason
-    data class TimedOut(val seconds: Int) : Reason
-    data class BaselineTimedOut(val seconds: Int) : Reason
-    data class UnexpectedHits(val expected: Int, val hits: Set<Int>) : Reason
+    sealed interface Baseline : Reason
+    sealed interface Mutant : Reason
+    sealed interface Execution : Baseline, Mutant
+
+    data object NoExecutedTests : Execution
+    data class GradleFailed(val exitCode: Int, val failedTests: Int) : Execution
+    data class RunUnreadable(val message: String) : Execution
+    data object TestTaskFailed : Baseline, Mutant
+
+    data object HitsMissingFromManifest : Baseline
+    data object MutantListChangedDuringBaseline : Baseline
+    data class BaselineTestsFailed(val failures: KillCause.TestFailures) : Baseline
+
+    data object BaselineDidNotPass : Mutant
+    data object MutantListChangedAfterBaseline : Mutant
+    data object TestInventoryChanged : Mutant
+    data class TimedOut(val seconds: Int) : Mutant
+    data class UnexpectedHits(val expected: Int, val hits: Set<Int>) : Mutant
 }
 
 internal sealed interface TargetOutcome {

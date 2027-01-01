@@ -98,9 +98,15 @@ internal fun TargetResult.toReport(): ReportTarget = when (this) {
 
 internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline = when (this) {
     is BaselineResult.Passed -> ReportBaseline(status, log = log)
-    is BaselineResult.Timeout -> ReportBaseline(status, Reason.BaselineTimedOut(timeoutSeconds).describe(), log)
-    is BaselineResult.Error ->
-        ReportBaseline(status, reason.describe(), log, (reason as? Reason.BaselineTestsFailed)?.failures?.tests)
+    is BaselineResult.Timeout -> ReportBaseline(
+        status, "Gradle exceeded ${timeoutSeconds}s; if the tests need more time, increase baselineTimeoutSeconds", log,
+    )
+    is BaselineResult.Error -> ReportBaseline(status, reason.describe(), log, reason.failedTests())
+}
+
+private fun Reason.Baseline.failedTests(): List<String>? = when (this) {
+    is Reason.BaselineTestsFailed -> failures.tests
+    Reason.HitsMissingFromManifest, Reason.MutantListChangedDuringBaseline, Reason.TestTaskFailed, is Reason.Execution -> null
 }
 
 private fun MutantResult.toReport(): ReportMutant = with(mutation) {
@@ -149,8 +155,6 @@ internal fun Reason.describe(): String = when (this) {
     is Reason.GradleFailed -> "Gradle exited with $exitCode, XML reported $failedTests failures"
     is Reason.RunUnreadable -> message
     is Reason.TimedOut -> "Gradle exceeded ${seconds}s"
-    is Reason.BaselineTimedOut ->
-        "Gradle exceeded ${seconds}s; if the tests need more time, increase baselineTimeoutSeconds"
     is Reason.UnexpectedHits -> "expected hit for $expected, found ${hits.sorted()}"
 }
 

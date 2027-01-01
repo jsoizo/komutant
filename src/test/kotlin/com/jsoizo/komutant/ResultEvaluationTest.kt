@@ -37,7 +37,7 @@ class ResultEvaluationTest {
 
     @Test
     fun errorRetainsItsReasonsWhenTheInputListChanges() {
-        val additionalReasons = mutableListOf<Reason>(Reason.MutantListChangedAfterBaseline)
+        val additionalReasons = mutableListOf<Reason.Mutant>(Reason.MutantListChangedAfterBaseline)
         val outcome = MutantOutcome.Error(Reason.NoExecutedTests, additionalReasons)
 
         additionalReasons.clear()
