@@ -41,7 +41,7 @@ Use a host path without `::` for `$hits`. Wasmtime uses that separator between t
 
 Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
 
-If the plugin cannot tell whether a mutation is safe, because `?.`, `?:`, `&&`, or `||` was compiled to a form that it does not recognize, it leaves the mutation out and adds the `file`, `line`, and `column` of the expression to the manifest's `skippedMutations` array. The manifest has no such array if nothing was skipped.
+If `?.`, `?:`, `&&`, or `||` was compiled to a form the plugin does not recognize, the plugin skips any mutation that depends on it and records the expression's `file`, `line`, and `column` in the manifest's `skippedMutations` array. The manifest omits `skippedMutations` when nothing was skipped.
 
 ## Compiler plugin ordering
 

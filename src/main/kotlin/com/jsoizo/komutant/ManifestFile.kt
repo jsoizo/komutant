@@ -17,8 +17,7 @@ internal fun MutationManifest.skippedMutationsWarning(name: String, changedFiles
     if (skipped.isEmpty()) return null
     val places = skipped.take(10).joinToString(", ") { "${it.file}:${it.line}:${it.column}" }
     val more = if (skipped.size > 10) ", and ${skipped.size - 10} more" else ""
-    return "$name skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there " +
-        "and cannot check that they are safe: $places$more"
+    return "$name skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there: $places$more"
 }
 
 internal fun readManifest(file: File): ManifestFile = try {

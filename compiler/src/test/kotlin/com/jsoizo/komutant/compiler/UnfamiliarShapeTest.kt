@@ -75,6 +75,7 @@ class UnfamiliarShapeTest {
                 "Jvm.kt:5:56", // false
                 "Jvm.kt:6:48", // x != null
                 "Jvm.kt:6:64", // y == 0 && y != 1
+                "Jvm.kt:6:74", // y != 1
             ),
             program.skippedMutations,
         )
@@ -87,7 +88,10 @@ class UnfamiliarShapeTest {
             operators = listOf("condition", "boolean-literal", "loop-jump"),
             jvm = """
                 fun same(value: Boolean) = value
+                fun nullable(value: Boolean): Boolean? = value
                 fun reshapedArgument(y: Int) = same(true) && y > 0
+                fun reshapedBranchLiteral(c: Boolean, y: Int) = (if (c) true else false) && y > 0
+                fun reshapedElvisArgument() = nullable(true) ?: false
                 fun reshapedCheck(x: String?, y: Int): Int {
                     if (x == null) return 0
                     return if (y > 0 && y < 9) 1 else 2
@@ -106,6 +110,8 @@ class UnfamiliarShapeTest {
                 }
                 fun main() {
                     println("argument " + reshapedArgument(1))
+                    println("branch " + listOf(reshapedBranchLiteral(true, 1), reshapedBranchLiteral(false, 1)))
+                    println("elvisArg " + reshapedElvisArgument())
                     println("check " + listOf(reshapedCheck(null, 1), reshapedCheck("abc", 1)))
                     println("loop " + reshapedLoop(1))
                     println("when " + listOf("a", null, "").map { reshapedWhen(it?.isNotEmpty()) })
@@ -115,17 +121,25 @@ class UnfamiliarShapeTest {
         )
 
         program.assertMutantOutputs(
-            original = listOf("argument true", "check [0, 1]", "loop [1, 3]", "when [1, 1, 2]"),
+            original = listOf("argument true", "branch [true, false]", "elvisArg true", "check [0, 1]", "loop [1, 3]", "when [1, 1, 2]"),
             ("true" to "false") to listOf("argument false"),
+            ("c" to "false") to listOf("branch [false, false]"),
+            ("c" to "true") to listOf("branch [true, true]"),
+            ("true" to "false") to listOf("branch [false, false]"),
+            ("false" to "true") to listOf("branch [true, true]"),
+            ("true" to "false") to listOf("elvisArg false"),
             ("x == null" to "false") to listOf("check [1, 1]"),
             ("i == 2" to "false") to listOf("loop [1, 2, 3]"),
             ("continue" to "break") to listOf("loop [1]"),
+            ("true" to "false") to listOf("branch [false, false]"),
+            ("false" to "true") to listOf("branch [true, true]"),
         )
         assertEquals(
             listOf(
-                "Jvm.kt:5:16", // y > 0 && y < 9
-                "Jvm.kt:13:16", // y > 0 && y < 9
-                "Jvm.kt:16:5", // The `true` that the compiler generates for `true, null`
+                "Jvm.kt:5:49", // false in `?: false`
+                "Jvm.kt:8:16", // y > 0 && y < 9
+                "Jvm.kt:16:16", // y > 0 && y < 9
+                "Jvm.kt:19:5", // The `true` in `true, null`
             ),
             program.skippedMutations,
         )
@@ -139,7 +153,9 @@ private val reshapeOperators = transformReshapedFunctions { ir ->
     object : IrElementTransformerVoid() {
         override fun visitWhen(expression: IrWhen): IrExpression {
             expression.transformChildrenVoid()
-            if (expression.isLogical) ir.invert(expression)
+            if (expression.origin == IrStatementOrigin.ANDAND || expression.origin == IrStatementOrigin.OROR) {
+                ir.invert(expression)
+            }
             return expression
         }
 

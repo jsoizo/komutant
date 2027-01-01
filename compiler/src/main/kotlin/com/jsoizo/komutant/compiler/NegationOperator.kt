@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
-import org.jetbrains.kotlin.ir.expressions.IrWhen
 
 private class Negation(val mutatorName: MutatorName, val replacement: String)
 
@@ -30,7 +29,7 @@ private fun MutationContext.negationMutant(expression: IrExpression): Mutant? {
 
 private fun MutationContext.isConditionOrOperand(expression: IrExpression): Boolean {
     val branch = parentOf(expression) as? IrBranch ?: return false
-    return branch.condition === expression || (parentOf(branch) as? IrWhen)?.isLogical == true
+    return branch.condition === expression || logicalOperatorOf(branch)?.right === expression
 }
 
 private fun MutationContext.isNegated(expression: IrExpression): Boolean {

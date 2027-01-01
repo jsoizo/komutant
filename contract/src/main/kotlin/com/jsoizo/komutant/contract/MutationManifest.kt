@@ -23,9 +23,14 @@ public data class MutationManifest(
     }
 }
 
-/** A place without some of its mutations, because the compiler plugin could not tell whether they are safe. */
+/** A place where the compiler plugin skipped one or more mutations because it did not recognize the compiled operator shape. */
 @Serializable
-public data class SkippedMutation(public val file: String, public val line: Int, public val column: Int)
+public data class SkippedMutation(public val file: String, public val line: Int, public val column: Int) {
+    init {
+        require(file.isNotEmpty()) { "skipped mutation has an empty file" }
+        require(line > 0 && column > 0) { "skipped mutation in $file has a non-positive source position" }
+    }
+}
 
 @Serializable
 public data class ManifestEntry(public val id: Int, public val mutation: Mutation)
