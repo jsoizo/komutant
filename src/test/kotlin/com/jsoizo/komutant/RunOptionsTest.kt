@@ -15,8 +15,9 @@ class RunOptionsTest {
     fun readsTheOptionsAndFallsBackToTheBuildScript() {
         assertEquals(
             RunOptions(
-                listOf(host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 1200,
-                fixedMutantTimeoutSeconds = 60, failFast = false, failOnSurvivors = false, diffBase = "origin/main",
+                listOf(host), skippedPlatforms = emptySet(),
+                RunPolicy(baselineTimeoutSeconds = 1200, fixedMutantTimeoutSeconds = 60, failFast = false),
+                failOnSurvivors = false, diffBase = "origin/main",
                 selectRelevantTests = true,
             ),
             options(
@@ -27,8 +28,9 @@ class RunOptionsTest {
         )
         assertEquals(
             RunOptions(
-                listOf(desktop, host), skippedPlatforms = emptySet(), baselineTimeoutSeconds = 300,
-                fixedMutantTimeoutSeconds = null, failFast = true, failOnSurvivors = true, diffBase = null,
+                listOf(desktop, host), skippedPlatforms = emptySet(),
+                RunPolicy(baselineTimeoutSeconds = 300, fixedMutantTimeoutSeconds = null, failFast = true),
+                failOnSurvivors = true, diffBase = null,
                 selectRelevantTests = false,
             ),
             options("sample" to "1"),
@@ -117,9 +119,10 @@ class RunOptionsTest {
         missingAndroidHint: String? = null,
         commandLineNames: Set<String> = properties.map { it.first }.toSet(),
     ): RunOptions = runOptions(
-        available, missingAndroidHint, platforms, commandLineNames, baselineTimeoutByDefault = 300, failFastByDefault = true,
-        failOnSurvivorsByDefault = true,
-        selectRelevantTestsByDefault = false,
-        mapOf(*properties)::get,
+        HostTargets(available, missingAndroidHint),
+        BuildScriptOptions(
+            platforms, baselineTimeoutSeconds = 300, failFast = true, failOnSurvivors = true, selectRelevantTests = false,
+        ),
+        GradleProperties(commandLineNames, mapOf(*properties)::get),
     )
 }

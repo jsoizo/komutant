@@ -29,7 +29,9 @@ internal data class WorkerSettings(
     val target: MutationTarget,
     val filters: MutationFilters,
     val selectRelevantTests: Boolean,
-)
+) {
+    fun taskPath(name: String): String = "${projectPath.removeSuffix(":")}:$name"
+}
 
 /** What one worker build does, and how long it can take. */
 @Serializable

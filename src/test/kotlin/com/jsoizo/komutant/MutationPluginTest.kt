@@ -322,9 +322,9 @@ class MutationPluginTest {
         project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
         val extension = project.extensions.getByType(MutationExtension::class.java)
 
-        assertEquals(900, runOptions(project, extension).baselineTimeoutSeconds)
+        assertEquals(900, runOptions(project, extension).policy.baselineTimeoutSeconds)
         extension.baselineTimeoutSeconds.set(1200)
-        assertEquals(1200, runOptions(project, extension).baselineTimeoutSeconds)
+        assertEquals(1200, runOptions(project, extension).policy.baselineTimeoutSeconds)
         for (invalid in listOf(0, -1)) {
             extension.baselineTimeoutSeconds.set(invalid)
             assertEquals(

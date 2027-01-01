@@ -161,10 +161,8 @@ public class MutationPlugin : Plugin<Project> {
         val outcomes = options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
             val target = mutationTarget.name
             val runner = MutationRunner(
-                target, output.resolve("work"), logs, invocation.commandFor(mutationTarget),
-                project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
-                options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
-                diff?.files,
+                invocation.commandFor(mutationTarget), instrumentedBuild = output.resolve("work"), output = logs,
+                options.policy, diff?.files,
             )
             val outcome = evaluate(runner)
             describe(target, outcome).forEach { project.logger.lifecycle(it) }

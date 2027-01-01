@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -37,6 +38,19 @@ class WorkerConfigurationTest {
             val configuration = WorkerConfiguration(WorkerSettings(":shared", target, filters, selectRelevantTests = true), mode, windowsJob)
             files.write(configuration)
             assertEquals(configuration, WorkerInvocation(files).configuration)
+        }
+    }
+
+    @Test
+    fun buildsTheSameTaskPathAsGradleForRootAndNestedProjects() {
+        val root = ProjectBuilder.builder().build()
+        val shared = ProjectBuilder.builder().withParent(root).withName("shared").build()
+        val nested = ProjectBuilder.builder().withParent(shared).withName("nested").build()
+        val target = MutationTarget.Jvm("jvm", "jvmTest")
+
+        for (project in listOf(root, shared, nested)) {
+            val settings = WorkerSettings(project.path, target, MutationFilters(), selectRelevantTests = false)
+            assertEquals(project.absoluteProjectPath("jvmTest"), settings.taskPath("jvmTest"))
         }
     }
 

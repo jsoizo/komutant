@@ -19,18 +19,17 @@ internal fun mutantTimeLimit(fixedSeconds: Int?, baseline: Duration): TimeLimit 
 }
 
 internal class MutationRunner(
-    private val target: String,
+    private val gradleCommand: GradleCommand,
     instrumentedBuild: File,
     private val output: File,
-    private val gradleCommand: GradleCommand,
-    private val buildTaskPath: String,
-    private val testTaskPath: String,
-    private val baselineTimeoutSeconds: Int,
-    private val fixedMutantTimeoutSeconds: Int?,
-    private val failFast: Boolean,
+    private val policy: RunPolicy,
     private val changedFiles: Set<String>?,
     private val warn: (String) -> Unit = Logging.getLogger(MutationRunner::class.java)::warn,
 ) {
+    private val settings = gradleCommand.settings
+    private val target = settings.target.name
+    private val buildTaskPath = settings.taskPath(BUILD_TASK)
+    private val testTaskPath = settings.taskPath(settings.target.testTask)
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
 
@@ -56,7 +55,7 @@ internal class MutationRunner(
     }
 
     fun run(): TargetResult = when (
-        val plan = preparePlan(BaselineRecording.TEST_HITS.takeIf { gradleCommand.settings.selectRelevantTests })
+        val plan = preparePlan(BaselineRecording.TEST_HITS.takeIf { settings.selectRelevantTests })
     ) {
         is TargetOutcome.ManifestUnavailable -> plan
         is TargetPlan.BaselineFailed -> plan.toResult()
@@ -65,7 +64,7 @@ internal class MutationRunner(
 
     private fun runMutants(plan: TargetPlan.Executable): TargetResult.ManifestLoaded {
         val (manifest, baseline, baselineDuration) = plan
-        val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
+        val mutantLimit = mutantTimeLimit(policy.fixedMutantTimeoutSeconds, baselineDuration)
         val mutants = plan.mutations.map { (id, mutation) ->
             val outcome = if (id in plan.mutationsToRun) runMutant(manifest, baseline, id, mutantLimit) else MutantOutcome.NotReached
             MutantResult(id, mutation, outcome)
@@ -78,6 +77,7 @@ internal class MutationRunner(
     private fun runMutant(
         manifest: MutationManifest, baseline: BaselineResult.Passed, id: Int, limit: TimeLimit,
     ): MutantOutcome {
+        val failFast = policy.failFast
         val selection = baseline.selectTests(id)
         if (selection != null) {
             val log = Logging.getLogger(MutationRunner::class.java)
@@ -96,7 +96,7 @@ internal class MutationRunner(
     }
 
     private fun runBaseline(manifest: MutationManifest, logName: String, recording: BaselineRecording? = null): BaselineResult {
-        val run = runTests(RunMode.Baseline(baselineTimeoutSeconds, recording), logName)
+        val run = runTests(RunMode.Baseline(policy.baselineTimeoutSeconds, recording), logName)
         return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutantListUnchanged(manifest))
     }
 

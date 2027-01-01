@@ -49,12 +49,12 @@ internal class GradleInvocation(
     }
 
     fun commandFor(target: MutationTarget): GradleCommand {
-        val testTask = setOf(target.testTask, "${workerPath.removeSuffix(":")}:${target.testTask}")
+        val settings = WorkerSettings(workerPath, target, filters, selectRelevantTests)
+        val testTask = setOf(target.testTask, settings.taskPath(target.testTask))
         val exclusions = excludedTasks.filterNot { task ->
             task in testTask || (':' !in task && NameMatcher().find(task, unqualifiedTaskNames) == target.testTask)
         }
         val buildArguments = arguments + target.workerArguments + exclusions.flatMap { listOf("--exclude-task", it) }
-        val settings = WorkerSettings(workerPath, target, filters, selectRelevantTests)
         // gradle.bat would lose the quotes in the user's properties, and only a Tooling API build can use a Windows job
         return if (windows || (target.platform.backend == Backend.JVM && daemonEnabled)) {
             GradleCommand.Tooling(gradleHome, userHome, rootDir, buildArguments, target.testProcessCleanup, settings)

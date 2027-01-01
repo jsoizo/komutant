@@ -465,10 +465,9 @@ class MutationRunnerTest {
         manifest.parentFile.mkdirs()
         manifest.writeText("stale")
         val result = MutationRunner(
-            "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(listOf(directory.resolve("missing-gradle").path), workerSettings(selectRelevantTests = false)),
-            ":shared:buildMutationTests", ":shared:jvmTest",
-            baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false, changedFiles = null,
+            instrumentedBuild = directory, output = directory.resolve("output"),
+            RunPolicy(baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false), changedFiles = null,
         ).run()
 
         val report = assertIs<ReportTarget.ManifestUnavailable>(result.toReport())
@@ -574,9 +573,9 @@ class MutationRunnerTest {
         val classpath = System.getProperty("java.class.path")
         val command = listOf(java.path, "-cp", classpath, RunnerTestProcess::class.java.name, directory.path) + behaviors
         return MutationRunner(
-            "jvm", directory, directory.resolve("output"),
-            GradleCommand.Cli(command, workerSettings(selectRelevantTests)), ":shared:buildMutationTests", ":shared:jvmTest",
-            baselineTimeout, timeout, failFast, changedFiles, warn,
+            GradleCommand.Cli(command, workerSettings(selectRelevantTests)),
+            instrumentedBuild = directory, output = directory.resolve("output"),
+            RunPolicy(baselineTimeout, timeout, failFast), changedFiles, warn,
         )
     }
 
