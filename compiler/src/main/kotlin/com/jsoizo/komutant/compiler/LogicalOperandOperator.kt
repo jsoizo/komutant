@@ -4,18 +4,17 @@ import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 
 internal val logicalOperandOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> (expression as? IrWhen)?.let(::logicalOperandMutants).orEmpty() },
 )
 
 private fun MutationContext.logicalOperandMutants(expression: IrWhen): List<Mutant> {
     val token = logicalTokenOffset(expression) ?: return emptyList()
-    val range = rangeOf(expression) ?: return emptyList()
-    val left = rangeOf(expression.leftOperand) ?: return emptyList()
-    val right = rangeOf(expression.rightOperand) ?: return emptyList()
+    val range = source.rangeOf(expression) ?: return emptyList()
+    val left = source.rangeOf(expression.leftOperand) ?: return emptyList()
+    val right = source.rangeOf(expression.rightOperand) ?: return emptyList()
 
     fun operandText(operand: SourceRange, searchedForParenthesis: SourceRange) =
-        if (findToken(searchedForParenthesis, "(") == null) textOf(operand) else "(${textOf(operand)})"
+        if (source.findToken(searchedForParenthesis, "(") == null) source.textOf(operand) else "(${source.textOf(operand)})"
 
     val keepLeft = Mutant(MutatorName.LogicalOperator, range, operandText(left, SourceRange(range.start, left.start))) { current ->
         val operand = expression.rightOperand

@@ -7,19 +7,6 @@ import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
 
-internal class ArithmeticChange(
-    val origin: IrStatementOrigin,
-    val token: String,
-    val function: String,
-    val changedToken: String,
-    val changedFunction: String,
-)
-
-/** The origin alone is not enough, because a call of `plusAssign` also has the origin of `+=`. */
-@OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun List<ArithmeticChange>.changeOf(call: IrCall): ArithmeticChange? =
-    firstOrNull { it.origin == call.origin && it.function == call.symbol.owner.name.asString() }
-
 private val binaryChanges = listOf(
     ArithmeticChange(IrStatementOrigin.PLUS, "+", "plus", "-", "minus"),
     ArithmeticChange(IrStatementOrigin.MINUS, "-", "minus", "+", "plus"),
@@ -29,7 +16,6 @@ private val binaryChanges = listOf(
 )
 
 internal val arithmeticOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression ->
         listOfNotNull((expression as? IrCall)?.let { binaryMutant(it) ?: unaryMinusMutant(it) })
     },
@@ -38,8 +24,8 @@ internal val arithmeticOperator = MutantFinder(
 private fun MutationContext.binaryMutant(call: IrCall): Mutant? {
     val change = binaryChanges.changeOf(call) ?: return null
     val changedFunction = counterpartOf(call, change.changedFunction) ?: return null
-    val range = rangeOf(call) ?: return null
-    val replacement = replaceToken(range, betweenOperands(call), change.token, change.changedToken) ?: return null
+    val range = source.rangeOf(call) ?: return null
+    val replacement = source.replaceToken(range, betweenOperands(call), change.token, change.changedToken) ?: return null
     return Mutant(MutatorName.ArithmeticOperator, range, replacement) { current -> callInstead(call, changedFunction, current) }
 }
 
@@ -56,12 +42,9 @@ private fun MutationContext.unaryMinusMutant(call: IrCall): Mutant? {
     val widening = if (isWidened) counterpartOf(call, "unaryPlus") else null
     if (!hasResultType && widening == null) return null
 
-    val range = rangeOf(call) ?: return null
-    val replacement = replaceToken(range, SourceRange(range.start, range.start + 1), "-", "") ?: return null
+    val range = source.rangeOf(call) ?: return null
+    val replacement = source.replaceToken(range, SourceRange(range.start, range.start + 1), "-", "") ?: return null
     return Mutant(MutatorName.ArithmeticOperator, range, replacement.trimStart()) { current ->
         if (widening != null) callInstead(call, widening, current) else useInstead(call, index, current)
     }
 }
-
-internal fun betweenOperands(call: IrCall): SourceRange =
-    SourceRange(checkNotNull(call.operatorReceiver()).endOffset, checkNotNull(call.operatorArgument()).startOffset)

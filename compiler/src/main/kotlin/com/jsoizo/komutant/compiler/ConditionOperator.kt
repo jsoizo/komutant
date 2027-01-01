@@ -2,17 +2,13 @@ package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.ir.expressions.IrBranch
-import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrWhen
-import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
-import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 
 internal val conditionOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression ->
         listOfNotNull(conditionMutant(expression, fixed = false), conditionMutant(expression, fixed = true))
     },
@@ -34,12 +30,4 @@ private fun MutationContext.conditionMutant(condition: IrExpression, fixed: Bool
     return Mutant(MutatorName.ConditionalExpression, range, fixed.toString()) { current ->
         if (fixed) or(current, select()) else and(current, not(select()))
     }
-}
-
-/** An exhaustive `when` without `else` ends in a generated call that throws. */
-@OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun MutationContext.throwsWithoutMatch(conditional: IrWhen): Boolean {
-    val lastCall = conditional.branches.last().result as? IrCall ?: return false
-    return lastCall.symbol == builtIns.noWhenBranchMatchedExceptionSymbol ||
-        lastCall.symbol.owner.fqNameWhenAvailable?.asString() == "kotlin.internal.throwNoWhenBranchMatchedException"
 }
