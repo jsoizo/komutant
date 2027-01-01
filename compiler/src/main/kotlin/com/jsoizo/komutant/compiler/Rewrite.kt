@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 
 /** How a mutant changes the IR. A kind that changes more than [target] names the other nodes. */
 internal sealed interface Rewrite {
-    /** The expression to replace with one that chooses between the mutant and the original. */
+    /** The expression rewritten for the mutant, either replaced or updated in place by [OmitOperand]. */
     val target: IrExpression
 
     /** Whether the target moves to a temporary. This comes last, because the target can read temporaries of other rewrites. */
