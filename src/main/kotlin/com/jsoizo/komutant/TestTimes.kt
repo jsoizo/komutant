@@ -13,6 +13,9 @@ import java.io.IOException
 @Serializable
 internal data class TestTime(val test: String, val milliseconds: Long)
 
+internal fun List<TestTime>.slowestFirst(): List<TestTime> =
+    sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test))
+
 internal fun readTestTimes(file: File): List<TestTime> = try {
     Json.decodeFromString(file.readText())
 } catch (_: IOException) {
