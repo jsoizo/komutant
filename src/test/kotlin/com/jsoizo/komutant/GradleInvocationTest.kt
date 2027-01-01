@@ -113,7 +113,7 @@ class GradleInvocationTest {
         val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/komutant"), MutationFilters(), daemonEnabled = true, windows = false)
 
         val native = assertIs<GradleCommand.Cli>(
-            invocation.commandFor(MutationTarget.Native("host", MutationPlatform.MACOS_ARM64, "hostTest")),
+            invocation.commandFor(MutationTarget.Native("host", NativePlatform.MACOS_ARM64, "hostTest")),
         ).command
         val jvm = assertIs<GradleCommand.Tooling>(
             invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")),
