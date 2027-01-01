@@ -1,27 +1,27 @@
 iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → NSURL.fileURLWithPath(path).pathExtension != "heic"
 iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → false
 iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → true
-iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → false
-iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → megabytes >= 10
-iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → true
+iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → megabytes >= 10
+iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → true
+iosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 SURVIVED megabytes > 10 → false
 iosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 KILLED photos <= 100 → false
 iosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → photos < 100
 iosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → true
 tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → NSURL.fileURLWithPath(path).pathExtension != "heic"
 tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → false
 tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → true
-tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → false
-tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → megabytes >= 10
-tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → true
+tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → megabytes >= 10
+tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → true
+tvosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 SURVIVED megabytes > 10 → false
 tvosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 KILLED photos <= 100 → false
 tvosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → photos < 100
 tvosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → true
 watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → NSURL.fileURLWithPath(path).pathExtension != "heic"
 watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → false
 watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:5:38 KILLED NSURL.fileURLWithPath(path).pathExtension == "heic" → true
-watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → false
-watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → megabytes >= 10
-watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 NO_COVERAGE megabytes > 10 → true
+watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → megabytes >= 10
+watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 KILLED megabytes > 10 → true
+watchosSimulatorArm64 src/appleMain/kotlin/Photos.kt:7:45 SURVIVED megabytes > 10 → false
 watchosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 KILLED photos <= 100 → false
 watchosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → photos < 100
 watchosSimulatorArm64 src/commonMain/kotlin/Album.kt:3:41 SURVIVED photos <= 100 → true
