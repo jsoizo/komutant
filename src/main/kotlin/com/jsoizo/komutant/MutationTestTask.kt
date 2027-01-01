@@ -9,6 +9,8 @@ import org.gradle.api.tasks.testing.TestResult
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.internal.testing.KotlinTestRunnerListener
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 import java.io.File
@@ -46,8 +48,10 @@ internal fun AbstractTestTask.configureMutationTest(
     }
     when (target) {
         is MutationTarget.Jvm, is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, failFast)
-        is MutationTarget.Native ->
-            requireType<KotlinNativeTest>().configureNativeMutationTest(target.nativePlatform, environment, files.hits, failFast, failureRecorder)
+        is MutationTarget.Native -> {
+            val nativeTask = if (target.nativePlatform.simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
+            nativeTask.configureNativeMutationTest(target, environment, files.hits, failFast, failureRecorder)
+        }
         is MutationTarget.Web -> requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, failFast, failureRecorder)
     }
     if (target.recordsTestTimes && project.providers.gradleProperty(RECORD_TIMES_PROPERTY).orNull.toBoolean()) {
@@ -72,13 +76,14 @@ private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFas
 }
 
 private fun KotlinNativeTest.configureNativeMutationTest(
-    platform: NativePlatform,
+    target: MutationTarget.Native,
     settings: Map<String, String>,
     hits: Path,
     failFast: Boolean,
     failureRecorder: TestRunFailureRecorder,
 ) {
     val windowsJob = project.providers.gradleProperty(WINDOWS_JOB_PROPERTY).orNull
+        .takeIf { target.testProcessCleanup == TestProcessCleanup.WINDOWS_JOB }
     if (windowsJob != null) {
         doFirst {
             environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
@@ -87,7 +92,7 @@ private fun KotlinNativeTest.configureNativeMutationTest(
         }
     }
     // simctl passes only variables with this prefix to the tests, without the prefix
-    val launcherSettings = if (platform.simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
+    val launcherSettings = if (target.nativePlatform.simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
     launcherSettings.forEach { (key, value) -> environment(key, value) }
     configureExternalMutationTest(launcherSettings, failFast, failureRecorder, { environment }) {
         if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)

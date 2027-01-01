@@ -108,8 +108,11 @@ internal fun configureAndroidHostTests(project: Project) {
     }
 }
 
-internal fun mutationTargets(project: Project): List<MutationTarget> =
-    kotlinTargets(project).keys.sortedWith(compareBy({ it.platform }, { it.name }))
+internal fun mutationTargets(
+    project: Project,
+    kotlinVersion: KotlinMinorVersion? = KotlinMinorVersion.ofStableRelease(project.getKotlinPluginVersion()),
+): List<MutationTarget> =
+    kotlinTargets(project, kotlinVersion).keys.sortedWith(compareBy({ it.platform }, { it.name }))
 
 internal fun Project.validateTestTaskTargets(testTasks: Map<String, String>) {
     if (testTasks.isEmpty()) return
@@ -160,10 +163,13 @@ internal fun MutationTarget.withTestTask(taskName: String): MutationTarget = whe
 private fun Project.invalidTestTask(target: String, details: String): GradleException =
     GradleException("Invalid komutant.testTasks entry for target '$target' in project '$path': $details")
 
-internal fun kotlinTargets(project: Project): Map<MutationTarget, KotlinTarget> =
+internal fun kotlinTargets(
+    project: Project,
+    kotlinVersion: KotlinMinorVersion? = KotlinMinorVersion.ofStableRelease(project.getKotlinPluginVersion()),
+): Map<MutationTarget, KotlinTarget> =
     when (val kotlin = project.extensions.getByType(KotlinProjectExtension::class.java)) {
         is KotlinJvmProjectExtension -> mapOf(MutationTarget.Jvm("jvm", "test") to kotlin.target)
-        is KotlinMultiplatformExtension -> kotlin.multiplatformTargets(project)
+        is KotlinMultiplatformExtension -> kotlin.multiplatformTargets(project, kotlinVersion)
         else -> error("Unsupported Kotlin project in ${project.path}")
     }
 
@@ -184,9 +190,12 @@ private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget?
     return MutationTarget.Android("testAndroidHostTest", createHostTest = true)
 }
 
-private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
+private fun KotlinMultiplatformExtension.multiplatformTargets(
+    project: Project,
+    kotlinVersion: KotlinMinorVersion?,
+): Map<MutationTarget, KotlinTarget> = buildMap {
     val host = HostManager.hostOrNull
-    val supportsWeb = HostOs.current != HostOs.WINDOWS && supportedKotlinVersion(project.getKotlinPluginVersion()).supportsWeb
+    val supportsWeb = HostOs.current != HostOs.WINDOWS && kotlinVersion?.supportsWeb == true
     for (target in targets) {
         val mutationTarget = when {
             target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")

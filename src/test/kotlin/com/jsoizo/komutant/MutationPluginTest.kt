@@ -6,6 +6,8 @@ import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -93,6 +95,56 @@ class MutationPluginTest {
             MutationPlatform.JS to "scriptsNodeTest",
         )
         assertEquals(expected, mutationTargets(project).map { it.platform to it.testTask })
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    @Test
+    fun omitsWebTargetsWithoutThrowingWhenKotlinVersionIsUnsupported() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            jvm()
+            js { nodejs() }
+            wasmJs { nodejs() }
+        }
+
+        assertEquals(
+            listOf(MutationTarget.Jvm("jvm", "jvmTest")),
+            mutationTargets(project, kotlinVersion = null),
+        )
+    }
+
+    @Test
+    fun appliesWindowsJobOnlyForWindowsNativeTargetsAndRejectsMismatchedNativeTaskTypes() {
+        directory.resolve("gradle.properties").writeText("$ACTIVE_ID_PROPERTY=0\n$WINDOWS_JOB_PROPERTY=job-name\n")
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            iosSimulatorArm64("phone")
+            macosArm64("mac")
+        }
+        val simulatorTask = project.tasks.getByName("phoneTest") as KotlinNativeSimulatorTest
+        val hostTask = project.tasks.getByName("macTest") as KotlinNativeHostTest
+        val files = InvocationFiles(directory)
+        val simulatorTarget = MutationTarget.Native("phone", NativePlatform.IOS_SIMULATOR_ARM64, "phoneTest")
+        val macTarget = MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest")
+        val windowsTarget = MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest")
+
+        val simulatorActions = simulatorTask.actions.size
+        simulatorTask.configureMutationTest(files, excludedTests = emptyList(), simulatorTarget)
+        assertEquals(simulatorActions + 1, simulatorTask.actions.size)
+
+        val hostActions = hostTask.actions.size
+        hostTask.configureMutationTest(files, excludedTests = emptyList(), macTarget)
+        assertEquals(hostActions + 1, hostTask.actions.size)
+
+        hostTask.configureMutationTest(files, excludedTests = emptyList(), windowsTarget)
+        assertEquals(hostActions + 3, hostTask.actions.size)
+
+        assertFailsWith<GradleException> {
+            simulatorTask.configureMutationTest(files, excludedTests = emptyList(), macTarget)
+        }
+        assertFailsWith<GradleException> {
+            hostTask.configureMutationTest(files, excludedTests = emptyList(), simulatorTarget)
+        }
     }
 
     @Test

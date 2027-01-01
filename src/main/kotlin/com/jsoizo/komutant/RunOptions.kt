@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 
 private const val TARGETS_PROPERTY = "komutant.targets"
 private const val BASELINE_TIMEOUT_PROPERTY = "komutant.baselineTimeoutSeconds"
@@ -23,9 +24,10 @@ internal data class RunOptions(
 )
 
 internal fun runOptions(project: Project, extension: MutationExtension): RunOptions {
+    val kotlinVersion = supportedKotlinVersion(project.getKotlinPluginVersion())
     val testTasks = extension.testTasks.get()
     project.validateTestTaskTargets(testTasks)
-    val available = mutationTargets(project)
+    val available = mutationTargets(project, kotlinVersion)
     val options = runOptions(
         available, missingAndroidTests(project), extension.platforms::get,
         project.gradle.startParameter.projectProperties.keys, extension.baselineTimeoutSeconds.get(), extension.failFast.get(),
