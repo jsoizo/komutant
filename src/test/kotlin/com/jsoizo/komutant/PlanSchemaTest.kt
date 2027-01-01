@@ -31,19 +31,19 @@ class PlanSchemaTest {
         val mutation = Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b")
         val manifest = MutationManifest(listOf(ManifestEntry(1, mutation)), skippedSources = emptyList())
         val targets = mapOf(
-            "passed" to TargetPlan.ManifestLoaded(
+            "passed" to TargetPlan.Executable(
                 manifest,
                 BaselineResult.Passed("passed/baseline.log", emptyMap(), setOf(1), listOf(TestTime("LogicTest.boundary", 42))),
                 Duration.ZERO,
                 changedFiles = null,
             ),
-            "failed" to TargetPlan.ManifestLoaded(
-                manifest, BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"), Duration.ZERO, changedFiles = null,
+            "failed" to TargetPlan.BaselineFailed(
+                manifest, BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"), changedFiles = null,
             ),
-            "timedOut" to TargetPlan.ManifestLoaded(
-                manifest, BaselineResult.Timeout("timedOut/baseline.log", 900), Duration.ZERO, changedFiles = null,
+            "timedOut" to TargetPlan.BaselineFailed(
+                manifest, BaselineResult.Timeout("timedOut/baseline.log", 900), changedFiles = null,
             ),
-            "unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+            "unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
         )
 
         MutationPlan.write(directory, targets, targets.keys.toList(), diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")))

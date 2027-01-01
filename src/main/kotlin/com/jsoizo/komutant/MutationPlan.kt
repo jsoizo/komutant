@@ -44,16 +44,15 @@ internal object MutationPlan {
     }
 
     private fun TargetPlan.toPlan(): PlanTarget = when (this) {
-        is TargetResult.ManifestUnavailable -> PlanTarget.ManifestUnavailable(ReportManifestError(summary, cause, "$LOG_DIRECTORY/$log"))
-        is TargetPlan.ManifestLoaded -> {
-            val reportBaseline = baseline.toReport("$LOG_DIRECTORY/${baseline.log}")
-            if (failed) PlanTarget.BaselineFailed(reportBaseline) else PlanTarget.BaselinePassed(
-                baseline = reportBaseline,
-                mutantsByFile = mutantsByFile(),
-                noCoverageCount = noCoverageCount,
-                testTimes = testTimes.slowestFirst(),
-            )
-        }
+        is TargetOutcome.ManifestUnavailable -> PlanTarget.ManifestUnavailable(ReportManifestError(summary, cause, "$LOG_DIRECTORY/$log"))
+        is TargetPlan.BaselineFailed -> PlanTarget.BaselineFailed(baseline, "$LOG_DIRECTORY/${baseline.log}")
+        is TargetPlan.Executable -> PlanTarget.BaselinePassed(
+            baseline = baseline,
+            log = "$LOG_DIRECTORY/${baseline.log}",
+            mutantsByFile = mutantsByFile(),
+            noCoverageCount = noCoverageCount,
+            testTimes = testTimes.slowestFirst(),
+        )
     }
 }
 
@@ -69,15 +68,23 @@ internal data class Plan(
 @Serializable(with = PlanTargetSerializer::class)
 internal sealed interface PlanTarget {
     @Serializable
-    data class BaselinePassed(
+    @ConsistentCopyVisibility
+    data class BaselinePassed private constructor(
         val baseline: ReportBaseline,
         val mutantsByFile: Map<String, Int>,
         val noCoverageCount: Int,
         val testTimes: List<TestTime>,
-    ) : PlanTarget
+    ) : PlanTarget {
+        constructor(
+            baseline: BaselineResult.Passed, log: String, mutantsByFile: Map<String, Int>, noCoverageCount: Int, testTimes: List<TestTime>,
+        ) : this(baseline.toReport(log), mutantsByFile, noCoverageCount, testTimes)
+    }
 
     @Serializable
-    data class BaselineFailed(val baseline: ReportBaseline) : PlanTarget
+    @ConsistentCopyVisibility
+    data class BaselineFailed private constructor(val baseline: ReportBaseline) : PlanTarget {
+        constructor(baseline: BaselineResult.Failed, log: String) : this(baseline.toReport(log))
+    }
 
     @Serializable
     data class ManifestUnavailable(val manifestError: ReportManifestError) : PlanTarget

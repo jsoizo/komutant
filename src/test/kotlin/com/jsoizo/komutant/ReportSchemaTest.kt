@@ -49,7 +49,7 @@ class ReportSchemaTest {
         )
         val targets = baselines.withIndex().associate { (index, baseline) ->
             "target$index" to TargetResult.ManifestLoaded(baseline, mutants, listOf("../Shared.kt"), emptyList(), baseline)
-        } + ("unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", log))
+        } + ("unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", log))
 
         MutationReport.write(
             directory, directory, targets, requestedTargets = targets.keys.toList(),
