@@ -185,6 +185,16 @@ class MutationPluginTest {
     }
 
     @Test
+    fun startsNoWorkerBecauseOfAValueInGradleProperties() {
+        val project = ProjectBuilder.builder().withProjectDir(directory).build()
+        project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, "missing")
+        project.pluginManager.apply("org.jetbrains.kotlin.jvm")
+        project.pluginManager.apply(MutationPlugin::class.java)
+
+        assertTrue(project.tasks.getByName("testMutant").enabled)
+    }
+
+    @Test
     fun usesTheStandardTestTaskOfAKotlinJvmModule() {
         val project = project("org.jetbrains.kotlin.jvm")
 
@@ -289,7 +299,13 @@ class MutationPluginTest {
 
     private fun project(kotlinPlugin: String, worker: String? = null): Project =
         ProjectBuilder.builder().withProjectDir(directory).build().also { project ->
-            worker?.let { project.extensions.extraProperties.set(WORKER_PROPERTY, it) }
+            worker?.let { projectPath ->
+                val settings = WorkerSettings(projectPath, MutationTarget.Jvm("jvm", "test"), MutationFilters(), selectRelevantTests = false)
+                InvocationFiles(directory).write(WorkerConfiguration(settings, RunMode.Preparation))
+                // Gradle does both for a -P option
+                project.gradle.startParameter.projectProperties = mapOf(INVOCATION_DIR_PROPERTY to directory.path)
+                project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, directory.path)
+            }
             project.pluginManager.apply(kotlinPlugin)
             project.pluginManager.apply(MutationPlugin::class.java)
         }

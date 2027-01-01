@@ -10,6 +10,8 @@ internal class MutationFiles(work: File, target: String) {
 }
 
 internal class InvocationFiles(directory: File) {
+    val workerConfiguration = directory.resolve("worker.json")
+    val daemonPid = directory.resolve("daemon.pid").toPath()
     val hits = directory.resolve("hits").toPath()
     val testResults = directory.resolve("test-results").toPath()
     val testRunFailure = directory.resolve("test-run-failed")

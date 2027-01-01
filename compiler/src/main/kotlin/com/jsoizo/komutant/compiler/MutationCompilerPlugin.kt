@@ -40,7 +40,7 @@ class MutationCommandLineProcessor : CommandLineProcessor {
             if (!it.isAbsolute) throw CliOptionProcessingException("Komutant ${option.optionName} path must be absolute: $value")
         }
 
-        fun operator(): MutationOperator = MutationOperator.entries.find { it.id == value }
+        fun operator(): MutationOperator = MutationOperator.fromId(value)
             ?: throw CliOptionProcessingException("Unknown Komutant mutation operator: $value")
 
         when (option) {
