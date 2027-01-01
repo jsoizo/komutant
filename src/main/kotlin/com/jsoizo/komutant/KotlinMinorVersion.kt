@@ -8,10 +8,11 @@ internal data class KotlinMinorVersion(val major: Int, val minor: Int) : Compara
     override fun toString(): String = "$major.$minor"
 
     companion object {
-        private val stableRelease = Regex("""(\d+)\.(\d+)\.\d+""")
+        private val stableRelease = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
 
-        fun ofStableRelease(version: String): KotlinMinorVersion? = stableRelease.matchEntire(version)?.destructured?.let { (major, minor) ->
-            KotlinMinorVersion(major.toInt(), minor.toInt())
+        fun ofStableRelease(version: String): KotlinMinorVersion? {
+            val (major, minor) = stableRelease.matchEntire(version)?.destructured ?: return null
+            return KotlinMinorVersion(major.toIntOrNull() ?: return null, minor.toIntOrNull() ?: return null)
         }
     }
 }

@@ -47,7 +47,7 @@ public enum class MutationOperator {
     /** A computed non-null `Boolean` function result becomes `true` or `false`. */
     BOOLEAN_RETURN;
 
-    /** The name in the reports and in `docs/mutations.md`. */
+    /** The operator ID used in compiler options, report filter fields, and `docs/mutations.md`. */
     public val id: String get() = name.lowercase().replace('_', '-')
 
     public companion object {

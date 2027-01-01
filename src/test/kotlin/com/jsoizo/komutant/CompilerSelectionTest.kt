@@ -16,8 +16,8 @@ class CompilerSelectionTest {
 
     @Test
     fun rejectsUnknownAndPrereleaseCompilers() {
-        for (version in listOf("2.2.21", "3.0.0", "2.5.0-RC", "2.3")) {
-            assertFailsWith<GradleException> { compilerCoordinates(version) }
+        for (version in listOf("2.2.21", "3.0.0", "2.5.0-RC", "2.3", "02.05.0", "999999999999.0.0", "2.999999999999.0")) {
+            assertFailsWith<GradleException>(version) { compilerCoordinates(version) }
         }
     }
 

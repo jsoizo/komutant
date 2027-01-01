@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -93,6 +94,44 @@ class MutationPluginTest {
             MutationPlatform.JS to "scriptsNodeTest",
         )
         assertEquals(expected, mutationTargets(project).map { it.platform to it.testTask })
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    @Test
+    fun omitsWebTargetsWithoutThrowingWhenKotlinVersionIsUnsupported() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            jvm()
+            js { nodejs() }
+            wasmJs { nodejs() }
+        }
+
+        assertEquals(
+            listOf(MutationTarget.Jvm("jvm", "jvmTest")),
+            mutationTargets(project, kotlinVersion = null),
+        )
+    }
+
+    @Test
+    fun rejectsNativeTestTasksOfAnotherKindOfPlatform() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            iosSimulatorArm64("phone")
+            macosArm64("mac")
+        }
+        val simulatorTarget = MutationTarget.Native("phone", NativePlatform.IOS_SIMULATOR_ARM64, "phoneTest")
+        val hostTarget = MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest")
+        fun configure(task: String, target: MutationTarget) = (project.tasks.getByName(task) as AbstractTestTask).configureMutationTest(
+            InvocationFiles(directory),
+            WorkerSettings(project.path, target, MutationFilters(), selectRelevantTests = false),
+            RunMode.Baseline(timeoutSeconds = 1),
+            windowsJob = null,
+        )
+
+        configure("phoneTest", simulatorTarget)
+        configure("macTest", hostTarget)
+        assertFailsWith<GradleException> { configure("phoneTest", hostTarget) }
+        assertFailsWith<GradleException> { configure("macTest", simulatorTarget) }
     }
 
     @Test

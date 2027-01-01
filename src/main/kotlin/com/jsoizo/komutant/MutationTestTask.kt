@@ -9,6 +9,8 @@ import org.gradle.api.tasks.testing.TestResult
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.internal.testing.KotlinTestRunnerListener
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 import java.io.File
@@ -52,8 +54,11 @@ internal fun AbstractTestTask.configureMutationTest(
     }
     when (val target = settings.target) {
         is MutationTarget.Jvm, is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, mode.failFast)
-        is MutationTarget.Native -> requireType<KotlinNativeTest>()
-            .configureNativeMutationTest(target.nativePlatform, environment, files.hits, windowsJob, mode.failFast, failureRecorder)
+        is MutationTarget.Native -> {
+            val simulator = target.nativePlatform.simulator
+            val nativeTask = if (simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
+            nativeTask.configureNativeMutationTest(simulator, environment, files.hits, windowsJob, mode.failFast, failureRecorder)
+        }
         is MutationTarget.Web -> requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, mode.failFast, failureRecorder)
     }
     if (settings.target.recordsTestTimes && recording == BaselineRecording.TEST_TIMES) {
@@ -78,7 +83,7 @@ private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFas
 }
 
 private fun KotlinNativeTest.configureNativeMutationTest(
-    platform: NativePlatform,
+    simulator: Boolean,
     settings: Map<String, String>,
     hits: Path,
     windowsJob: String?,
@@ -93,7 +98,7 @@ private fun KotlinNativeTest.configureNativeMutationTest(
         }
     }
     // simctl passes only variables with this prefix to the tests, without the prefix
-    val launcherSettings = if (platform.simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
+    val launcherSettings = if (simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
     launcherSettings.forEach { (key, value) -> environment(key, value) }
     configureExternalMutationTest(launcherSettings, failFast, failureRecorder, { environment }) {
         if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)
