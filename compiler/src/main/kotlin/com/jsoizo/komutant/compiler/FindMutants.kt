@@ -18,19 +18,27 @@ import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 
 internal class FoundMutant(val target: IrExpression, val operator: MutantFinder, val mutant: Mutant)
 
+internal class FoundMutants(val mutants: List<FoundMutant>, val undecided: List<IrExpression>)
+
 internal class MutationCandidateExpressions(val expressions: List<IrExpression>, val parents: Map<IrElement, IrElement>)
 
 internal fun MutationContext.findMutants(
     expressions: List<IrExpression>,
     operators: List<MutantFinder>,
-): List<FoundMutant> =
-    expressions
-        .flatMap { target ->
-            operators.flatMap { operator -> operator.find(this, target).map { FoundMutant(target, operator, it) } }
+): FoundMutants {
+    val findings = expressions.flatMap { expression ->
+        operators.flatMap { operator ->
+            undecidedIfUnfamiliar(expression) { operator.find(this, expression) }.map { Triple(expression, operator, it) }
         }
-        .sortedWith(
-            compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { operators.indexOf(it.operator) }),
-        )
+    }
+    val mutants = findings.mapNotNull { (expression, operator, finding) ->
+        (finding as? Mutant)?.let { FoundMutant(it.target ?: expression, operator, it) }
+    }
+    return FoundMutants(
+        mutants.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { operators.indexOf(it.operator) })),
+        findings.mapNotNull { (_, _, finding) -> (finding as? Undecided)?.expression },
+    )
+}
 
 internal fun IrFile.mutationCandidateExpressions(): MutationCandidateExpressions {
     val expressions = mutableListOf<IrExpression>()

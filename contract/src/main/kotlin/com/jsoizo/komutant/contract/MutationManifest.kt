@@ -8,6 +8,7 @@ public data class MutationManifest(
     public val mutations: List<ManifestEntry>,
     public val skippedSources: List<String>,
     public val unmatchedIncludes: List<String> = emptyList(),
+    public val skippedMutations: List<SkippedMutation> = emptyList(),
 ) {
     init {
         val ids = mutableSetOf<Int>()
@@ -21,6 +22,10 @@ public data class MutationManifest(
         }
     }
 }
+
+/** A place without some of its mutations, because the compiler plugin could not tell whether they are safe. */
+@Serializable
+public data class SkippedMutation(public val file: String, public val line: Int, public val column: Int)
 
 @Serializable
 public data class ManifestEntry(public val id: Int, public val mutation: Mutation)

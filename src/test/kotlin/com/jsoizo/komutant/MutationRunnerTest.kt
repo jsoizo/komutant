@@ -155,6 +155,20 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun warnsOnceAboutSkippedMutationsInTheChangedFiles() {
+        fun warnings(changedFiles: Set<String>?, run: (MutationRunner) -> Unit): List<String> {
+            directory.resolve("invocations.txt").delete()
+            return buildList {
+                run(runner(listOf("skippedMutation", "pass", "pass", "pass", "pass"), changedFiles = changedFiles, warn = ::add))
+            }
+        }
+
+        assertTrue(warnings(changedFiles = null) { it.run() }.single().endsWith(": Logic.kt:3:9"))
+        assertTrue(warnings(changedFiles = setOf("Logic.kt")) { it.plan() }.single().endsWith(": Logic.kt:3:9"))
+        assertEquals(emptyList(), warnings(changedFiles = setOf("Price.kt")) { it.plan() })
+    }
+
+    @Test
     fun runsTheBaselineEvenIfNoChangedFileHasMutants() {
         for ((baseline, failed) in listOf("pass" to false, "fail" to true)) {
             directory.resolve("invocations.txt").delete()
@@ -545,6 +559,7 @@ class MutationRunnerTest {
         failFast: Boolean = false,
         changedFiles: Set<String>? = null,
         selectRelevantTests: Boolean = false,
+        warn: (String) -> Unit = {},
     ): MutationRunner {
         val java = File(System.getProperty("java.home"), "bin/java")
         val classpath = listOf(RunnerTestProcess::class.java, Unit::class.java).joinToString(File.pathSeparator) {
@@ -554,7 +569,7 @@ class MutationRunnerTest {
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
             GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
-            changedFiles, selectRelevantTests,
+            changedFiles, selectRelevantTests, warn,
         )
     }
 
@@ -641,6 +656,7 @@ internal object RunnerTestProcess {
             when (behavior) {
                 "duplicateId" -> records.replaceFirst("\"id\":3", "\"id\":1")
                 "twoFiles" -> records.replaceFirst("\"id\":1,\"mutation\":{\"file\":\"Logic.kt\"", "\"id\":1,\"mutation\":{\"file\":\"Price.kt\"")
+                "skippedMutation" -> records.replaceFirst("{", """{"skippedMutations":[{"file":"Logic.kt","line":3,"column":9}],""")
                 else -> records
             },
         )

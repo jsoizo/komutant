@@ -332,6 +332,7 @@ Skipped calls:
   - arguments to nullable Kotlin parameters (e.g., `s.isNullOrEmpty()`)
   - `return s` from a function with a nullable return type
   - later type checks (e.g., `s is String`)
+- If the Kotlin compiler or another compiler plugin compiles `?.`, `?:`, `&&`, or `||` to a form that Komutant does not recognize, the mutations whose safety depends on it are skipped. `testMutant` and `planMutant` print a warning with their locations.
 - `call-removal` can remove calls that provide a smart-cast check, such as `require(s != null)`. A later use of `s` can then fail and may crash the test process on Kotlin/Native.
 
 ## Several mutation operators on the same code

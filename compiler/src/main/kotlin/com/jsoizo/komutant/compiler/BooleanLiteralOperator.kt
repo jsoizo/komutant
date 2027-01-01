@@ -5,7 +5,6 @@ import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.builders.irFalse
 import org.jetbrains.kotlin.ir.builders.irIfThenElse
 import org.jetbrains.kotlin.ir.builders.irTrue
-import org.jetbrains.kotlin.ir.expressions.IrBlock
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
@@ -30,23 +29,25 @@ private fun MutationContext.booleanLiteralMutant(literal: IrConst): Mutant? {
     }
 }
 
-private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean = when (val parent = parentOf(literal)) {
-    // A function can end with `while (true)` without a return, so leaving the loop is undefined behavior on Native
-    is IrLoop -> parent.condition !== literal || literal.value == false
-    is IrBranch -> {
-        val operation = (parentOf(parent) as? IrWhen)?.takeIf { it.isLogical }
-        when {
-            parent.result === literal -> parent !== operation?.shortCircuitBranch
-            parent.condition === literal -> parent === operation?.leftOperandBranch && !isConditionOfExhaustiveWhen(literal)
+private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean {
+    val operator = logicalOperatorAround(literal)
+    return when (val parent = parentOf(literal)) {
+        // A function can end with `while (true)` without a return, so leaving the loop is undefined behavior on Native
+        is IrLoop -> parent.condition !== literal || literal.value == false
+        is IrBranch -> when {
+            parent.result === literal -> literal !== operator?.shortCircuitResult
+            parent.condition === literal -> literal === operator?.left && !isConditionOfExhaustiveWhen(literal)
             else -> false
         }
+        is IrCall -> !isConditionOfExhaustiveWhen(parent)
+        else -> true
     }
-    is IrCall -> !isConditionOfExhaustiveWhen(parent)
-    else -> true
 }
 
 private fun MutationContext.isConditionOfExhaustiveWhen(element: IrElement): Boolean {
-    val branch = parentOf(element) as? IrBranch ?: return false
+    val parent = parentOf(element)
+    if (parent is IrCall && parent.symbol == builtIns.booleanNotSymbol) return isConditionOfExhaustiveWhen(parent)
+    val branch = parent as? IrBranch ?: return false
     val conditional = parentOf(branch) as? IrWhen ?: return false
     return when (conditional.origin) {
         IrStatementOrigin.OROR -> isConditionOfExhaustiveWhen(conditional)
@@ -63,6 +64,6 @@ private fun MutationContext.isPartOfRequiredCheck(literal: IrConst, value: Boole
             if (operand.type.isNullable()) breaksIndirectSmartCast(comparison, it) else breaksSmartCast(comparison, it)
         }
     }
-    val elvis = parentOf(literal)?.let(::parentOf)?.let(::parentOf) as? IrBlock
-    return elvis?.origin == IrStatementOrigin.ELVIS && breaksSmartCast(elvis, !value)
+    val elvis = elvisAround(literal)
+    return elvis != null && breaksSmartCast(elvis, !value)
 }

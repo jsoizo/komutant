@@ -10,7 +10,9 @@ import org.jetbrains.kotlin.ir.expressions.IrWhen
 
 internal val conditionOperator = MutantFinder(
     find = { expression ->
-        listOfNotNull(conditionMutant(expression, fixed = false), conditionMutant(expression, fixed = true))
+        listOf(false, true).flatMap { fixed ->
+            undecidedIfUnfamiliar(expression) { listOfNotNull(conditionMutant(expression, fixed)) }
+        }
     },
 )
 

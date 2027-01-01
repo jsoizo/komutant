@@ -2,12 +2,9 @@ package com.jsoizo.komutant.compiler
 
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.declarations.IrVariable
-import org.jetbrains.kotlin.ir.expressions.IrBlock
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFieldAccessExpression
 import org.jetbrains.kotlin.ir.expressions.IrMemberAccessExpression
-import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
 import org.jetbrains.kotlin.lexer.KotlinLexer
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -68,8 +65,7 @@ internal class SourceText(private val text: String) {
 private fun IrElement.operands(): List<IrExpression> = when (this) {
     is IrMemberAccessExpression<*> -> arguments.filterNotNull()
     is IrFieldAccessExpression -> listOfNotNull(receiver)
-    is IrBlock -> listOfNotNull((statements.firstOrNull() as? IrVariable)?.initializer.takeIf { origin == IrStatementOrigin.SAFE_CALL })
-    else -> emptyList()
+    else -> listOfNotNull(safeCall()?.left)
 }
 
 private fun String.codeTokens(): NavigableMap<Int, IElementType> = TreeMap<Int, IElementType>().also { tokens ->

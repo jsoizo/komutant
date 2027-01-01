@@ -105,18 +105,13 @@ private fun MutationContext.narrowings(condition: IrExpression, outcome: Boolean
         IrTypeOperator.NOT_INSTANCEOF -> if (outcome) emptyList() else typeNarrowings(condition)
         else -> emptyList()
     }
-    is IrWhen -> if (condition.isLogical) {
-        combine(condition, outcome, narrowings(condition.leftOperand, outcome), narrowings(condition.rightOperand, outcome))
-    } else {
-        emptyList()
-    }
-    is IrBlock -> if (condition.origin == IrStatementOrigin.ELVIS) {
-        val fallback = (condition.statements.last() as IrWhen).branches.first().result as? IrConst
-        val left = (condition.statements.first() as IrVariable).initializer
-        if (fallback != null && fallback.value != outcome) left?.let(::narrowingsIfNotNull).orEmpty() else emptyList()
-    } else {
-        emptyList()
-    }
+    is IrWhen -> condition.logicalOperator()?.let {
+        combine(it, outcome, narrowings(it.left, outcome), narrowings(it.right, outcome))
+    }.orEmpty()
+    is IrBlock -> condition.elvis()?.let { elvis ->
+        val fallback = elvis.whenNull as? IrConst
+        if (fallback != null && fallback.value != outcome) narrowingsIfNotNull(elvis.left) else emptyList()
+    }.orEmpty()
     else -> emptyList()
 }
 
@@ -128,10 +123,10 @@ private fun MutationContext.indirectNarrowings(condition: IrExpression, outcome:
     condition is IrCall && condition.isEquality() ->
         condition.comparedToBoolean().flatMap { (operand, value) -> indirectNarrowings(operand, outcome == value) }
     condition is IrCall -> contractNarrowings(condition)
-    condition is IrBlock && condition.origin == IrStatementOrigin.SAFE_CALL ->
-        indirectNarrowings(condition.safeCallSelector, outcome)
-    condition is IrWhen && condition.isLogical ->
-        indirectNarrowings(condition.leftOperand, outcome) + indirectNarrowings(condition.rightOperand, outcome)
+    condition is IrBlock -> condition.safeCall()?.let { indirectNarrowings(it.whenNotNull, outcome) }.orEmpty()
+    condition is IrWhen -> condition.logicalOperator()?.let {
+        indirectNarrowings(it.left, outcome) + indirectNarrowings(it.right, outcome)
+    }.orEmpty()
     else -> emptyList()
 }
 
@@ -161,7 +156,7 @@ private fun IrCall.unboxedArguments(): List<IrExpression> =
         argument?.takeIf { parameter.type.isPrimitiveType() && !it.type.isPrimitiveType() }
     }
 
-private fun combine(logical: IrWhen, outcome: Boolean, left: List<Narrowing>, right: List<Narrowing>): List<Narrowing> =
+private fun combine(logical: LogicalOperator, outcome: Boolean, left: List<Narrowing>, right: List<Narrowing>): List<Narrowing> =
     if (logical.isAnd == outcome) {
         left + right
     } else {
@@ -204,19 +199,12 @@ private fun MutationContext.narrowingsIfNotNull(expression: IrExpression): List<
             else -> emptyList()
         }
         is IrGetValue -> expression.immutableInitializer()?.let(::narrowingsIfNotNull).orEmpty()
-        is IrBlock -> if (expression.origin == IrStatementOrigin.SAFE_CALL) {
-            val receiver = (expression.statements.first() as IrVariable).initializer
-            receiver?.let(::narrowingsIfNotNull).orEmpty() + narrowingsIfNotNull(expression.safeCallSelector)
-        } else {
-            emptyList()
-        }
+        is IrBlock -> expression.safeCall()?.let { narrowingsIfNotNull(it.left) + narrowingsIfNotNull(it.whenNotNull) }.orEmpty()
         is IrCall -> if (expression.type.isNullable()) contractNarrowings(expression) else emptyList()
         else -> emptyList()
     }
     return narrowedInside + listOfNotNull(expression.stableValue()?.let { Narrowing(it, type = null) })
 }
-
-private val IrBlock.safeCallSelector get() = (statements.last() as IrWhen).branches.last().result
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrGetValue.immutableInitializer(): IrExpression? =
@@ -248,13 +236,13 @@ private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpress
     if (parent is IrLoop && parent.condition === expression && outcome) return hasCast(narrowing, parent.body)
 
     val conditional = (parent as? IrBranch)?.let(::parentOf) as? IrWhen
+    val operator = conditional?.logicalOperator()
     return when {
         parent !is IrBranch || conditional == null -> runsCastAfter(narrowing, expression)
-        conditional.isLogical -> {
-            val evaluatesRight = conditional.leftOperand === expression && outcome == conditional.isAnd
-            val right = conditional.rightOperand
-            val narrowedAgain = evaluatesRight && narrowings(right, outcome).any { it.implies(narrowing) }
-            (evaluatesRight && hasCast(narrowing, right)) || (!narrowedAgain && runsCast(narrowing, conditional, outcome))
+        operator != null -> {
+            val evaluatesRight = operator.left === expression && outcome == operator.isAnd
+            val narrowedAgain = evaluatesRight && narrowings(operator.right, outcome).any { it.implies(narrowing) }
+            (evaluatesRight && hasCast(narrowing, operator.right)) || (!narrowedAgain && runsCast(narrowing, conditional, outcome))
         }
         parent.condition !== expression -> runsCastAfter(narrowing, expression)
         else -> {
@@ -299,9 +287,10 @@ private fun IrElement.assigns(variable: IrSymbol): Boolean =
 private fun MutationContext.hasCast(narrowing: Narrowing, branches: List<IrBranch>): Boolean {
     val branch = branches.firstOrNull() ?: return false
     fun narrowsAgain(outcome: Boolean) = narrowings(branch.condition, outcome).any { it.implies(narrowing) }
+    // Without a cast, the condition does not matter, so an unfamiliar shape in it must not stop the mutation
     return hasCast(narrowing, branch.condition) ||
-        (!narrowsAgain(true) && hasCast(narrowing, branch.result)) ||
-        (!narrowsAgain(false) && hasCast(narrowing, branches.drop(1)))
+        (hasCast(narrowing, branch.result) && !narrowsAgain(true)) ||
+        (hasCast(narrowing, branches.drop(1)) && !narrowsAgain(false))
 }
 
 private fun MutationContext.hasCast(narrowing: Narrowing, element: IrElement?): Boolean {

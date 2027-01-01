@@ -41,6 +41,8 @@ Use a host path without `::` for `$hits`. Wasmtime uses that separator between t
 
 Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
 
+If the plugin cannot tell whether a mutation is safe, because `?.`, `?:`, `&&`, or `||` was compiled to a form that it does not recognize, it leaves the mutation out and adds the `file`, `line`, and `column` of the expression to the manifest's `skippedMutations` array. The manifest has no such array if nothing was skipped.
+
 ## Compiler plugin ordering
 
 A compiler plugin that runs before Komutant can remove source positions or copy code. This can cause missing mutants or unexpected `NO_COVERAGE` results. If this happens, consider using `-Xcompiler-plugin-order` to run Komutant before that plugin. Replace `other.plugin.id` with the ID the plugin registers with the Kotlin compiler.

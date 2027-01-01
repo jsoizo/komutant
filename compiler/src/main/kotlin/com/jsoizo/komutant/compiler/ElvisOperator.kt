@@ -1,18 +1,15 @@
 package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
-import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 
 internal val elvisOperator = MutantFinder(
     find = { expression -> listOfNotNull(elvisMutant(expression)) },
 )
 
 private fun MutationContext.elvisMutant(expression: IrExpression): Mutant? {
-    val elvis = blockOfNullCheck(expression, IrStatementOrigin.ELVIS) ?: return null
-    val left = (elvis.statements.first() as IrVariable).initializer ?: return null
-    val range = source.rangeOf(elvis) ?: return null
-    val right = source.textAfterToken(range.copy(start = left.endOffset), "?:") ?: return null
-    return Mutant(MutatorName.LogicalOperator, range, right) { current -> treatAsNull(current) }
+    val elvis = expression.elvis() ?: return null
+    val range = source.rangeOf(expression) ?: return null
+    val right = source.textAfterToken(range.copy(start = elvis.left.endOffset), "?:") ?: return null
+    return Mutant(MutatorName.LogicalOperator, range, right, target = elvis.nullCheck) { current -> treatAsNull(current) }
 }

@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.name.CallableId
 internal class MutantFinder(
     /** Embed this finder after others on the same expression, so its temporary wraps their rewritten result. */
     val wrapsOthers: Boolean = false,
-    val find: MutationContext.(IrExpression) -> List<Mutant>,
+    val find: MutationContext.(IrExpression) -> List<Finding>,
 )
 
 internal val MutationOperator.finder: MutantFinder
@@ -48,12 +48,26 @@ internal val MutationOperator.finder: MutantFinder
         MutationOperator.BOOLEAN_RETURN -> booleanReturnOperator
     }
 
+internal sealed interface Finding
+
 internal class Mutant(
     val mutatorName: MutatorName,
     val range: SourceRange,
     val replacement: String,
+    /** The expression inside the found one that [embed] rewrites, if it does not rewrite the found one. */
+    val target: IrExpression? = null,
     val embed: MutationBuilder.(current: IrExpression) -> IrExpression,
-)
+) : Finding
+
+/** A mutation of [expression] that is left out, because an unfamiliar shape hides whether it is safe. */
+internal class Undecided(val expression: IrExpression) : Finding
+
+internal fun undecidedIfUnfamiliar(expression: IrExpression, find: () -> List<Finding>): List<Finding> =
+    try {
+        find()
+    } catch (_: UnfamiliarShapeException) {
+        listOf(Undecided(expression))
+    }
 
 internal class MutationContext(
     val source: SourceText,
