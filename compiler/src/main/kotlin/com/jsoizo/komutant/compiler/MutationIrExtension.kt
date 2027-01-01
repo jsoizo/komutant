@@ -64,6 +64,7 @@ internal class MutationIrExtension(
                 builtIns,
                 candidates.parents,
                 // The replacement of the deprecated function does not exist in Kotlin 2.3.10
+                @Suppress("DEPRECATION")
                 pluginContext::referenceFunctions,
                 skipsRequiredCode,
                 excludedCalls,

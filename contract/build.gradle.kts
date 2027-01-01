@@ -14,9 +14,13 @@ java {
 }
 kotlin.compilerOptions {
     jvmTarget.set(JvmTarget.JVM_17)
+    allWarningsAsErrors.set(true)
+    extraWarnings.set(true)
+    freeCompilerArgs.add("-Xreturn-value-checker=check")
     // The oldest supported compiler reads these classes when it builds its compiler plugin
     languageVersion.set(KotlinVersion.KOTLIN_2_3)
     apiVersion.set(KotlinVersion.KOTLIN_2_3)
 }
+kotlin.explicitApi()
 
 dependencies { implementation(libs.kotlinx.serialization.core) }

@@ -2,6 +2,7 @@ import com.jsoizo.komutant.checks.readReport
 import com.vanniktech.maven.publish.DeploymentValidation
 import org.gradle.plugin.compatibility.compatibility
 import org.gradle.plugins.signing.SigningExtension
+import org.gradle.api.tasks.compile.JavaCompile
 
 buildscript {
     repositories { mavenCentral() }
@@ -26,7 +27,19 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
-kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+kotlin {
+    explicitApi()
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
+        extraWarnings.set(true)
+        freeCompilerArgs.add("-Xreturn-value-checker=check")
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
 
 gradlePlugin {
     website = "https://github.com/jsoizo/komutant"

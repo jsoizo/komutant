@@ -1,14 +1,14 @@
 package com.jsoizo.komutant.contract
 
-const val COMPILER_PLUGIN_ID = "com.jsoizo.komutant"
+public const val COMPILER_PLUGIN_ID: String = "com.jsoizo.komutant"
 
 /** The options that the Gradle plugin passes to the compiler plugin. */
-enum class CompilerOption(
-    val optionName: String,
-    val valueDescription: String,
-    val description: String,
-    val required: Boolean = false,
-    val repeatable: Boolean = false,
+public enum class CompilerOption(
+    public val optionName: String,
+    public val valueDescription: String,
+    public val description: String,
+    public val required: Boolean = false,
+    public val repeatable: Boolean = false,
 ) {
     MANIFEST("manifest", "<absolute path>", "Output path for the mutation manifest"),
     SOURCE_ROOT("sourceRoot", "<absolute path>", "Project directory used to compute relative source paths"),
@@ -23,12 +23,12 @@ enum class CompilerOption(
         "Instrument a test compilation to record which test reaches each mutant, instead of embedding mutants",
     );
 
-    fun arguments(value: String): List<String> = listOf("-P", "plugin:$COMPILER_PLUGIN_ID:$optionName=${escape(value)}")
+    public fun arguments(value: String): List<String> = listOf("-P", "plugin:$COMPILER_PLUGIN_ID:$optionName=${escape(value)}")
 
-    companion object {
+    public companion object {
         // The Kotlin compiler splits the value of -P at commas
         private fun escape(value: String): String = value.replace("%", "%25").replace(",", "%2C")
 
-        fun unescape(value: String): String = value.replace("%2C", ",").replace("%25", "%")
+        public fun unescape(value: String): String = value.replace("%2C", ",").replace("%25", "%")
     }
 }

@@ -16,7 +16,12 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
-kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+kotlin.compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    allWarningsAsErrors.set(true)
+    extraWarnings.set(true)
+    freeCompilerArgs.add("-Xreturn-value-checker=check")
+}
 
 val bundled = configurations.create("bundled") {
     isTransitive = false
@@ -200,7 +205,11 @@ for (version in listOf(libs.versions.kotlin23.get(), libs.versions.kotlin24.get(
         mainClass.set("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
         doFirst {
             classes.get().asFile.deleteRecursively()
-            args("-no-stdlib", "-no-reflect", "-jvm-target", "17", "-classpath", (classpath + bundled).asPath)
+            args(
+                "-no-stdlib", "-no-reflect", "-jvm-target", "17",
+                "-Werror", "-Wextra", "-Xreturn-value-checker=check",
+                "-classpath", (classpath + bundled).asPath,
+            )
             args("-d", classes.get().asFile.absolutePath)
             args(sources.files.sorted().map { it.absolutePath })
         }

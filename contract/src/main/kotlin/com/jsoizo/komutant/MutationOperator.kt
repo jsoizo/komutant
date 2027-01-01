@@ -1,7 +1,7 @@
 package com.jsoizo.komutant
 
 /** The rules that create mutations. `docs/mutations.md` describes each one under its [id]. */
-enum class MutationOperator {
+public enum class MutationOperator {
     /** `a < b` becomes `a <= b`. */
     BOUNDARY,
 
@@ -48,5 +48,5 @@ enum class MutationOperator {
     BOOLEAN_RETURN;
 
     /** The name in the reports and in `docs/mutations.md`. */
-    val id: String get() = name.lowercase().replace('_', '-')
+    public val id: String get() = name.lowercase().replace('_', '-')
 }

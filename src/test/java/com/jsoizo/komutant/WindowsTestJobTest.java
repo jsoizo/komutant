@@ -20,15 +20,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WindowsTestJobTest {
     @Test
     void stopsOnlyTheSelectedJobAfterTheTestProcessExits(@TempDir Path directory) throws Exception {
-        try (var stopped = WindowsTestJob.create(); var other = WindowsTestJob.create()) {
+        try (var stopped = WindowsTestJob.create()) {
             ProcessHandle stoppedChild = startOrphan(stopped, directory.resolve("stopped"));
-            ProcessHandle otherChild = startOrphan(other, directory.resolve("other"));
+            ProcessHandle otherChild;
+            try (var other = WindowsTestJob.create()) {
+                otherChild = startOrphan(other, directory.resolve("other"));
 
-            WindowsTestJob.stop(stopped.name());
-            stoppedChild.onExit().get(10, TimeUnit.SECONDS);
-            assertTrue(otherChild.isAlive(), "Stopping one job killed the child of a separate run");
-
-            other.close();
+                WindowsTestJob.stop(stopped.name());
+                stoppedChild.onExit().get(10, TimeUnit.SECONDS);
+                assertTrue(otherChild.isAlive(), "Stopping one job killed the child of a separate run");
+            }
             otherChild.onExit().get(10, TimeUnit.SECONDS);
         }
     }
