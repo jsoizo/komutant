@@ -122,7 +122,7 @@ class MutationRunnerTest {
             directory.resolve("invocations.txt").delete()
             val runner = runner(listOf("twoFiles", "pass", "fail", "fail", "pass"), changedFiles = changedFiles)
 
-            val plan = assertIs<TargetPlan.ManifestLoaded>(runner.plan())
+            val plan = assertIs<TargetPlan.Executable>(runner.plan())
 
             assertEquals(listOf(TestTime("Boundary.equal", 42)), plan.testTimes)
             assertEquals(covered, plan.mutationsToRun.keys.toList())
@@ -131,12 +131,21 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun plansNoRunAfterAFailedBaseline() {
+        val plan = assertIs<TargetPlan.BaselineFailed>(runner(listOf("ok", "fail", "fail", "pass", "pass")).plan())
+
+        val reason = assertIs<BaselineResult.Error>(plan.baseline).reason
+        assertEquals(Reason.BaselineTestsFailed(KillCause.TestFailures("Boundary.equal")), reason)
+        assertEquals(listOf("build", "0"), invocations())
+    }
+
+    @Test
     fun recordsTimingsEvenWhenTheOldTimingPathIsBlocked() {
         val path = directory.resolve("mutation/jvm-test-times.json")
         path.mkdirs()
         path.resolve("keep").writeText("unrelated")
 
-        val plan = assertIs<TargetPlan.ManifestLoaded>(runner(listOf("ok", "pass", "fail", "pass", "pass")).plan())
+        val plan = assertIs<TargetPlan.Executable>(runner(listOf("ok", "pass", "fail", "pass", "pass")).plan())
 
         assertEquals(listOf(1, 2), plan.mutationsToRun.keys.toList())
         assertEquals(listOf(TestTime("Boundary.equal", 42)), plan.testTimes)
@@ -147,7 +156,7 @@ class MutationRunnerTest {
     fun plansCoveredMutantsWhenTimingDataIsUnavailable() {
         for (behavior in listOf("missingTimes", "unreadableTimes")) {
             directory.resolve("invocations.txt").delete()
-            val plan = assertIs<TargetPlan.ManifestLoaded>(runner(listOf("ok", behavior, "fail", "pass", "pass")).plan())
+            val plan = assertIs<TargetPlan.Executable>(runner(listOf("ok", behavior, "fail", "pass", "pass")).plan())
 
             assertEquals(listOf(1, 2), plan.mutationsToRun.keys.toList())
             assertEquals(emptyList(), plan.testTimes)
@@ -176,7 +185,7 @@ class MutationRunnerTest {
         val result = runTarget()
 
         assertEquals("e: keep", log.readText())
-        assertEquals(emptyList(), assertIs<TargetResult.ManifestUnavailable>(result).buildErrors)
+        assertEquals(emptyList(), assertIs<TargetOutcome.ManifestUnavailable>(result).buildErrors)
         assertFalse(directory.resolve("invocations.txt").exists())
     }
 
@@ -408,7 +417,7 @@ class MutationRunnerTest {
 
     @Test
     fun failedPreparationBlocksTestRuns() {
-        val result = assertIs<TargetResult.ManifestUnavailable>(runTarget(build = "fail"))
+        val result = assertIs<TargetOutcome.ManifestUnavailable>(runTarget(build = "fail"))
         val report = assertIs<ReportTarget.ManifestUnavailable>(result.toReport())
 
         val log = directory.resolve("output/jvm/build.log")

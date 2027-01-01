@@ -87,7 +87,7 @@ internal data class ReportMutant(
 )
 
 internal fun TargetResult.toReport(): ReportTarget = when (this) {
-    is TargetResult.ManifestUnavailable -> ReportTarget.ManifestUnavailable(ReportManifestError(summary, cause, log))
+    is TargetOutcome.ManifestUnavailable -> ReportTarget.ManifestUnavailable(ReportManifestError(summary, cause, log))
     is TargetResult.ManifestLoaded -> ReportTarget.ManifestLoaded(
         baseline = baseline.toReport(),
         mutants = mutants.map { it.toReport() },
@@ -159,13 +159,13 @@ internal fun Reason.describe(): String = when (this) {
 }
 
 internal fun TargetOutcome.headline(name: String): String = when (this) {
-    is TargetResult.ManifestUnavailable -> "$name: $summary $cause"
+    is TargetOutcome.ManifestUnavailable -> "$name: $summary $cause"
     is TargetOutcome.ManifestLoaded -> with(baseline.toReport()) {
         "$name baseline: $status" + reason?.let { " ($it)" }.orEmpty()
     }
 }
 
-internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
+internal fun TargetPlan.Executable.describe(name: String): List<String> {
     val total = mutationsToRun.size
     val mutantLabel = if (total == 1) "mutant" else "mutants"
     val rows = mutantsByFile()
@@ -177,11 +177,11 @@ internal fun TargetPlan.ManifestLoaded.describe(name: String): List<String> {
         describeSlowestTests(name, testTimes)
 }
 
-internal fun TargetPlan.ManifestLoaded.mutantsByFile(): Map<String, Int> =
+internal fun TargetPlan.Executable.mutantsByFile(): Map<String, Int> =
     mutationsToRun.values.groupingBy { it.file }.eachCount().toList()
         .sortedWith(compareByDescending<Pair<String, Int>> { (_, count) -> count }.thenBy { (file, _) -> file }).toMap()
 
-internal val TargetPlan.ManifestLoaded.noCoverageCount: Int get() = mutations.size - mutationsToRun.size
+internal val TargetPlan.Executable.noCoverageCount: Int get() = mutations.size - mutationsToRun.size
 
 internal fun List<TestTime>.slowestFirst(): List<TestTime> =
     sortedWith(compareByDescending(TestTime::milliseconds).thenBy(TestTime::test))
@@ -195,7 +195,7 @@ private fun describeSlowestTests(name: String, times: List<TestTime>): List<Stri
 }
 
 internal fun TargetOutcome.warnings(name: String): List<String> = when (this) {
-    is TargetResult.ManifestUnavailable -> emptyList()
+    is TargetOutcome.ManifestUnavailable -> emptyList()
     is TargetPlan.ManifestLoaded -> listOfNotNull(skippedSourcesWarning(name))
     is TargetResult.ManifestLoaded -> listOfNotNull(
         finalBaseline?.takeIf { unreliable }?.toReport()?.let {
@@ -212,7 +212,7 @@ private fun TargetOutcome.ManifestLoaded.skippedSourcesWarning(name: String): St
 internal fun Collection<TargetOutcome>.unmatchedIncludesWarning(): String? =
     map { target ->
         when (target) {
-            is TargetResult.ManifestUnavailable -> emptySet()
+            is TargetOutcome.ManifestUnavailable -> emptySet()
             is TargetOutcome.ManifestLoaded -> target.unmatchedIncludes.toSet()
         }
     }.reduceOrNull(Set<String>::intersect)?.takeIf { it.isNotEmpty() }

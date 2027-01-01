@@ -92,7 +92,7 @@ public class MutationPlugin : Plugin<Project> {
             project, extension, options, output, MutationRunner::run,
             describe = { target, result ->
                 when (result) {
-                    is TargetResult.ManifestUnavailable -> result.describe(target, output)
+                    is TargetOutcome.ManifestUnavailable -> result.describe(target, output)
                     is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, outcome) ->
                         "$target ${mutation.file}:${mutation.line}:${mutation.column} ${outcome.status}"
                     }
@@ -123,9 +123,9 @@ public class MutationPlugin : Plugin<Project> {
             project, extension, runOptions(project, extension), logs, MutationRunner::plan,
             describe = { target, plan ->
                 when (plan) {
-                    is TargetResult.ManifestUnavailable -> plan.describe(target, logs)
-                    is TargetPlan.ManifestLoaded ->
-                        if (plan.failed) plan.describeBaseline(target, logs) else plan.describe(target)
+                    is TargetOutcome.ManifestUnavailable -> plan.describe(target, logs)
+                    is TargetPlan.BaselineFailed -> plan.describeBaseline(target, logs)
+                    is TargetPlan.Executable -> plan.describe(target)
                 }
             },
             save = { targets, requestedTargets, _, diff ->
@@ -137,7 +137,7 @@ public class MutationPlugin : Plugin<Project> {
 
     private fun mutationOutput(project: Project): File = project.layout.buildDirectory.dir(OUTPUT_DIRECTORY).get().asFile
 
-    private fun TargetResult.ManifestUnavailable.describe(target: String, logs: File): List<String> =
+    private fun TargetOutcome.ManifestUnavailable.describe(target: String, logs: File): List<String> =
         listOf(headline(target)) + buildErrors + "Build log: ${logs.resolve(log)}"
 
     private fun TargetOutcome.ManifestLoaded.describeBaseline(target: String, logs: File): List<String> {

@@ -91,7 +91,7 @@ internal object MutationReport {
     ): String {
         val outcomesByTarget = targets.mapValues { (_, target) ->
             when (target) {
-                is TargetResult.ManifestUnavailable -> emptyMap()
+                is TargetOutcome.ManifestUnavailable -> emptyMap()
                 is TargetResult.ManifestLoaded -> target.mutants.associate { it.mutation to it.outcome }
             }
         }
@@ -166,7 +166,7 @@ internal object MutationReport {
     private fun TD.result(target: TargetResult, outcome: MutantOutcome?) {
         val (status, reason) = when {
             outcome != null -> outcome.status.name to outcome.reasonText()
-            target is TargetResult.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
+            target is TargetOutcome.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
             else -> "ABSENT" to null
         }
         span(status) { +status }

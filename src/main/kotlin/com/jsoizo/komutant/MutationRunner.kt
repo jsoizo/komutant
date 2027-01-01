@@ -44,30 +44,30 @@ internal class MutationRunner(
         val log = logDirectory.resolve("build.log")
         prepare(log)?.let { return it }
         return when (val file = readManifest(files.manifest)) {
-            is ManifestFile.Invalid -> TargetResult.ManifestUnavailable(file.summary, file.cause, reportPath(log))
+            is ManifestFile.Invalid -> TargetOutcome.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> {
                 val (baseline, duration) = measureTimedValue {
                     runBaseline(file.manifest, "baseline", recordTimes, recordTestHits = selectRelevantTests && !recordTimes)
                 }
-                TargetPlan.ManifestLoaded(file.manifest, baseline, duration, changedFiles)
+                when (baseline) {
+                    is BaselineResult.Passed -> TargetPlan.Executable(file.manifest, baseline, duration, changedFiles)
+                    is BaselineResult.Failed -> TargetPlan.BaselineFailed(file.manifest, baseline, changedFiles)
+                }
             }
         }
     }
 
     fun run(): TargetResult = when (val plan = preparePlan(recordTimes = false)) {
-        is TargetResult.ManifestUnavailable -> plan
-        is TargetPlan.ManifestLoaded -> runMutants(plan)
+        is TargetOutcome.ManifestUnavailable -> plan
+        is TargetPlan.BaselineFailed -> plan.toResult()
+        is TargetPlan.Executable -> runMutants(plan)
     }
 
-    private fun runMutants(plan: TargetPlan.ManifestLoaded): TargetResult.ManifestLoaded {
+    private fun runMutants(plan: TargetPlan.Executable): TargetResult.ManifestLoaded {
         val (manifest, baseline, baselineDuration) = plan
         val mutantLimit = mutantTimeLimit(fixedMutantTimeoutSeconds, baselineDuration)
         val mutants = plan.mutations.map { (id, mutation) ->
-            val outcome = when {
-                baseline !is BaselineResult.Passed -> MutantOutcome.Error(Reason.BaselineDidNotPass)
-                id !in plan.mutationsToRun -> MutantOutcome.NotReached
-                else -> runMutant(manifest, baseline, id, mutantLimit)
-            }
+            val outcome = if (id in plan.mutationsToRun) runMutant(manifest, baseline, id, mutantLimit) else MutantOutcome.NotReached
             MutantResult(id, mutation, outcome)
         }
         val detected = mutants.any { it.outcome is MutantOutcome.Killed || it.outcome is MutantOutcome.Timeout }
@@ -110,8 +110,8 @@ internal class MutationRunner(
 
     private fun reportPath(log: File): String = log.relativeTo(output).invariantSeparatorsPath
 
-    private fun prepare(log: File): TargetResult.ManifestUnavailable? {
-        fun failure(cause: String, buildErrors: List<String> = emptyList()) = TargetResult.ManifestUnavailable(
+    private fun prepare(log: File): TargetOutcome.ManifestUnavailable? {
+        fun failure(cause: String, buildErrors: List<String> = emptyList()) = TargetOutcome.ManifestUnavailable(
             "Could not load the mutation manifest because the preparation build failed.", cause, reportPath(log), buildErrors,
         )
         return try {

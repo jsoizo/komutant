@@ -34,6 +34,8 @@ internal sealed interface TestExecution {
 internal sealed interface BaselineResult {
     val log: String
 
+    sealed interface Failed : BaselineResult
+
     data class Passed(
         override val log: String,
         val tests: Map<TestCase, Int>,
@@ -41,8 +43,8 @@ internal sealed interface BaselineResult {
         val testTimes: List<TestTime> = emptyList(),
         val testClassesByHit: Map<Int, Set<String>> = emptyMap(),
     ) : BaselineResult
-    data class Timeout(override val log: String, val timeoutSeconds: Int) : BaselineResult
-    data class Error(val reason: Reason.Baseline, override val log: String) : BaselineResult
+    data class Timeout(override val log: String, val timeoutSeconds: Int) : Failed
+    data class Error(val reason: Reason.Baseline, override val log: String) : Failed
 }
 
 internal sealed interface MutantOutcome {
@@ -111,36 +113,60 @@ internal sealed interface TargetOutcome {
         val skippedSources: List<String>
         val unmatchedIncludes: List<String>
     }
-}
 
-internal sealed interface TargetPlan : TargetOutcome {
-    data class ManifestLoaded(
-        val manifest: MutationManifest,
-        override val baseline: BaselineResult,
-        val baselineDuration: Duration,
-        val changedFiles: Set<String>?,
-    ) : TargetPlan, TargetOutcome.ManifestLoaded {
-        val mutations: Map<Int, Mutation> = manifest.mutations.associateTo(sortedMapOf()) { it.id to it.mutation }
-            .filterValues { changedFiles == null || it.file in changedFiles }
-        val mutationsToRun = mutations.filterKeys { baseline is BaselineResult.Passed && it in baseline.hits }
-        val testTimes get() = (baseline as? BaselineResult.Passed)?.testTimes.orEmpty()
-        override val hasMutants get() = mutations.isNotEmpty()
-        override val skippedSources get() = manifest.skippedSources
-        override val unmatchedIncludes get() = manifest.unmatchedIncludes
-        override val failed get() = baseline !is BaselineResult.Passed
-    }
-}
-
-internal sealed interface TargetResult : TargetOutcome {
     data class ManifestUnavailable(
         val summary: String,
         val cause: String,
         val log: String,
         val buildErrors: List<String> = emptyList(),
-    ) : TargetResult, TargetPlan {
+    ) : TargetPlan, TargetResult {
         override val failed get() = true
     }
+}
 
+internal sealed interface TargetPlan : TargetOutcome {
+    sealed interface ManifestLoaded : TargetPlan, TargetOutcome.ManifestLoaded {
+        val manifest: MutationManifest
+        val mutations: Map<Int, Mutation>
+        override val hasMutants get() = mutations.isNotEmpty()
+        override val skippedSources get() = manifest.skippedSources
+        override val unmatchedIncludes get() = manifest.unmatchedIncludes
+    }
+
+    data class Executable(
+        override val manifest: MutationManifest,
+        override val baseline: BaselineResult.Passed,
+        val baselineDuration: Duration,
+        val changedFiles: Set<String>?,
+    ) : ManifestLoaded {
+        override val mutations = manifest.mutationsIn(changedFiles)
+        val mutationsToRun = mutations.filterKeys { it in baseline.hits }
+        val testTimes get() = baseline.testTimes
+        override val failed get() = false
+    }
+
+    data class BaselineFailed(
+        override val manifest: MutationManifest,
+        override val baseline: BaselineResult.Failed,
+        val changedFiles: Set<String>?,
+    ) : ManifestLoaded {
+        override val mutations = manifest.mutationsIn(changedFiles)
+        override val failed get() = true
+
+        fun toResult(): TargetResult.ManifestLoaded = TargetResult.ManifestLoaded(
+            baseline,
+            mutations.map { (id, mutation) -> MutantResult(id, mutation, MutantOutcome.Error(Reason.BaselineDidNotPass)) },
+            skippedSources,
+            unmatchedIncludes,
+            finalBaseline = null,
+        )
+    }
+}
+
+private fun MutationManifest.mutationsIn(changedFiles: Set<String>?): Map<Int, Mutation> =
+    mutations.associateTo(sortedMapOf()) { it.id to it.mutation }.filterValues { changedFiles == null || it.file in changedFiles }
+
+internal sealed interface TargetResult : TargetOutcome {
     data class ManifestLoaded(
         override val baseline: BaselineResult,
         val mutants: List<MutantResult>,
