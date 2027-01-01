@@ -67,8 +67,8 @@ class MutationReportTest {
             requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.<Slow>Test", "A.b"),
-                includedOperators = listOf("boundary", "elvis"),
-                excludedOperators = listOf("elvis", "range"),
+                includedOperators = listOf(MutationOperator.BOUNDARY, MutationOperator.ELVIS),
+                excludedOperators = listOf(MutationOperator.ELVIS, MutationOperator.RANGE),
                 excludedCalls = listOf("log.*"),
                 includedFiles = listOf("**/<domain>/**", "a/"),
                 excludedFiles = listOf("**/generated/**"),

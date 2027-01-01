@@ -10,10 +10,8 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
-import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrBreakContinue
 import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrCatch
 import org.jetbrains.kotlin.ir.expressions.IrContainerExpression
 import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -24,9 +22,6 @@ import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.expressions.IrSetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
-import org.jetbrains.kotlin.ir.expressions.IrTry
-import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
-import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
@@ -55,7 +50,6 @@ private val assignmentFunctions = mapOf(
 )
 
 internal val callRemovalOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> listOfNotNull(callRemovalMutant(expression)) },
 )
 
@@ -68,7 +62,7 @@ private fun MutationContext.callRemovalMutant(expression: IrExpression): Mutant?
     if (expression.type.isValueClass() || losesRequiredExit(call) ||
         breaksSmartCastByRemoving(call) || isExcluded(call.symbol.owner)
     ) return null
-    val range = rangeOf(call) ?: return null
+    val range = source.rangeOf(call) ?: return null
 
     return Mutant(MutatorName.CallRemoval, range, "Unit") { current ->
         ir.irIfThenElse(expression.type, select(), ir.unusedValue(expression.type), current)
@@ -88,22 +82,6 @@ private fun MutationContext.isExcluded(function: IrSimpleFunction): Boolean {
 
 private fun IrFunction.isArrayMember(): Boolean =
     dispatchReceiverParameter?.type?.run { isBoxedArray || isPrimitiveArray() || isUnsignedArray() } == true
-
-internal fun IrElement.coercedToUnit(): IrExpression? =
-    (this as? IrTypeOperatorCall)?.takeIf { it.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT }?.argument
-
-internal fun MutationContext.isValueUnused(element: IrElement): Boolean = when (val parent = parentOf(element)) {
-    is IrBlockBody -> true
-    is IrTypeOperatorCall -> parent.coercedToUnit() != null
-    is IrContainerExpression -> parent.statements.last() !== element || isValueUnused(parent)
-    is IrLoop -> parent.body === element
-    is IrTry -> parent.finallyExpression === element || isValueUnused(parent)
-    is IrCatch -> isValueUnused(parent)
-    is IrBranch -> parent.result === element && isValueUnused(parent)
-    // Other origins are parts of `?.`, `?:`, `&&`, and `||`
-    is IrWhen -> parent.origin in setOf(IrStatementOrigin.IF, IrStatementOrigin.WHEN) && isValueUnused(parent)
-    else -> false
-}
 
 /** Removing an exit inside a call can let a non-Unit function fall through without a value on Native. */
 private fun MutationContext.losesRequiredExit(call: IrCall): Boolean {

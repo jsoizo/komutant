@@ -35,15 +35,15 @@ internal fun MutationContext.logicalTokenOffset(expression: IrWhen): Int? {
 }
 
 private fun MutationContext.findLogicalToken(expression: IrWhen, left: SourceRange, right: SourceRange): Int? =
-    findToken(SourceRange(left.end, right.start), if (expression.isAnd) "&&" else "||")?.start
+    source.findToken(SourceRange(left.end, right.start), if (expression.isAnd) "&&" else "||")?.start
 
 /** The IR range of `1, 2` covers only `1`, so this joins the ranges of the operands. */
 internal fun MutationContext.conditionRange(condition: IrExpression): SourceRange? {
-    if (condition !is IrWhen || !condition.isLogical) return rangeOf(condition)
+    if (condition !is IrWhen || !condition.isLogical) return source.rangeOf(condition)
     val left = conditionRange(condition.leftOperand) ?: return null
     val right = conditionRange(condition.rightOperand) ?: return null
     val isWritten = findLogicalToken(condition, left, right) != null
-    return if (isWritten) rangeOf(condition) else SourceRange(left.start, right.end)
+    return if (isWritten) source.rangeOf(condition) else SourceRange(left.start, right.end)
 }
 
 internal fun MutationBuilder.and(left: IrExpression, right: IrExpression): IrExpression =

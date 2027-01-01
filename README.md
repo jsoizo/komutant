@@ -43,7 +43,7 @@ Preview the run with `planMutant`, then run `testMutant`:
 ./gradlew testMutant
 ```
 
-`planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
+`planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests where timing data is available, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
 
 The plan is written to `<module>/build/komutant/plan.json`. Reports are written to `<module>/build/komutant/report.html` and `report.json`.
 
@@ -99,7 +99,7 @@ komutant {
 
 ### Node.js
 
-On Linux or macOS with Kotlin 2.5, configure `nodejs()` in your Kotlin Multiplatform module. The Kotlin Gradle plugin downloads Node.js by default. If you supply your own runtime, use Node.js 22.3 or later for `process.getBuiltinModule`.
+On Linux or macOS with Kotlin 2.5 or later, configure `nodejs()` in your Kotlin Multiplatform module. The Kotlin Gradle plugin downloads Node.js by default. If you supply your own runtime, use Node.js 22.3 or later for `process.getBuiltinModule`.
 
 ```kotlin
 @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -124,7 +124,7 @@ Komutant runs only the Node.js task when the target also has browser tests. For 
 
 ### Wasmtime
 
-On Linux or macOS with Kotlin 2.5, configure `wasmtime()` for your Kotlin/Wasm WASI target. The Kotlin Gradle plugin downloads Wasmtime by default.
+On Linux or macOS with Kotlin 2.5 or later, configure `wasmtime()` for your Kotlin/Wasm WASI target. The Kotlin Gradle plugin downloads Wasmtime by default.
 
 ```kotlin
 @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -219,7 +219,7 @@ komutant {
 - **`excludedTests`:** Gradle [test filter syntax](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering), applied to all targets. Start each pattern with a package name or `*.` so Kotlin/Native can match it. For nested classes, use `*` between class names (for example, `com.example.CsvTest*Large.readsManyRows`). Exclude the whole class for Kotest specs, and for JUnit `@Nested` classes on Gradle 9.3.0.
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
 - **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
-- **`selectRelevantTests`:** Off by default. Tries only the test classes or specs attributed to each mutant during the baseline on JVM, Android host tests, Kotlin/JS, Kotlin/Wasm, and Kotlin/Native targets. Use it for suites whose classes or specs can run independently; shared state, fixtures, execution order, or parallel/suspended tests can affect selection and outcomes. See [how mutants are tested](docs/mutations.md#how-mutants-are-tested) for fallback and timeout rules.
+- **`selectRelevantTests`:** Off by default. Tries the test classes or specs attributed to each mutant by Kotlin IR scope instrumentation on all supported targets. Use it for suites whose classes or specs can run independently, because shared state, fixtures, or execution order can change outcomes when tests are omitted. Every scope open on any thread counts as an owner, so parallel or suspended tests can expand the selection. Komutant falls back to the full suite when attribution is missing, ambiguous, or inconclusive; see [how mutants are tested](docs/mutations.md#how-mutants-are-tested) for the verification and timeout rules.
 - **`failOnSurvivors`:** On by default. Fails `testMutant` after writing both reports if any selected target reports a `SURVIVED` mutant. Set `failOnSurvivors = false` to allow survivors.
 
 ### Choose a test task
@@ -257,10 +257,10 @@ komutant {
 | --- | --- |
 | `-Pkomutant.targets=<names>` | Override `platforms` with comma-separated target names (e.g. `jvm,macosArm64`). |
 | `-Pkomutant.diffBase=<ref>` | Mutate only entire Kotlin files added or modified since the merge base with `<ref>`, including uncommitted and untracked files. Fails if history to the merge base is missing; in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`. |
-| `-Pkomutant.failFast=<bool>` | Override `failFast` for a single run. |
-| `-Pkomutant.failOnSurvivors=<bool>` | Override `failOnSurvivors` for a single run. |
+| `-Pkomutant.failFast=<true\|false>` | Override `failFast` for a single run. |
+| `-Pkomutant.failOnSurvivors=<true\|false>` | Override `failOnSurvivors` for a single run. |
 | `-Pkomutant.baselineTimeoutSeconds=<sec>` | Override the baseline timeout (default: `900`). |
-| `-Pkomutant.selectRelevantTests=<bool>` | Override test selection (default: `false`). |
+| `-Pkomutant.selectRelevantTests=<true\|false>` | Override test selection (default: `false`). |
 | `-Pkomutant.timeoutSeconds=<sec>` | Fixed timeout before and after reaching the mutation (default: `3 × baseline + 10s` after reaching the mutation; `180s` or longer before). Compile, link, and Kotlin/Native toolchain downloads have no limit. |
 
 ## Reports

@@ -150,10 +150,7 @@ tasks.named<Test>("${jvmTarget}Test") {
             }
         }
         "endless-output" -> testLogging.showStandardStreams = true
-        "daemon-crash" -> {
-            val activeId = providers.gradleProperty("komutant.activeId")
-            doFirst { if (activeId.get() == "1") Runtime.getRuntime().halt(1) }
-        }
+        "daemon-crash" -> doFirst { if (environment["KOMUTANT_ID"] == "1") Runtime.getRuntime().halt(1) }
         "cross-target" -> dependsOn("compileKotlinMacosArm64")
     }
 }

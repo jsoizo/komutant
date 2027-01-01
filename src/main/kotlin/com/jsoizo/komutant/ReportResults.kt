@@ -1,10 +1,12 @@
 package com.jsoizo.komutant
 
 import com.jsoizo.komutant.contract.MutatorName
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
 
 internal enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
 
@@ -52,8 +54,14 @@ internal sealed interface ReportTarget {
 
 // ClassDiscriminatorMode would also omit the discriminator, but a root project can bring a kotlinx-serialization that lacks it
 internal object ReportTargetSerializer : JsonContentPolymorphicSerializer<ReportTarget>(ReportTarget::class) {
-    override fun selectDeserializer(element: JsonElement) =
-        if ("manifestError" in element.jsonObject) ReportTarget.ManifestUnavailable.serializer() else ReportTarget.ManifestLoaded.serializer()
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ReportTarget> {
+        val target = element as? JsonObject ?: throw SerializationException("Expected a JSON object for report target")
+        return if ("manifestError" in target) {
+            ReportTarget.ManifestUnavailable.serializer()
+        } else {
+            ReportTarget.ManifestLoaded.serializer()
+        }
+    }
 }
 
 @Serializable

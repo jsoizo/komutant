@@ -89,9 +89,9 @@ private val alwaysFalse = testOperator("false") { _, current ->
 private fun testOperator(
     replacement: String,
     embed: MutationBuilder.(call: IrCall, current: IrExpression) -> IrExpression,
-) = MutantFinder(enabledByDefault = true) { expression ->
+) = MutantFinder { expression ->
     if (expression is IrCall && expression.origin == IrStatementOrigin.LT) {
-        listOf(Mutant(MutatorName.EqualityOperator, checkNotNull(rangeOf(expression)), replacement) { current -> embed(expression, current) })
+        listOf(Mutant(MutatorName.EqualityOperator, checkNotNull(source.rangeOf(expression)), replacement) { current -> embed(expression, current) })
     } else {
         emptyList()
     }

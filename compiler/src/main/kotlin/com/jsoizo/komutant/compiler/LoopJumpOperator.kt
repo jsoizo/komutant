@@ -31,7 +31,6 @@ import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.types.isUnit
 
 internal val loopJumpOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression ->
         listOfNotNull(
             when (expression) {
@@ -64,8 +63,8 @@ private fun MutationContext.jumpMutant(
     changedKeyword: String,
     changedJump: MutationBuilder.() -> IrExpression,
 ): Mutant? {
-    val range = rangeOf(jump) ?: return null
-    val replacement = replaceToken(range, range, keyword, changedKeyword) ?: return null
+    val range = source.rangeOf(jump) ?: return null
+    val replacement = source.replaceToken(range, range, keyword, changedKeyword) ?: return null
     return Mutant(MutatorName.LoopJump, range, replacement) { current ->
         ir.irIfThenElse(ir.context.irBuiltIns.nothingType, select(), changedJump(), current)
     }

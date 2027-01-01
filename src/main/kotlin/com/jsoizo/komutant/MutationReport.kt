@@ -27,8 +27,8 @@ internal object MutationReport {
             "Included files" to filters.includedFiles,
             "Excluded files" to filters.excludedFiles,
             "Excluded tests" to filters.excludedTests,
-            "Included mutation operators" to filters.includedOperators,
-            "Excluded mutation operators" to filters.excludedOperators,
+            "Included mutation operators" to filters.includedOperators.map { it.id },
+            "Excluded mutation operators" to filters.excludedOperators.map { it.id },
             "Excluded calls" to filters.excludedCalls,
         )
         val report = Report(
@@ -36,8 +36,8 @@ internal object MutationReport {
             complete = missingTargets.isEmpty(),
             requestedTargets = requestedTargets,
             excludedTests = filters.excludedTests,
-            includedOperators = filters.includedOperators,
-            excludedOperators = filters.excludedOperators,
+            includedOperators = filters.includedOperators.map { it.id },
+            excludedOperators = filters.excludedOperators.map { it.id },
             excludedCalls = filters.excludedCalls,
             includedFiles = filters.includedFiles,
             excludedFiles = filters.excludedFiles,

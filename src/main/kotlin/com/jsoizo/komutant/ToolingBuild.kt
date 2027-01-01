@@ -19,8 +19,9 @@ internal fun runToolingBuild(
     command: GradleCommand.Tooling,
     arguments: List<String>,
     log: File,
-    hits: Path,
-    deadline: GradleDeadline?,
+    daemonPid: Path,
+    hits: Path?,
+    deadline: GradleDeadline,
     stopTests: () -> Unit,
 ): GradleRun = log.outputStream().use { output ->
     val connection = try {
@@ -42,7 +43,7 @@ internal fun runToolingBuild(
                 false
             }
             // A cancelled build can take minutes to process test output, and its daemon locks the project cache for the next run
-            if (!stopped) stopDaemon(hits, log)
+            if (!stopped) stopDaemon(daemonPid, log)
         } finally {
             stopTests()
         }
@@ -65,16 +66,8 @@ internal fun runToolingBuild(
             })
         started = true
 
-        val timedOut = try {
-            if (deadline == null) finished.get()
+        val timedOut = cancelOnInterruption(::cancelBuild) {
             awaitGradleTimeout(deadline, hits, onTimeout = ::cancelBuild) { finished.isDoneWithin(it) }
-        } catch (interrupted: InterruptedException) {
-            try {
-                cancelBuild()
-            } catch (error: Exception) {
-                interrupted.addSuppressed(error)
-            }
-            throw interrupted
         }
         if (timedOut != null) return timedOut
         val exitCode = when (val failure = finished.get()) {

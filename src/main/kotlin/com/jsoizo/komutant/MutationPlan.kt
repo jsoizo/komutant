@@ -1,10 +1,13 @@
 package com.jsoizo.komutant
 
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.file.Files
 
@@ -77,9 +80,13 @@ internal sealed interface PlanTarget {
 }
 
 internal object PlanTargetSerializer : JsonContentPolymorphicSerializer<PlanTarget>(PlanTarget::class) {
-    override fun selectDeserializer(element: JsonElement) = when {
-        "manifestError" in element.jsonObject -> PlanTarget.ManifestUnavailable.serializer()
-        "mutantsByFile" in element.jsonObject -> PlanTarget.BaselinePassed.serializer()
-        else -> PlanTarget.BaselineFailed.serializer()
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<PlanTarget> {
+        val target = element as? JsonObject ?: throw SerializationException("Expected a JSON object for plan target")
+        val status = (target["baseline"] as? JsonObject)?.get("status")?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        return when {
+            "manifestError" in target -> PlanTarget.ManifestUnavailable.serializer()
+            status == BaselineStatus.PASSED.name -> PlanTarget.BaselinePassed.serializer()
+            else -> PlanTarget.BaselineFailed.serializer()
+        }
     }
 }

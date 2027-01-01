@@ -1,6 +1,5 @@
 package com.jsoizo.komutant
 
-import org.gradle.api.GradleException
 import org.gradle.api.logging.Logging
 import java.io.File
 import java.io.IOException
@@ -15,8 +14,7 @@ internal fun <T> runGradle(
     command: GradleCommand,
     tasks: List<String>,
     log: File,
-    activeId: Int,
-    limit: TimeLimit?,
+    mode: RunMode,
     consume: (GradleRun, InvocationFiles) -> T,
 ): T {
     val logPath = log.toPath()
@@ -28,24 +26,22 @@ internal fun <T> runGradle(
     val directory = Files.createTempDirectory(logDirectory, "run-").toAbsolutePath()
     try {
         val files = InvocationFiles(directory.toFile())
-        val hits = files.hits
-        Files.createDirectory(hits)
-        val deadline = limit?.let { GradleDeadline(it, hits.resolve("$activeId")) }
-        val arguments = tasks + listOf("-P$ACTIVE_ID_PROPERTY=$activeId", "-P$INVOCATION_DIR_PROPERTY=$directory")
+        val hits = when (mode) {
+            RunMode.Preparation -> null
+            is RunMode.Tests -> Files.createDirectory(files.hits)
+        }
+        val deadline = mode.deadline(files.hits)
+        val arguments = tasks + "-P$INVOCATION_DIR_PROPERTY=$directory"
         val run = when (command) {
             is GradleCommand.Cli -> {
+                files.write(WorkerConfiguration(command.settings, mode))
                 val builder = ProcessBuilder(command.command + arguments).redirectErrorStream(true).redirectOutput(log)
                 builder.environment().keys.removeAll(mutationEnvironmentKeys)
-                awaitExit(builder.start(), hits, log, deadline)
+                awaitExit(builder.start(), files.daemonPid, hits, log, deadline)
             }
-            is GradleCommand.Tooling -> {
-                val job = if (command.windowsNative && deadline != null) WindowsTestJob.create() else null
-                job.use {
-                    val workerArguments = if (job == null) arguments else arguments + "-P$WINDOWS_JOB_PROPERTY=${job.name()}"
-                    runToolingBuild(command, workerArguments, log, hits, deadline) {
-                        if (command.windowsNative) job?.close() else stopTestProcesses(hits)
-                    }
-                }
+            is GradleCommand.Tooling -> command.testProcessCleanup.track(hits) { windowsJob, stopTests ->
+                files.write(WorkerConfiguration(command.settings, mode, windowsJob))
+                runToolingBuild(command, arguments, log, files.daemonPid, hits, deadline, stopTests)
             }
         }
         return consume(run, files)
@@ -59,27 +55,24 @@ internal fun <T> runGradle(
     }
 }
 
-private fun awaitExit(process: Process, hits: Path, log: File, deadline: GradleDeadline?): GradleRun = try {
-    awaitGradleTimeout(deadline, hits, onTimeout = { terminate(process, hits, log) }) {
-        process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-    } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
-} catch (interrupted: InterruptedException) {
-    try {
-        terminate(process, hits, log)
-    } catch (error: GradleException) {
-        interrupted.addSuppressed(error)
+private fun awaitExit(process: Process, daemonPid: Path, hits: Path?, log: File, deadline: GradleDeadline): GradleRun {
+    fun cancelBuild() = terminate(process, daemonPid, hits, log)
+
+    return cancelOnInterruption(::cancelBuild) {
+        awaitGradleTimeout(deadline, hits, onTimeout = ::cancelBuild) {
+            process.waitFor(it.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        } ?: GradleRun.Completed(process.waitFor(), readHitIds(hits))
     }
-    throw interrupted
 }
 
-private fun terminate(process: Process, hits: Path, log: File) {
+private fun terminate(process: Process, daemonPid: Path, hits: Path?, log: File) {
     val descendants = process.descendants().use { it.toList() }
     process.destroyForcibly()
     descendants.asReversed().forEach { it.destroyForcibly() }
     try {
         // The daemon of a command-line build is not a descendant
-        stopDaemon(hits, log)
+        stopDaemon(daemonPid, log)
     } finally {
-        stopTestProcesses(hits)
+        hits?.let(::stopTestProcesses)
     }
 }
