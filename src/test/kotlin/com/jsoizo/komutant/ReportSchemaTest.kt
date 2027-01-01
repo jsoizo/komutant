@@ -4,6 +4,7 @@ import com.jsoizo.komutant.contract.Mutation
 import com.jsoizo.komutant.contract.MutatorName
 import io.github.optimumcode.json.schema.JsonSchema
 import io.github.optimumcode.json.schema.ValidationError
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ReportSchemaTest {
@@ -49,14 +51,14 @@ class ReportSchemaTest {
         )
         val targets = baselines.withIndex().associate { (index, baseline) ->
             "target$index" to TargetResult.ManifestLoaded(baseline, mutants, listOf("../Shared.kt"), emptyList(), baseline)
-        } + ("unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", log))
+        } + ("unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", log))
 
         MutationReport.write(
             directory, directory, targets, requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.SlowTest"),
-                includedOperators = listOf("boundary"),
-                excludedOperators = listOf("elvis"),
+                includedOperators = listOf(MutationOperator.BOUNDARY),
+                excludedOperators = listOf(MutationOperator.ELVIS),
                 excludedCalls = listOf("log.*"),
                 includedFiles = listOf("a/"),
                 excludedFiles = listOf("b/"),
@@ -64,7 +66,10 @@ class ReportSchemaTest {
             diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")),
         )
 
-        assertEquals(emptyList(), errors(Json.parseToJsonElement(File(directory, "report.json").readText())))
+        val reportText = File(directory, "report.json").readText()
+        val report = Json.parseToJsonElement(reportText)
+        assertEquals(emptyList(), errors(report))
+        assertEquals(report, Json.parseToJsonElement(Json.encodeToString(Json.decodeFromString<Report>(reportText))))
     }
 
     @Test
@@ -133,5 +138,12 @@ class ReportSchemaTest {
 
         assertEquals(emptyList(), errors(report("NO_COVERAGE")))
         assertTrue(errors(report("NEW_STATUS")).isNotEmpty())
+    }
+
+    @Test
+    fun rejectsNonObjectReportTargetsDuringDeserialization() {
+        val report = """{"schemaVersion": 1, "complete": true, "requestedTargets": ["jvm"], "targets": {"jvm": "invalid"}}"""
+
+        assertFailsWith<SerializationException> { Json.decodeFromString<Report>(report) }
     }
 }

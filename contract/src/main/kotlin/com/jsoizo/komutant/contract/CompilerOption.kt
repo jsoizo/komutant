@@ -13,7 +13,7 @@ public enum class CompilerOption(
     MANIFEST("manifest", "<absolute path>", "Output path for the mutation manifest"),
     SOURCE_ROOT("sourceRoot", "<absolute path>", "Project directory used to compute relative source paths"),
     BUILD_ROOT("buildRoot", "<absolute path>", "Build directory, whose generated sources get no mutations"),
-    OPERATOR("operator", "<id>", "Mutation operator to use instead of the default ones", repeatable = true),
+    OPERATOR("operator", "<id>", "Mutation operator to use instead of all operators", repeatable = true),
     EXCLUDED_OPERATOR("excludedOperator", "<id>", "Mutation operator to leave out", repeatable = true),
     EXCLUDED_CALL("excludedCall", "<pattern>", "Qualified name of functions whose calls are not removed", repeatable = true),
     INCLUDED_FILE("includedFile", "<pattern>", "Relative path of source files to mutate instead of all files", repeatable = true),

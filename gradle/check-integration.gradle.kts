@@ -181,7 +181,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
                     "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
                     "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=true")
-                    "worker-settings" -> listOf("--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest")
+                    "worker-settings" -> listOf(
+                        "--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest",
+                        // Like gradle.properties, this sets a project property without -P
+                        "-Dorg.gradle.project.komutant.invocationDir=missing",
+                    )
                     else -> emptyList()
                 } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
             val exitCode = runFixture(":shared:testMutant", log, options)
@@ -461,6 +465,20 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
+        fun verifyConfigurationCacheReuse() {
+            val log = fixture.resolve("build/configuration-cache.log")
+            fun configure(unrelatedValue: String): Int = runFixture(
+                ":shared:help", log,
+                listOf("--configuration-cache", "-Pintegration.scenario=statuses", "-Pintegration.unrelatedValue=$unrelatedValue"),
+            )
+
+            val exitCodes = listOf(configure("first"), configure("second"))
+            check(exitCodes == listOf(0, 0) && "Reusing configuration cache." in log.readLines()) {
+                "configuration-cache expected a build with another unrelated property to reuse the configuration cache, got exits $exitCodes.\n" +
+                    log.readLines().takeLast(30).joinToString("\n")
+            }
+        }
+
         fun verifyPlan(successScenario: String) {
             val planFile = output.resolve("plan.json")
             fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
@@ -659,6 +677,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         logger.lifecycle("Passed Gradle integration case dependent-module.")
         verifyFixedOutput()
         logger.lifecycle("Passed Gradle integration case fixed-output.")
+        verifyConfigurationCacheReuse()
+        logger.lifecycle("Passed Gradle integration case configuration-cache.")
 
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")

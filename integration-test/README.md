@@ -1,8 +1,8 @@
 # Gradle integration fixture
 
-Run `./gradlew checkGradleIntegration` from the repository root. The task publishes the plugin to `build/repo` and runs mutation tests in the fixture. Add `--offline` once dependencies are cached.
+Run `./gradlew checkGradleIntegration` from the repository root. The task publishes the plugins to `build/repo` and `build/compiler-repo`, then runs mutation tests in the fixture. Add `--offline` once dependencies are cached.
 
-Covers status reporting, property/env forwarding, error and timeout handling, filtering and fail-fast options, Kotlin/JVM projects, test task selection, `planMutant`, and diff mode (including linked worktrees).
+See [`gradle/check-integration.gradle.kts`](../gradle/check-integration.gradle.kts) for the covered scenarios.
 
 Find child Gradle logs in `integration-test/build/` and the latest JSON report and worker logs in the module's `build/komutant/` directory.
 

@@ -6,6 +6,7 @@ import com.jsoizo.komutant.contract.MutationManifest
 import com.jsoizo.komutant.contract.MutatorName
 import io.github.optimumcode.json.schema.JsonSchema
 import io.github.optimumcode.json.schema.ValidationError
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -31,19 +33,19 @@ class PlanSchemaTest {
         val mutation = Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b")
         val manifest = MutationManifest(listOf(ManifestEntry(1, mutation)), skippedSources = emptyList())
         val targets = mapOf(
-            "passed" to TargetPlan.ManifestLoaded(
+            "passed" to TargetPlan.Executable(
                 manifest,
                 BaselineResult.Passed("passed/baseline.log", emptyMap(), setOf(1), listOf(TestTime("LogicTest.boundary", 42))),
                 Duration.ZERO,
                 changedFiles = null,
             ),
-            "failed" to TargetPlan.ManifestLoaded(
-                manifest, BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"), Duration.ZERO, changedFiles = null,
+            "failed" to TargetPlan.BaselineFailed(
+                manifest, BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"), changedFiles = null,
             ),
-            "timedOut" to TargetPlan.ManifestLoaded(
-                manifest, BaselineResult.Timeout("timedOut/baseline.log", 900), Duration.ZERO, changedFiles = null,
+            "timedOut" to TargetPlan.BaselineFailed(
+                manifest, BaselineResult.Timeout("timedOut/baseline.log", 900), changedFiles = null,
             ),
-            "unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+            "unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
         )
 
         MutationPlan.write(directory, targets, targets.keys.toList(), diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")))
@@ -88,6 +90,7 @@ class PlanSchemaTest {
         )
         assertEquals(expected, plan)
         assertEquals(emptyList(), errors(plan))
+        assertEquals(plan, Json.parseToJsonElement(Json.encodeToString(Json.decodeFromString<Plan>(plan.toString()))))
     }
 
     @Test
@@ -131,5 +134,13 @@ class PlanSchemaTest {
         )
 
         assertTrue(errors(plan).isNotEmpty())
+        assertFailsWith<SerializationException> { Json.decodeFromString<Plan>(plan.toString()) }
+    }
+
+    @Test
+    fun rejectsNonObjectPlanTargetsDuringDeserialization() {
+        val plan = """{"schemaVersion": 1, "complete": true, "requestedTargets": ["jvm"], "targets": {"jvm": "invalid"}}"""
+
+        assertFailsWith<SerializationException> { Json.decodeFromString<Plan>(plan) }
     }
 }
