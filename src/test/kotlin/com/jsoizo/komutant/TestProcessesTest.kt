@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TestProcessesTest {
@@ -24,6 +25,16 @@ class TestProcessesTest {
         } finally {
             (stopped + other).forEach { it.destroyForcibly() }
         }
+    }
+
+    @Test
+    fun createsNoWindowsJobForABuildWithoutTests() {
+        val workerArguments = TestProcessCleanup.WINDOWS_JOB.track(directory, runsTests = false) { arguments, stopTests ->
+            stopTests()
+            arguments
+        }
+
+        assertEquals(emptyList(), workerArguments)
     }
 
     private fun startTestProcess(hits: Path, marker: Path): List<ProcessHandle> {

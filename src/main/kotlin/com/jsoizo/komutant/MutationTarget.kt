@@ -39,13 +39,13 @@ internal enum class WebRunner(val platform: MutationPlatform, val host: WebHost)
     WASMTIME(MutationPlatform.WASM_WASI, WebHost.WASMTIME),
 }
 
-internal enum class NativePlatform(val platform: MutationPlatform) {
-    MACOS_ARM64(MutationPlatform.MACOS_ARM64),
-    IOS_SIMULATOR_ARM64(MutationPlatform.IOS_SIMULATOR_ARM64),
-    LINUX_X64(MutationPlatform.LINUX_X64),
-    TVOS_SIMULATOR_ARM64(MutationPlatform.TVOS_SIMULATOR_ARM64),
-    WATCHOS_SIMULATOR_ARM64(MutationPlatform.WATCHOS_SIMULATOR_ARM64),
-    MINGW_X64(MutationPlatform.MINGW_X64),
+internal enum class NativePlatform(val platform: MutationPlatform, val simulator: Boolean) {
+    MACOS_ARM64(MutationPlatform.MACOS_ARM64, simulator = false),
+    IOS_SIMULATOR_ARM64(MutationPlatform.IOS_SIMULATOR_ARM64, simulator = true),
+    LINUX_X64(MutationPlatform.LINUX_X64, simulator = false),
+    TVOS_SIMULATOR_ARM64(MutationPlatform.TVOS_SIMULATOR_ARM64, simulator = true),
+    WATCHOS_SIMULATOR_ARM64(MutationPlatform.WATCHOS_SIMULATOR_ARM64, simulator = true),
+    MINGW_X64(MutationPlatform.MINGW_X64, simulator = false),
 }
 
 internal sealed interface MutationTarget {
@@ -55,6 +55,10 @@ internal sealed interface MutationTarget {
 
     /** Gradle arguments that only the worker build of this target needs. */
     val workerArguments: List<String> get() = emptyList()
+
+    val recordsTestTimes: Boolean get() = true
+
+    val testProcessCleanup: TestProcessCleanup get() = TestProcessCleanup.HITS_PATH
 
     data class Jvm(override val name: String, override val testTask: String) : MutationTarget {
         override val platform get() = MutationPlatform.JVM
@@ -66,6 +70,12 @@ internal sealed interface MutationTarget {
         override val testTask: String,
     ) : MutationTarget {
         override val platform get() = nativePlatform.platform
+
+        // The Kotlin Gradle plugin records wrong times for Native since Kotlin 2.4.
+        override val recordsTestTimes get() = false
+
+        override val testProcessCleanup
+            get() = if (nativePlatform == NativePlatform.MINGW_X64) TestProcessCleanup.WINDOWS_JOB else TestProcessCleanup.HITS_PATH
     }
 
     data class Web(
@@ -119,11 +129,7 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String, d
     val expectedType = when (this) {
         is MutationTarget.Jvm, is MutationTarget.Android -> Test::class.java
         is MutationTarget.Web -> KotlinJsTest::class.java
-        is MutationTarget.Native -> when (nativePlatform) {
-            NativePlatform.IOS_SIMULATOR_ARM64, NativePlatform.TVOS_SIMULATOR_ARM64, NativePlatform.WATCHOS_SIMULATOR_ARM64 ->
-                KotlinNativeSimulatorTest::class.java
-            NativePlatform.MACOS_ARM64, NativePlatform.LINUX_X64, NativePlatform.MINGW_X64 -> KotlinNativeHostTest::class.java
-        }
+        is MutationTarget.Native -> if (nativePlatform.simulator) KotlinNativeSimulatorTest::class.java else KotlinNativeHostTest::class.java
     }
     val expected = "Expected a ${expectedType.simpleName} task registered by exact name in project '${project.path}'."
     val task = project.tasks.findByName(taskName)
@@ -180,7 +186,7 @@ private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget?
 
 private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project): Map<MutationTarget, KotlinTarget> = buildMap {
     val host = HostManager.hostOrNull
-    val supportsWeb = !runsOnWindows && project.getKotlinPluginVersion().substringBeforeLast('.') == "2.5"
+    val supportsWeb = HostOs.current != HostOs.WINDOWS && supportedKotlinVersion(project.getKotlinPluginVersion()).supportsWeb
     for (target in targets) {
         val mutationTarget = when {
             target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")

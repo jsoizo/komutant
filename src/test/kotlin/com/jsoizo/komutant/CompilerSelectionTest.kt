@@ -20,4 +20,12 @@ class CompilerSelectionTest {
             assertFailsWith<GradleException> { compilerCoordinates(version) }
         }
     }
+
+    @Test
+    fun supportsWebTargetsFromKotlin25() {
+        val supported = listOf(KotlinMinorVersion(2, 5), KotlinMinorVersion(2, 6), KotlinMinorVersion(2, 10), KotlinMinorVersion(3, 0))
+        val unsupported = listOf(KotlinMinorVersion(2, 3), KotlinMinorVersion(2, 4), KotlinMinorVersion(1, 9))
+
+        assertEquals(supported, (unsupported + supported).filter { it.supportsWeb })
+    }
 }

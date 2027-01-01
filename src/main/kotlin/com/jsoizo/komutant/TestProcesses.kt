@@ -5,9 +5,22 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
-internal val runsOnWindows = System.getProperty("os.name").startsWith("Windows")
-
 private const val PROCESS_TOKEN_ENV = "KOMUTANT_PROCESS_TOKEN"
+
+internal enum class TestProcessCleanup {
+    HITS_PATH,
+    WINDOWS_JOB,
+    ;
+
+    fun <T> track(hits: Path, runsTests: Boolean, build: (workerArguments: List<String>, stopTests: () -> Unit) -> T): T = when (this) {
+        HITS_PATH -> build(emptyList()) { stopTestProcesses(hits) }
+        WINDOWS_JOB -> if (runsTests) {
+            WindowsTestJob.create().use { job -> build(listOf("-P$WINDOWS_JOB_PROPERTY=${job.name()}"), job::close) }
+        } else {
+            build(emptyList()) {}
+        }
+    }
+}
 
 internal fun stopTestProcesses(hits: Path) {
     // A Gradle daemon can exit while its test process is still running.
@@ -22,14 +35,14 @@ private fun testProcesses(hits: Path): List<ProcessHandle> {
     val setting = "$HITS_ENV=${hits.toAbsolutePath()}"
     // The environment may have been replaced, but a JVM system property stays in the arguments
     val tokens = setOf(setting, "-D$setting")
-    return when {
-        System.getProperty("os.name") == "Linux" -> ProcessHandle.allProcesses().use { it.toList() }.filter { process ->
+    return when (HostOs.current) {
+        HostOs.LINUX -> ProcessHandle.allProcesses().use { it.toList() }.filter { process ->
             listOf("environ", "cmdline").any { file -> linuxProcessEntries(process.pid(), file).any(tokens::contains) }
         }
         // Processes started by the tests do not have the token in their arguments
-        runsOnWindows -> windowsProcessesListedWith("-D$setting")
+        HostOs.WINDOWS -> windowsProcessesListedWith("-D$setting")
             .flatMap { process -> process.descendants().use { it.toList() } + process }
-        else -> processesListedWith(tokens)
+        HostOs.OTHER -> processesListedWith(tokens)
     }
 }
 

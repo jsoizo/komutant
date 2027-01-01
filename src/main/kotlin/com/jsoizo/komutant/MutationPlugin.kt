@@ -17,16 +17,15 @@ private val compilerPublication by lazy {
     }
 }
 
+internal fun supportedKotlinVersion(version: String): KotlinMinorVersion =
+    KotlinMinorVersion.ofStableRelease(version)?.takeIf { "$it" in compilerPublication.getProperty("kotlinLines").split(',') }
+        ?: throw GradleException("Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.")
+
 internal fun compilerCoordinates(version: String): String {
-    val line = version.substringBeforeLast('.')
-    if (!Regex("""\d+\.\d+\.\d+""").matches(version) ||
-        line !in compilerPublication.getProperty("kotlinLines").split(',')
-    ) {
-        throw GradleException("Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.")
-    }
+    val kotlin = supportedKotlinVersion(version)
     val group = compilerPublication.getProperty("group")
     val release = compilerPublication.getProperty("version")
-    return "$group:komutant-compiler-$line:$release"
+    return "$group:komutant-compiler-$kotlin:$release"
 }
 
 internal fun compilerPlugin(project: Project): FileCollection {

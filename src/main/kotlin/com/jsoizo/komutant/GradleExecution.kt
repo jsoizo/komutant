@@ -25,6 +25,17 @@ internal fun awaitGradleTimeout(
     }
 }
 
+internal fun <T> cancelOnInterruption(cancelBuild: () -> Unit, awaitBuild: () -> T): T = try {
+    awaitBuild()
+} catch (interrupted: InterruptedException) {
+    try {
+        cancelBuild()
+    } catch (error: Exception) {
+        interrupted.addSuppressed(error)
+    }
+    throw interrupted
+}
+
 internal fun readHitIds(hits: Path): Set<Int> = Files.newDirectoryStream(hits).use { paths ->
     paths.map { path ->
         val name = path.fileName.toString()
