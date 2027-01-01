@@ -60,7 +60,7 @@ internal class MutationIrExtension(
         val mutantsByFile = files.filter { (path, _) -> sourceFilter.selects(path) }.map { (path, file) ->
             val candidates = file.mutationCandidateExpressions()
             val context = MutationContext(
-                file.normalizedSource(),
+                SourceText(file.normalizedSource()),
                 builtIns,
                 candidates.parents,
                 // The replacement of the deprecated function does not exist in Kotlin 2.3.10
@@ -98,6 +98,6 @@ private fun MutationContext.describe(found: FoundMutant, path: String, entry: Ir
     val end = entry.getLineAndColumnNumbers(range.end)
     return Mutation(
         path, start.line + 1, start.column + 1, end.line + 1, end.column + 1,
-        found.mutant.mutatorName, textOf(range), found.mutant.replacement,
+        found.mutant.mutatorName, source.textOf(range), found.mutant.replacement,
     )
 }

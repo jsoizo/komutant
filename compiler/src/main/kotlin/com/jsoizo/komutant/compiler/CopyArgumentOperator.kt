@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.renderer.render
 
 internal val copyArgumentOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> (expression as? IrCall)?.let(::copyArgumentMutants).orEmpty() },
 )
 
@@ -18,17 +17,17 @@ private class WrittenArgument(val index: Int, val name: String, val range: Sourc
 private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
     if (!call.copiesDataClass() || call.arguments.any { it?.type?.isNothing() == true }) return emptyList()
     if (isValueUnused(call)) return emptyList()
-    val range = rangeOf(call) ?: return emptyList()
+    val range = source.rangeOf(call) ?: return emptyList()
     val list = argumentListOf(call, range) ?: return emptyList()
     val arguments = writtenArguments(call, list) ?: return emptyList()
 
     return arguments.map { omitted ->
         val kept = arguments.filter { it !== omitted }.map { argument ->
-            val text = textOf(argument.range)
+            val text = source.textOf(argument.range)
             if (argument.isNamed || argument.range.start < omitted.range.start) text else " ${argument.name} = ${text.trimStart()}"
         }
         val written = if (omitted === arguments.first()) kept.joinToString(",").trimStart() else kept.joinToString(",")
-        val replacement = textOf(range.copy(end = list.start)) + written + ")"
+        val replacement = source.textOf(range.copy(end = list.start)) + written + ")"
         Mutant(MutatorName.CopyArgument, range, replacement) { current -> callInstead(call, call.symbol, current, omitted.index) }
     }
 }
@@ -43,27 +42,27 @@ private fun IrCall.copiesDataClass(): Boolean {
 }
 
 private fun MutationContext.argumentListOf(call: IrCall, range: SourceRange): SourceRange? {
-    if (source[range.end - 1] != ')') return null
+    if (!source.textOf(range).endsWith(')')) return null
     // The range of an implicit receiver can be the whole call
-    val receiverEnd = call.arguments[0]?.let(::rangeOf)?.end?.takeIf { it in range.start..<range.end }
-    val name = findToken(SourceRange(receiverEnd ?: range.start, range.end), "copy") ?: return null
-    val open = findToken(SourceRange(name.end, range.end), "(") ?: return null
+    val receiverEnd = call.arguments[0]?.let(source::rangeOf)?.end?.takeIf { it in range.start..<range.end }
+    val name = source.findToken(SourceRange(receiverEnd ?: range.start, range.end), "copy") ?: return null
+    val open = source.findToken(SourceRange(name.end, range.end), "(") ?: return null
     return SourceRange(open.end, range.end - 1)
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.writtenArguments(call: IrCall, list: SourceRange): List<WrittenArgument>? {
     val values = call.arguments.withIndex().drop(1).mapNotNull { (index, argument) -> argument?.let { index to it } }
-        .map { (index, argument) -> index to (rangeOf(argument) ?: return null) }
+        .map { (index, argument) -> index to (source.rangeOf(argument) ?: return null) }
         .sortedBy { (_, value) -> value.start }
     val commas = values.zipWithNext { (_, value), (_, next) ->
-        findToken(SourceRange(value.end, next.start), ",") ?: return null
+        source.findToken(SourceRange(value.end, next.start), ",") ?: return null
     }
     return values.mapIndexed { position, (index, value) ->
         val start = commas.getOrNull(position - 1)?.end ?: list.start
         val end = commas.getOrNull(position)?.start ?: list.end
         val name = call.symbol.owner.parameters[index].name
-        val isNamed = textAfterToken(SourceRange(start, value.start), name.asString())?.startsWith("=") == true
+        val isNamed = source.textAfterToken(SourceRange(start, value.start), name.asString())?.startsWith("=") == true
         // The replacement of Name.render does not exist in Kotlin 2.3
         @Suppress("DEPRECATION")
         WrittenArgument(index, name.render(), SourceRange(start, end), isNamed)

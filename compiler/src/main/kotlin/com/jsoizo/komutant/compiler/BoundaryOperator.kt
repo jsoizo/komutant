@@ -27,7 +27,6 @@ private val boundaryChanges = listOf(
 )
 
 internal val boundaryOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> listOfNotNull((expression as? IrCall)?.let(::boundaryMutant)) },
 )
 
@@ -36,10 +35,10 @@ private fun MutationContext.boundaryMutant(call: IrCall): Mutant? {
     val operandType = original.functions(builtIns).entries.firstOrNull { it.value == call.symbol }?.key ?: return null
     val changedFunction = changed.functions(builtIns).getValue(operandType)
 
-    val range = rangeOf(call) ?: return null
+    val range = source.rangeOf(call) ?: return null
     val (left, right) = call.sourceOperands() ?: return null
     val betweenOperands = SourceRange(left.endOffset, right.startOffset)
-    val replacement = replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
+    val replacement = source.replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
 
     return Mutant(MutatorName.EqualityOperator, range, replacement) { current -> callInstead(call, changedFunction, current) }
 }

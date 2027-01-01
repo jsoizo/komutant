@@ -19,7 +19,6 @@ private val until = RangeForm("until", "until")
 private val rangeChanges = listOf(closed to halfOpen, halfOpen to closed, until to closed)
 
 internal val rangeOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> listOfNotNull((expression as? IrCall)?.let(::rangeMutant)) },
 )
 
@@ -33,9 +32,9 @@ private fun MutationContext.rangeMutant(call: IrCall): Mutant? {
     val (left, right) = call.arguments.filterNotNull().takeIf { it.size == 2 } ?: return null
     // Only the operator notations are mutated, and the range of an explicit call starts after its receiver
     if (call.startOffset >= left.endOffset) return null
-    val range = rangeOf(call) ?: return null
+    val range = source.rangeOf(call) ?: return null
     val betweenOperands = SourceRange(left.endOffset, right.startOffset)
-    val replaced = replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
+    val replaced = source.replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
 
     val replacement = if (original == until && left is IrCall && left.symbol.owner.isInfix && left.startOffset == range.start) {
         val end = left.endOffset - range.start

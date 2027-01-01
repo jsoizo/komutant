@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isBoolean
 
 internal val booleanReturnOperator = MutantFinder(
-    enabledByDefault = true,
     wrapsOthers = true,
     find = { expression -> booleanReturnMutants(expression).orEmpty() },
 )
@@ -29,8 +28,8 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
     if (parentOf(function) is IrFunctionExpression) return null
     if (!function.returnType.isBoolean() || !expression.type.isBoolean()) return null
 
-    val range = rangeOf(expression) ?: return null
-    val original = textOf(range)
+    val range = source.rangeOf(expression) ?: return null
+    val original = source.textOf(range)
     if (original == "true" || original == "false") return null
     if (skipsRequiredCode && function.declaresContract()) return null
 

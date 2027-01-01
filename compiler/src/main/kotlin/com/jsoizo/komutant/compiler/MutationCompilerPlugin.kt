@@ -68,7 +68,7 @@ class MutationCompilerPluginRegistrar : CompilerPluginRegistrar() {
             return
         }
 
-        val operators = configuration.get(selectedOperators) ?: MutationOperator.entries.filter { it.finder.enabledByDefault }
+        val operators = configuration.get(selectedOperators) ?: MutationOperator.entries
         val extension = MutationIrExtension(
             configuration.getNotNull(manifestPath),
             configuration.getNotNull(sourceRootPath),

@@ -16,15 +16,14 @@ import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.util.isNullable
 
 internal val booleanLiteralOperator = MutantFinder(
-    enabledByDefault = true,
     find = { expression -> listOfNotNull((expression as? IrConst)?.let(::booleanLiteralMutant)) },
 )
 
 private fun MutationContext.booleanLiteralMutant(literal: IrConst): Mutant? {
     val value = literal.value as? Boolean ?: return null
-    val range = rangeOf(literal) ?: return null
+    val range = source.rangeOf(literal) ?: return null
     // A reference to a `const val` is a constant with the range of the reference
-    if (textOf(range) != "$value" || !isWrittenOperand(literal) || isPartOfRequiredCheck(literal, value)) return null
+    if (source.textOf(range) != "$value" || !isWrittenOperand(literal) || isPartOfRequiredCheck(literal, value)) return null
 
     return Mutant(MutatorName.BooleanLiteral, range, "${!value}") { current ->
         ir.irIfThenElse(literal.type, select(), if (value) ir.irFalse() else ir.irTrue(), current)
