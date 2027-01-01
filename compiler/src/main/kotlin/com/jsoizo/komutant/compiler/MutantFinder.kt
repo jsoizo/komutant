@@ -42,7 +42,7 @@ internal class Mutant(
     val rewrite: Rewrite,
 ) : Finding
 
-/** A mutation of [expression] that is left out, because an unfamiliar shape hides whether it is safe. */
+/** A mutation of [expression] that is left out because an unfamiliar shape prevents deciding or applying it. */
 internal class Undecided(val expression: IrExpression) : Finding
 
 internal fun undecidedIfUnfamiliar(expression: IrExpression, find: () -> List<Finding>): List<Finding> =

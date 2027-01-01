@@ -36,7 +36,8 @@ internal fun MutationContext.findMutants(
     }
     val mutants = findings.sortedBy { it.operatorIndex }.mapNotNull { it.finding as? Mutant }
         .sortedWith(compareBy({ it.range.start }, { it.range.end }))
-    return FoundMutants(mutants, findings.mapNotNull { (it.finding as? Undecided)?.expression })
+    val undecided = findings.mapNotNull { (it.finding as? Undecided)?.expression }
+    return FoundMutants(mutants, undecided)
 }
 
 internal fun IrFile.mutationCandidateExpressions(): MutationCandidateExpressions {

@@ -2,16 +2,14 @@ package com.jsoizo.komutant.compiler
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
-import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBlock
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.expressions.IrContainerExpression
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
-import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 
@@ -45,10 +43,10 @@ internal fun MutationContext.isLeftOfNullOperator(expression: IrExpression): Boo
     return (block.elvis() ?: block.safeCall())?.left === expression
 }
 
-/** Returns the `a ?: b` whose `b` is [expression], or whose `a` is a call with [expression] as an operand. */
+/** Returns the `a ?: b` whose `b` is [expression]. */
 internal fun MutationContext.elvisAround(expression: IrExpression): IrBlock? =
-    elementsWithResultOf(parentOf(expression) as? IrFunctionAccessExpression ?: expression).firstNotNullOfOrNull { it.elvis() }
-        ?.takeIf { expression === it.whenNull || parentOf(expression) === it.left }?.block
+    elementsWithResultOf(expression).firstNotNullOfOrNull { it.elvis() }
+        ?.takeIf { expression === it.whenNull }?.block
 
 /** `a && b` compiles to `if (a) b else false`, and `a || b` to `if (a) true else b`. */
 internal class LogicalOperator(
@@ -71,7 +69,7 @@ internal class LogicalOperator(
         set(value) { rightBranch.result = value }
 }
 
-internal val IrWhen.isLogical get() = origin == IrStatementOrigin.ANDAND || origin == IrStatementOrigin.OROR
+private val IrWhen.isLogical get() = origin == IrStatementOrigin.ANDAND || origin == IrStatementOrigin.OROR
 
 internal fun IrElement.logicalOperator(): LogicalOperator? {
     if (this !is IrWhen || !isLogical) return null
@@ -82,13 +80,25 @@ internal fun IrElement.logicalOperator(): LogicalOperator? {
     }
 }
 
-internal fun MutationContext.logicalOperatorAround(expression: IrExpression): LogicalOperator? =
-    elementsWithResultOf(expression).firstNotNullOfOrNull { it.logicalOperator() }
+internal fun MutationContext.logicalOperatorOf(branch: IrBranch): LogicalOperator? =
+    (parentOf(branch) as? IrWhen)?.logicalOperator()
 
-/** The elements whose result can be the value of [expression]. */
-private fun MutationContext.elementsWithResultOf(expression: IrExpression): Sequence<IrElement> =
-    ancestorsOf(expression)
-        .takeWhile { it !is IrFunctionAccessExpression && it !is IrReturn && it !is IrFunction }
+/** The elements whose result can be the value of [expression], stopping at `if`, `when`, `&&`, and `||`. */
+private fun MutationContext.elementsWithResultOf(expression: IrExpression): Sequence<IrElement> = sequence {
+    var current: IrElement = expression
+    while (true) {
+        val parent = parentOf(current) ?: break
+        val carriesResult = when (parent) {
+            is IrBranch -> parent.result === current
+            is IrContainerExpression -> parent.statements.lastOrNull() === current
+            is IrWhen -> parent.origin == null || parent.origin == IrStatementOrigin.ELVIS
+            else -> false
+        }
+        if (!carriesResult) break
+        yield(parent)
+        current = parent
+    }
+}
 
 private fun IrStatement.ifAndElse(): List<IrBranch>? =
     (this as? IrWhen)?.branches?.takeIf { it.size == 2 && it.last().condition.isConstant(true) }
