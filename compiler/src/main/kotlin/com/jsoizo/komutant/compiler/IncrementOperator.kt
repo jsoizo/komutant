@@ -55,7 +55,7 @@ private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
 }
 
 private fun MutationContext.assignmentAround(call: IrCall): List<IrElement> =
-    generateSequence<IrElement>(call, ::parentOf)
+    selfAndAncestorsOf(call)
         .takeWhile { it.assignmentOrigin == call.origin || it.coercedToUnit() != null }
         .toList()
 

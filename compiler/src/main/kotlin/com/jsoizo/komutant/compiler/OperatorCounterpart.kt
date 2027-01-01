@@ -1,7 +1,6 @@
 package com.jsoizo.komutant.compiler
 
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
-import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
@@ -72,7 +71,7 @@ private fun IrSimpleFunction.receiverTypeFor(original: IrSimpleFunction): IrType
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.canCall(changed: IrSimpleFunction, call: IrCall): Boolean {
     val original = call.symbol.owner
-    val enclosing = generateSequence<IrElement>(call, ::parentOf)
+    val enclosing = selfAndAncestorsOf(call)
     // The body of an inline function can be copied to a place that cannot access the function
     val canBeCopied = enclosing.any { it is IrFunction && it.isInline }
     return when (changed.visibility) {
