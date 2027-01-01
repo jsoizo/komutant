@@ -16,10 +16,13 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 
-/** The [mutants] are in the order of their IDs in the manifest. */
-internal class FoundMutants(val mutants: List<Mutant>, val undecided: List<IrExpression>)
+internal class FoundMutant(val mutant: Mutant, val operatorIndex: Int)
 
-private class OperatorFinding(val operatorIndex: Int, val finding: Finding)
+/** The [mutants] are in the order of their IDs in the manifest. */
+internal class FoundMutants(mutants: List<FoundMutant>, val undecided: List<IrExpression>) {
+    val mutants: List<Mutant> =
+        mutants.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { it.operatorIndex })).map { it.mutant }
+}
 
 internal class MutationCandidateExpressions(val expressions: List<IrExpression>, val parents: Map<IrElement, IrElement>)
 
@@ -31,13 +34,13 @@ internal fun MutationContext.findMutants(
     val orderedOperators = operators.sortedBy { it === booleanReturnOperator }
     val findings = expressions.flatMap { expression ->
         orderedOperators.flatMapIndexed { index, operator ->
-            undecidedIfUnfamiliar(expression) { operator.find(this, expression) }.map { OperatorFinding(index, it) }
+            undecidedIfUnfamiliar(expression) { operator.find(this, expression) }.map { index to it }
         }
     }
-    val mutants = findings.sortedBy { it.operatorIndex }.mapNotNull { it.finding as? Mutant }
-        .sortedWith(compareBy({ it.range.start }, { it.range.end }))
-    val undecided = findings.mapNotNull { (it.finding as? Undecided)?.expression }
-    return FoundMutants(mutants, undecided)
+    return FoundMutants(
+        mutants = findings.mapNotNull { (index, finding) -> (finding as? Mutant)?.let { FoundMutant(it, index) } },
+        undecided = findings.mapNotNull { (_, finding) -> (finding as? Undecided)?.expression },
+    )
 }
 
 internal fun IrFile.mutationCandidateExpressions(): MutationCandidateExpressions {
