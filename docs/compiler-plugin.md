@@ -25,7 +25,7 @@ Pass absolute paths in the compiler options:
 
 Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant. Create a fresh writable directory for each run. Except on WASI, set `KOMUTANT_HITS` to its path. Without this setting, tests fail when they try to record a hit.
 
-For test scope attribution, pass `-P plugin:com.jsoizo.komutant:testScope=true` to test compilations. A compilation using `testScope=true` must not receive `manifest`, `sourceRoot`, or `buildRoot`. The test compilation must include the runtime classpath from the main compilation. The plugin wraps source-declared functions with `enterScope(owner)` and `exitScope(owner)`; the runtime must be present when test code resolves the scope calls.
+For test scope attribution, pass `-P plugin:com.jsoizo.komutant:testScope=true` to test compilations. A compilation using `testScope=true` does not need `manifest`, `sourceRoot`, or `buildRoot` (they are ignored if passed, though path options are still validated as absolute paths). The test compilation must include the runtime classpath from the main compilation. The plugin wraps source-declared functions with `enterScope(owner)` and `exitScope(owner)`; the runtime must be present when test code resolves the scope calls.
 
 During a baseline attribution run, set `KOMUTANT_TEST_HITS` to a separate writable directory. The runtime appends `"$id\t$owner\t\n"` to `*.log` files for each active owner, or `"$id\t\t\n"` when no scope is active. On WASI, use the decimal descriptor of a preopened directory. Owner values are Gradle test-filter patterns, such as `probe.NestedJvmTest*Inner` or `probe.TopLevelTestKt`, with no trailing wildcard. On JVM, a write failure creates `incomplete` in the journal directory.
 

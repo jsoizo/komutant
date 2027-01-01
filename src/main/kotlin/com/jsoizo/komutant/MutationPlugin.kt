@@ -106,6 +106,7 @@ public class MutationPlugin : Plugin<Project> {
 
     private fun planMutations(project: Project, extension: MutationExtension) {
         val output = mutationOutput(project)
+        rejectSymbolicLink(output.toPath(), "plan")
         val logs = output.resolve(MutationPlan.LOG_DIRECTORY)
         rejectSymbolicLink(logs.toPath(), "plan logs")
         MutationPlan.delete(output)

@@ -9,7 +9,10 @@ internal object MutationReport {
 
     private fun files(output: File) = listOf(File(output, "report.json"), File(output, "report.html"))
 
-    fun delete(output: File) = files(output).forEach { Files.deleteIfExists(it.toPath()) }
+    fun delete(output: File) {
+        rejectSymbolicLink(output.toPath(), "reports")
+        files(output).forEach { Files.deleteIfExists(it.toPath()) }
+    }
 
     fun write(
         output: File,
@@ -42,8 +45,13 @@ internal object MutationReport {
             targets = targets.mapValues { (_, target) -> target.toReport() },
         )
         val (jsonFile, htmlFile) = files(output)
-        writeReportFile(jsonFile, json.encodeToString(report) + "\n")
+        rejectSymbolicLink(output.toPath(), "reports")
+        rejectSymbolicLink(jsonFile.toPath(), jsonFile.name)
+        rejectSymbolicLink(htmlFile.toPath(), htmlFile.name)
+        val jsonText = json.encodeToString(report) + "\n"
         val diffSummary = diff?.summary(targets.values, report.complete)
-        writeReportFile(htmlFile, HtmlReport.render(projectDir, targets, filterLabels, diffSummary, missingTargets))
+        val htmlText = HtmlReport.render(projectDir, targets, filterLabels, diffSummary, missingTargets)
+        writeReportFile(jsonFile, jsonText)
+        writeReportFile(htmlFile, htmlText)
     }
 }

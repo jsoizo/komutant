@@ -2,7 +2,9 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import java.io.File
+import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -15,8 +17,10 @@ internal fun rejectSymbolicLink(path: Path, content: String) {
 
 internal fun writeReportFile(output: File, text: String) {
     val file = output.toPath()
+    val parent = requireNotNull(file.parent ?: file.toAbsolutePath().parent) { "Cannot write ${output.name} to root path: $file" }
+    rejectSymbolicLink(parent, output.name)
     rejectSymbolicLink(file, output.name)
-    val directory = Files.createDirectories(file.parent)
+    val directory = Files.createDirectories(parent)
     // Files.createTempFile would make the report readable only by its owner
     val temporary = directory.resolve("${output.name}.tmp")
     Files.deleteIfExists(temporary)
@@ -27,7 +31,14 @@ internal fun writeReportFile(output: File, text: String) {
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(temporary, file, REPLACE_EXISTING)
         }
-    } finally {
-        Files.deleteIfExists(temporary)
+    } catch (error: FileAlreadyExistsException) {
+        throw error
+    } catch (error: Throwable) {
+        try {
+            Files.deleteIfExists(temporary)
+        } catch (cleanup: IOException) {
+            error.addSuppressed(cleanup)
+        }
+        throw error
     }
 }

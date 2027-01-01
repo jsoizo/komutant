@@ -33,7 +33,7 @@ public interface MutationExtension {
     public val excludedFiles: SetProperty<String>
 
     /**
-     * Tests that `testMutant` does not run, for example because they are slow. Other test tasks still run them.
+     * Tests that `testMutant` and `planMutant` do not run, for example because they are slow. Other test tasks still run them.
      * Uses the patterns of Gradle's test filter, such as `com.example.SlowTest` or `*.SlowTest.readsLargeFile`.
      * Kotlin/Native does not match a class name without its package or `*.`.
      */
@@ -58,7 +58,10 @@ public interface MutationExtension {
      */
     public val failFast: Property<Boolean>
 
-    /** Runs only test classes or specs that reached each mutant. Opt in for suites with independent classes or specs. */
+    /**
+     * Runs only test classes or specs that reached each mutant. Opt in for suites with independent classes or specs.
+     * Off by default. `-Pkomutant.selectRelevantTests` overrides this value.
+     */
     public val selectRelevantTests: Property<Boolean>
 
     /** Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors` overrides this value. */

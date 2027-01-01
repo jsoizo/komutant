@@ -14,6 +14,7 @@ internal object MutationPlan {
     private val json = Json { prettyPrint = true }
 
     fun delete(output: File) {
+        rejectSymbolicLink(output.toPath(), "plan")
         Files.deleteIfExists(output.toPath().resolve(FILE_NAME))
     }
 

@@ -114,4 +114,49 @@ class ReportFileTest {
 
         assertEquals(files.toSet(), elsewhere.resolve("komutant").list().orEmpty().toSet())
     }
+
+    @Test
+    fun rejectsASymbolicLinkAsTheReportDirectory() {
+        val outside = directory.resolve("outside").apply { mkdirs() }
+        for (name in files) outside.resolve(name).writeText("keep")
+        val output = directory.resolve("komutant")
+        Files.createSymbolicLink(output.toPath(), outside.toPath())
+
+        assertFailsWith<GradleException> { MutationReport.delete(output) }
+        assertFailsWith<GradleException> { MutationPlan.delete(output) }
+        assertFailsWith<GradleException> { MutationReport.write(output, directory, emptyMap(), listOf("jvm")) }
+        assertFailsWith<GradleException> { MutationPlan.write(output, emptyMap(), listOf("jvm"), diff = null) }
+
+        for (name in files) assertEquals("keep", outside.resolve(name).readText(), name)
+    }
+
+    @Test
+    fun doesNotOverwriteReportJsonWhenReportHtmlIsASymbolicLink() {
+        MutationReport.write(directory, directory, emptyMap(), listOf("first"))
+        val previousJson = directory.resolve("report.json").readText()
+        val outside = directory.resolve("outside").apply { writeText("keep") }
+        val html = directory.resolve("report.html")
+        Files.delete(html.toPath())
+        Files.createSymbolicLink(html.toPath(), outside.toPath())
+
+        val failure = assertFailsWith<GradleException> {
+            MutationReport.write(directory, directory, emptyMap(), listOf("second"))
+        }
+
+        assertEquals("Cannot write report.html through a symbolic link: $html", failure.message)
+        assertEquals(previousJson, directory.resolve("report.json").readText())
+        assertEquals("keep", outside.readText())
+    }
+
+    @Test
+    fun writesARelativeReportFileWithoutParentDirectory() {
+        val file = File("komutant-relative-report-${System.nanoTime()}.json")
+        try {
+            writeReportFile(file, "{}\n")
+            assertEquals("{}\n", file.readText())
+        } finally {
+            Files.deleteIfExists(file.toPath())
+            Files.deleteIfExists(File("${file.name}.tmp").toPath())
+        }
+    }
 }
