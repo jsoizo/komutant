@@ -2,11 +2,6 @@ package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.fir.declarations.FirContractDescriptionOwner
-import org.jetbrains.kotlin.ir.builders.irFalse
-import org.jetbrains.kotlin.ir.builders.irGet
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
-import org.jetbrains.kotlin.ir.builders.irTemporary
-import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -16,7 +11,6 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isBoolean
 
 internal val booleanReturnOperator = MutantFinder(
-    wrapsOthers = true,
     find = { expression -> booleanReturnMutants(expression).orEmpty() },
 )
 
@@ -35,10 +29,7 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
 
     val constant = (expression as? IrConst)?.value
     return listOf(true, false).filter { it != constant }.map { replacement ->
-        Mutant(MutatorName.BooleanReturn, range, replacement.toString()) { current ->
-            val result = ir.irTemporary(current)
-            ir.irIfThenElse(current.type, select(), if (replacement) ir.irTrue() else ir.irFalse(), ir.irGet(result))
-        }
+        Mutant(MutatorName.BooleanReturn, range, replacement.toString(), Rewrite.UseConstant(expression, replacement, storesTarget = true))
     }
 }
 

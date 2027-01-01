@@ -28,7 +28,7 @@ private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
         }
         val written = if (omitted === arguments.first()) kept.joinToString(",").trimStart() else kept.joinToString(",")
         val replacement = source.textOf(range.copy(end = list.start)) + written + ")"
-        Mutant(MutatorName.CopyArgument, range, replacement) { current -> callInstead(call, call.symbol, current, omitted.index) }
+        Mutant(MutatorName.CopyArgument, range, replacement, Rewrite.ChangeCall(call, call.symbol, omittedParameterIndex = omitted.index))
     }
 }
 

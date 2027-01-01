@@ -40,7 +40,7 @@ private fun MutationContext.boundaryMutant(call: IrCall): Mutant? {
     val betweenOperands = SourceRange(left.endOffset, right.startOffset)
     val replacement = source.replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
 
-    return Mutant(MutatorName.EqualityOperator, range, replacement) { current -> callInstead(call, changedFunction, current) }
+    return Mutant(MutatorName.EqualityOperator, range, replacement, Rewrite.ChangeCall(call, changedFunction))
 }
 
 /** `a < b` on a non-primitive type compiles to `less(a.compareTo(b), 0)`, where both calls have the origin of `<`. */

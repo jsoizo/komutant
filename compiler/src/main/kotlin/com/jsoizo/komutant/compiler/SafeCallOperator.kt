@@ -11,5 +11,5 @@ private fun MutationContext.safeCallMutant(expression: IrExpression): Mutant? {
     val safeCall = expression.safeCall() ?: return null
     if (isLeftOfNullOperator(expression)) return null
     val range = source.rangeOf(expression) ?: return null
-    return Mutant(MutatorName.OptionalChaining, range, "null", target = safeCall.nullCheck) { current -> treatAsNull(current) }
+    return Mutant(MutatorName.OptionalChaining, range, "null", Rewrite.FixCondition(safeCall.nullCheck, value = true))
 }

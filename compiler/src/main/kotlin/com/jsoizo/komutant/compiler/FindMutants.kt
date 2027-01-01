@@ -16,9 +16,13 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 
-internal class FoundMutant(val target: IrExpression, val operator: MutantFinder, val mutant: Mutant)
+internal class FoundMutant(val mutant: Mutant, val operatorIndex: Int)
 
-internal class FoundMutants(val mutants: List<FoundMutant>, val undecided: List<IrExpression>)
+/** The [mutants] are in the order of their IDs in the manifest. */
+internal class FoundMutants(mutants: List<FoundMutant>, val undecided: List<IrExpression>) {
+    val mutants: List<Mutant> =
+        mutants.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { it.operatorIndex })).map { it.mutant }
+}
 
 internal class MutationCandidateExpressions(val expressions: List<IrExpression>, val parents: Map<IrElement, IrElement>)
 
@@ -26,16 +30,17 @@ internal fun MutationContext.findMutants(
     expressions: List<IrExpression>,
     operators: List<MutantFinder>,
 ): FoundMutants {
+    // Results of functions come last in a range, even if their operator is selected first
+    val orderedOperators = operators.sortedBy { it === booleanReturnOperator }
     val findings = expressions.flatMap { expression ->
-        operators.flatMap { operator ->
-            undecidedIfUnfamiliar(expression) { operator.find(this, expression) }.map { Triple(expression, operator, it) }
+        orderedOperators.flatMapIndexed { index, operator ->
+            undecidedIfUnfamiliar(expression) { operator.find(this, expression) }.map { index to it }
         }
     }
-    val mutants = findings.mapNotNull { (expression, operator, finding) ->
-        (finding as? Mutant)?.let { FoundMutant(it.target ?: expression, operator, it) }
-    }.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { operators.indexOf(it.operator) }))
-    val undecided = findings.mapNotNull { (_, _, finding) -> (finding as? Undecided)?.expression }
-    return FoundMutants(mutants, undecided)
+    return FoundMutants(
+        mutants = findings.mapNotNull { (index, finding) -> (finding as? Mutant)?.let { FoundMutant(it, index) } },
+        undecided = findings.mapNotNull { (_, finding) -> (finding as? Undecided)?.expression },
+    )
 }
 
 internal fun IrFile.mutationCandidateExpressions(): MutationCandidateExpressions {

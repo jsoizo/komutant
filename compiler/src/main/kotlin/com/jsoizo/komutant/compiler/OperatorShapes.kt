@@ -49,7 +49,12 @@ internal fun MutationContext.elvisAround(expression: IrExpression): IrBlock? =
         ?.takeIf { expression === it.whenNull }?.block
 
 /** `a && b` compiles to `if (a) b else false`, and `a || b` to `if (a) true else b`. */
-internal class LogicalOperator(val isAnd: Boolean, private val leftBranch: IrBranch, private val elseBranch: IrBranch) {
+internal class LogicalOperator(
+    val expression: IrWhen,
+    val isAnd: Boolean,
+    private val leftBranch: IrBranch,
+    private val elseBranch: IrBranch,
+) {
     private val rightBranch get() = if (isAnd) leftBranch else elseBranch
 
     /** Kotlin gives this constant the source range of an operand. */
@@ -70,7 +75,7 @@ internal fun IrElement.logicalOperator(): LogicalOperator? {
     if (this !is IrWhen || !isLogical) return null
     val isAnd = origin == IrStatementOrigin.ANDAND
     val (leftBranch, elseBranch) = ifAndElse() ?: throw UnfamiliarShapeException(origin)
-    return LogicalOperator(isAnd, leftBranch, elseBranch).also {
+    return LogicalOperator(this, isAnd, leftBranch, elseBranch).also {
         if (!it.shortCircuitResult.isConstant(!isAnd)) throw UnfamiliarShapeException(origin)
     }
 }

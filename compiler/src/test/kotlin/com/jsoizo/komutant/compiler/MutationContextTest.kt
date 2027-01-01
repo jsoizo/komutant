@@ -113,7 +113,7 @@ class BranchConditionRegistrar : TestOperatorsRegistrar(
         MutantFinder { expression ->
             val branch = parentOf(expression) as? IrBranch
             val written = branch?.condition == expression && expression !is IrConst
-            if (written && (parentOf(branch) as IrWhen).origin == IrStatementOrigin.IF) listOfNotNull(unchanged(expression)) else emptyList()
+            if (written && (parentOf(branch) as IrWhen).origin == IrStatementOrigin.IF) listOfNotNull(mutantOf(expression)) else emptyList()
         },
     ),
 )
@@ -121,9 +121,9 @@ class BranchConditionRegistrar : TestOperatorsRegistrar(
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 class EveryCallRegistrar : TestOperatorsRegistrar(
     listOf(MutantFinder { expression ->
-        listOfNotNull((expression as? IrCall)?.let { unchanged(it, it.symbol.owner.name.asString()) })
+        listOfNotNull((expression as? IrCall)?.let { mutantOf(it, it.symbol.owner.name.asString()) })
     }),
 )
 
-private fun MutationContext.unchanged(expression: IrExpression, replacement: String = ""): Mutant? =
-    source.rangeOf(expression)?.let { Mutant(MutatorName.EqualityOperator, it, replacement, embed = { current -> current }) }
+private fun MutationContext.mutantOf(expression: IrExpression, replacement: String = ""): Mutant? =
+    source.rangeOf(expression)?.let { Mutant(MutatorName.EqualityOperator, it, replacement, Rewrite.OmitCall(expression)) }

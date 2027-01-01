@@ -4,12 +4,7 @@ import com.jsoizo.komutant.contract.MutatorName
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import org.jetbrains.kotlin.ir.builders.irCall
-import org.jetbrains.kotlin.ir.builders.irFalse
-import org.jetbrains.kotlin.ir.builders.irGet
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
 import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.junit.jupiter.api.io.TempDir
 
@@ -72,29 +67,53 @@ class EmbeddedMutantsTest {
             program.manifest.map { it.text("replacement") to program.run(it.id).output },
         )
     }
-}
 
-private val swapOperands = testOperator("b() < a()") { call, current ->
-    val operands = moveArgumentsToTemporaries(call)
-    val swapped = ir.irCall(call.symbol).apply {
-        operands.reversed().forEachIndexed { index, operand -> arguments[index] = operand?.let(ir::irGet) }
+    @Test
+    @UsesTestPlugin
+    fun wrapsTheResultOfMutantsWithALaterSourceRange() {
+        val program = compile(
+            directory,
+            jvm = """
+                fun check(value: Int): Boolean = value < 0
+                fun main() {
+                    println("below " + check(-1))
+                    println("at " + check(0))
+                    println("above " + check(1))
+                }
+            """.trimIndent(),
+            plugin = testPlugin(directory, LaterRangeRegistrar::class),
+        )
+
+        program.assertMutantOutputs(
+            listOf("below true", "at false", "above false"),
+            ("value < 0" to "true") to listOf("at true", "above true"),
+            ("value < 0" to "false") to listOf("below false"),
+            ("< 0" to "<= 0") to listOf("at true"),
+        )
     }
-    ir.irIfThenElse(current.type, select(), swapped, current)
 }
 
-private val alwaysFalse = testOperator("false") { _, current ->
-    ir.irIfThenElse(current.type, select(), ir.irFalse(), current)
+private val swapOperands = lessOperator("b() < a()") { call ->
+    Rewrite.ChangeCall(call, builtIns.greaterFunByOperandType.getValue(builtIns.intClass))
 }
 
-private fun testOperator(
-    replacement: String,
-    embed: MutationBuilder.(call: IrCall, current: IrExpression) -> IrExpression,
-) = MutantFinder { expression ->
+private val alwaysFalse = lessOperator("false") { call -> Rewrite.UseConstant(call, constant = false, storesTarget = false) }
+
+private fun lessOperator(replacement: String, rewrite: MutationContext.(call: IrCall) -> Rewrite) = MutantFinder { expression ->
     if (expression is IrCall && expression.origin == IrStatementOrigin.LT) {
-        listOf(Mutant(MutatorName.EqualityOperator, checkNotNull(source.rangeOf(expression)), replacement) { current -> embed(expression, current) })
+        listOf(Mutant(MutatorName.EqualityOperator, checkNotNull(source.rangeOf(expression)), replacement, rewrite(expression)))
     } else {
         emptyList()
     }
 }
 
 class SeveralMutantsRegistrar : TestOperatorsRegistrar(listOf(swapOperands, boundaryOperator, alwaysFalse))
+
+private val boundaryWithoutLeftOperand = MutantFinder { expression ->
+    boundaryOperator.find(this, expression).filterIsInstance<Mutant>().map {
+        val left = "value "
+        Mutant(it.mutatorName, it.range.copy(start = it.range.start + left.length), it.replacement.removePrefix(left), it.rewrite)
+    }
+}
+
+class LaterRangeRegistrar : TestOperatorsRegistrar(listOf(boundaryWithoutLeftOperand, booleanReturnOperator))

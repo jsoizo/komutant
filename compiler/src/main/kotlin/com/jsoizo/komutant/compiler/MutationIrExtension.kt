@@ -22,12 +22,11 @@ internal class MutationIrExtension(
     private val manifest: File,
     sourceRoot: File,
     buildRoot: File,
-    operators: List<MutantFinder>,
+    private val operators: List<MutantFinder>,
     private val skipsRequiredCode: Boolean = true,
     excludedCalls: List<String> = emptyList(),
     private val sourceFilter: SourceFilter = SourceFilter(),
 ) : IrGenerationExtension {
-    private val operators = operators.sortedBy { it.wrapsOthers }
     private val sourceRoot = sourceRoot.canonicalFile.toPath()
     private val buildRoot = buildRoot.canonicalFile.toPath()
     private val excludedCalls = excludedCalls.map { pattern -> pattern.split('*').joinToString(".*", transform = Regex::escape).toRegex() }
@@ -73,39 +72,39 @@ internal class MutationIrExtension(
             )
             val found = context.findMutants(candidates.expressions, operators)
             val skipped = found.undecided.mapNotNull { it.describeSkipped(path, file.fileEntry) }
-            Triple(file, found.mutants.map { it to context.describe(it, path, file.fileEntry) }, skipped)
+            FoundInFile(file, found.mutants.map { DescribedRewrite(context.describe(it, path, file.fileEntry), it.rewrite) }, skipped)
         }
-        val mutantsByFile = foundByFile.map { (file, mutants, _) -> file to mutants }
-        val ids = mutantsByFile.flatMap { (_, mutants) -> mutants.map { (_, mutation) -> mutation } }.distinct()
+        val ids = foundByFile.flatMap { it.rewrites }.map { it.mutation }.distinct()
             .withIndex().associate { (index, mutation) -> mutation to index + 1 }
-        mutantsByFile.filter { (_, mutants) -> mutants.isNotEmpty() }.forEach { (file, mutants) ->
-            val mutantsByTarget = mutants.groupBy(
-                { (found, _) -> found.target },
-                { (found, mutation) -> IdentifiedMutant(ids.getValue(mutation), found.mutant) },
-            )
-            embedMutants(file, mutantsByTarget, select, pluginContext)
+        foundByFile.filter { it.rewrites.isNotEmpty() }.forEach { found ->
+            val rewrites = found.rewrites.map { IdentifiedRewrite(ids.getValue(it.mutation), it.rewrite) }
+            embedMutants(found.file, rewrites, select, pluginContext)
         }
 
         manifest.parentFile.mkdirs()
         val mutations = ids.map { (mutation, id) -> ManifestEntry(id, mutation) }
         val unmatchedIncludes = sourceFilter.unmatchedIncludes(files.map { (path, _) -> path })
-        val skippedMutations = foundByFile.flatMap { (_, _, skipped) -> skipped }.distinct()
+        val skippedMutations = foundByFile.flatMap { it.skipped }.distinct()
         val content = MutationManifest(mutations, skippedSources.toList(), unmatchedIncludes, skippedMutations)
         manifest.writeText(Json.encodeToString(content) + "\n")
     }
 }
 
+private class DescribedRewrite(val mutation: Mutation, val rewrite: Rewrite)
+
+private class FoundInFile(val file: IrFile, val rewrites: List<DescribedRewrite>, val skipped: List<SkippedMutation>)
+
 /** IR offsets count each line break as one character and leave out the byte order mark. */
 private fun IrFile.normalizedSource(): String =
     File(fileEntry.name).readText().removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
 
-private fun MutationContext.describe(found: FoundMutant, path: String, entry: IrFileEntry): Mutation {
-    val range = found.mutant.range
+private fun MutationContext.describe(mutant: Mutant, path: String, entry: IrFileEntry): Mutation {
+    val range = mutant.range
     val start = entry.getLineAndColumnNumbers(range.start)
     val end = entry.getLineAndColumnNumbers(range.end)
     return Mutation(
         path, start.line + 1, start.column + 1, end.line + 1, end.column + 1,
-        found.mutant.mutatorName, source.textOf(range), found.mutant.replacement,
+        mutant.mutatorName, source.textOf(range), mutant.replacement,
     )
 }
 

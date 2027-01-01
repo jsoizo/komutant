@@ -2,9 +2,6 @@ package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.builders.irFalse
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
-import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
@@ -25,9 +22,7 @@ private fun MutationContext.booleanLiteralMutant(literal: IrConst): Mutant? {
     // A reference to a `const val` is a constant with the range of the reference
     if (source.textOf(range) != "$value" || !isWrittenOperand(literal) || isPartOfRequiredCheck(literal, value)) return null
 
-    return Mutant(MutatorName.BooleanLiteral, range, "${!value}") { current ->
-        ir.irIfThenElse(literal.type, select(), if (value) ir.irFalse() else ir.irTrue(), current)
-    }
+    return Mutant(MutatorName.BooleanLiteral, range, "${!value}", Rewrite.UseConstant(literal, !value, storesTarget = false))
 }
 
 private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean = when (val parent = parentOf(literal)) {

@@ -1,22 +1,17 @@
 package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
-import org.jetbrains.kotlin.ir.builders.IrBuilder
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
-import org.jetbrains.kotlin.ir.builders.irUnit
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
-import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.allOverridden
-import org.jetbrains.kotlin.ir.util.defaultValueForType
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isBoxedArray
 import org.jetbrains.kotlin.ir.util.isPrimitiveArray
@@ -47,9 +42,7 @@ private fun MutationContext.callRemovalMutant(expression: IrExpression): Mutant?
     ) return null
     val range = source.rangeOf(call) ?: return null
 
-    return Mutant(MutatorName.CallRemoval, range, "Unit") { current ->
-        ir.irIfThenElse(expression.type, select(), ir.unusedValue(expression.type), current)
-    }
+    return Mutant(MutatorName.CallRemoval, range, "Unit", Rewrite.OmitCall(expression))
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -68,7 +61,3 @@ private fun IrFunction.isArrayMember(): Boolean =
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrType.isValueClass(): Boolean = classOrNull?.owner?.isValue == true
-
-/** The branches of `if (c) set.add(1) else set.remove(1)` have the type of the calls even where the result is unused. */
-private fun IrBuilder.unusedValue(type: IrType): IrExpression =
-    if (type.isUnit()) irUnit() else IrConstImpl.defaultValueForType(startOffset, endOffset, type)

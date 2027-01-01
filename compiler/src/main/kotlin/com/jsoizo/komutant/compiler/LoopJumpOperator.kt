@@ -2,9 +2,6 @@ package com.jsoizo.komutant.compiler
 
 import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.builders.irBreak
-import org.jetbrains.kotlin.ir.builders.irContinue
-import org.jetbrains.kotlin.ir.builders.irIfThenElse
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrVariable
@@ -40,7 +37,7 @@ internal val loopJumpOperator = MutantFinder(
 private fun MutationContext.breakMutant(jump: IrBreak): Mutant? {
     val loop = jump.loop
     if (loop is IrDoWhileLoop && isRequiredBy(jump, loop.condition.selfAndDescendants(), checkNotNull(loop.body))) return null
-    return jumpMutant(jump, "break", "continue") { ir.irContinue(loop) }
+    return jumpMutant(jump, "break", "continue")
 }
 
 private fun MutationContext.continueMutant(jump: IrContinue): Mutant? {
@@ -49,20 +46,17 @@ private fun MutationContext.continueMutant(jump: IrContinue): Mutant? {
     if (loop.neverCompletes() && !canEndAfter(loop)) return null
     val skipped = if (loop.hasConstantTrueCondition()) checkNotNull(loop.body) else loop.condition
     if (isRequiredBy(jump, codeAfter(loop), skipped)) return null
-    return jumpMutant(jump, "continue", "break") { ir.irBreak(loop) }
+    return jumpMutant(jump, "continue", "break")
 }
 
 private fun MutationContext.jumpMutant(
     jump: IrBreakContinue,
     keyword: String,
     changedKeyword: String,
-    changedJump: MutationBuilder.() -> IrExpression,
 ): Mutant? {
     val range = source.rangeOf(jump) ?: return null
     val replacement = source.replaceToken(range, range, keyword, changedKeyword) ?: return null
-    return Mutant(MutatorName.LoopJump, range, replacement) { current ->
-        ir.irIfThenElse(ir.context.irBuiltIns.nothingType, select(), changedJump(), current)
-    }
+    return Mutant(MutatorName.LoopJump, range, replacement, Rewrite.ChangeJump(jump))
 }
 
 private fun MutationContext.codeAfter(loop: IrLoop): List<IrElement> =
