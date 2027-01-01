@@ -39,6 +39,15 @@ internal enum class WebRunner(val platform: MutationPlatform, val host: WebHost)
     WASMTIME(MutationPlatform.WASM_WASI, WebHost.WASMTIME),
 }
 
+internal enum class NativePlatform(val platform: MutationPlatform) {
+    MACOS_ARM64(MutationPlatform.MACOS_ARM64),
+    IOS_SIMULATOR_ARM64(MutationPlatform.IOS_SIMULATOR_ARM64),
+    LINUX_X64(MutationPlatform.LINUX_X64),
+    TVOS_SIMULATOR_ARM64(MutationPlatform.TVOS_SIMULATOR_ARM64),
+    WATCHOS_SIMULATOR_ARM64(MutationPlatform.WATCHOS_SIMULATOR_ARM64),
+    MINGW_X64(MutationPlatform.MINGW_X64),
+}
+
 internal sealed interface MutationTarget {
     val name: String
     val platform: MutationPlatform
@@ -53,9 +62,11 @@ internal sealed interface MutationTarget {
 
     data class Native(
         override val name: String,
-        override val platform: MutationPlatform,
+        val nativePlatform: NativePlatform,
         override val testTask: String,
-    ) : MutationTarget
+    ) : MutationTarget {
+        override val platform get() = nativePlatform.platform
+    }
 
     data class Web(
         override val name: String,
@@ -108,10 +119,10 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String, d
     val expectedType = when (this) {
         is MutationTarget.Jvm, is MutationTarget.Android -> Test::class.java
         is MutationTarget.Web -> KotlinJsTest::class.java
-        is MutationTarget.Native -> when (platform) {
-            MutationPlatform.IOS_SIMULATOR_ARM64, MutationPlatform.TVOS_SIMULATOR_ARM64, MutationPlatform.WATCHOS_SIMULATOR_ARM64 ->
+        is MutationTarget.Native -> when (nativePlatform) {
+            NativePlatform.IOS_SIMULATOR_ARM64, NativePlatform.TVOS_SIMULATOR_ARM64, NativePlatform.WATCHOS_SIMULATOR_ARM64 ->
                 KotlinNativeSimulatorTest::class.java
-            else -> KotlinNativeHostTest::class.java
+            NativePlatform.MACOS_ARM64, NativePlatform.LINUX_X64, NativePlatform.MINGW_X64 -> KotlinNativeHostTest::class.java
         }
     }
     val expected = "Expected a ${expectedType.simpleName} task registered by exact name in project '${project.path}'."
@@ -175,12 +186,12 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(project: Project):
             target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
             target is KotlinNativeTarget -> {
                 val platform = when (target.konanTarget) {
-                    KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.MACOS_ARM64
-                    KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.IOS_SIMULATOR_ARM64
-                    KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.TVOS_SIMULATOR_ARM64
-                    KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> MutationPlatform.WATCHOS_SIMULATOR_ARM64
-                    KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> MutationPlatform.LINUX_X64
-                    KonanTarget.MINGW_X64 if host == KonanTarget.MINGW_X64 -> MutationPlatform.MINGW_X64
+                    KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.MACOS_ARM64
+                    KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.IOS_SIMULATOR_ARM64
+                    KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.TVOS_SIMULATOR_ARM64
+                    KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.WATCHOS_SIMULATOR_ARM64
+                    KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> NativePlatform.LINUX_X64
+                    KonanTarget.MINGW_X64 if host == KonanTarget.MINGW_X64 -> NativePlatform.MINGW_X64
                     else -> continue
                 }
                 MutationTarget.Native(target.name, platform, "${target.name}Test")
