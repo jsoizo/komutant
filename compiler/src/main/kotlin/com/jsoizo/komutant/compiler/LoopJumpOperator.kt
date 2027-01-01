@@ -6,9 +6,7 @@ import org.jetbrains.kotlin.ir.builders.irBreak
 import org.jetbrains.kotlin.ir.builders.irContinue
 import org.jetbrains.kotlin.ir.builders.irIfThenElse
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrFile
-import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBreak
 import org.jetbrains.kotlin.ir.expressions.IrBreakContinue
@@ -16,7 +14,6 @@ import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrContinue
 import org.jetbrains.kotlin.ir.expressions.IrDoWhileLoop
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrLoop
@@ -25,10 +22,8 @@ import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
-import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
-import org.jetbrains.kotlin.ir.types.isUnit
 
 internal val loopJumpOperator = MutantFinder(
     find = { expression ->
@@ -70,24 +65,9 @@ private fun MutationContext.jumpMutant(
     }
 }
 
-/** The loop in `run { while (true) { … } }` can also be the end of the function that calls `run`. */
-private fun MutationContext.canEndAfter(element: IrElement): Boolean {
-    val function = ancestorsOf(element).drop(1).firstOrNull { it is IrFunction } as? IrFunction ?: return true
-    val needsResult = function !is IrConstructor && !function.returnType.isUnit()
-    return !needsResult && (!isInlinedLambda(function) || canEndAfter(function))
-}
-
-@OptIn(UnsafeDuringIrConstructionAPI::class)
-private fun MutationContext.isInlinedLambda(function: IrFunction): Boolean {
-    val lambda = parentOf(function) as? IrFunctionExpression ?: return false
-    return (parentOf(lambda) as? IrCall)?.symbol?.owner?.isInline == true
-}
-
 private fun MutationContext.codeAfter(loop: IrLoop): List<IrElement> =
-    ancestorsOf(loop).takeWhile { it !is IrClass && it !is IrFile }.last()
+    selfAndAncestorsOf(loop).takeWhile { it !is IrClass && it !is IrFile }.last()
         .selfAndDescendants().filter { it.startOffset >= loop.endOffset }
-
-private fun MutationContext.ancestorsOf(element: IrElement): Sequence<IrElement> = generateSequence(element, ::parentOf)
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrElement>, skipped: IrElement): Boolean {
@@ -95,9 +75,9 @@ private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrEle
     val skippedElements = skipped.selfAndDescendants()
     val declaredLater = skippedElements.filterIsInstance<IrVariable>().filter { it.startOffset > jump.startOffset }.map { it.symbol }
     val assigned = skippedElements.filterIsInstance<IrSetValue>().map { it.symbol }.toSet()
-    val uninitialized = assigned.filterTo(declaredLater.toMutableSet()) { (it.owner as? IrVariable)?.initializer == null }
+    val uninitialized = assigned.filterTo(declaredLater.toMutableSet()) { (it.owner as? IrVariable)?.needsAssignmentBeforeRead == true }
     // Without an assignment, the later code does not matter, so an unfamiliar shape in it must not stop the mutation
-    val narrowedByAssignment = if (assigned.isEmpty()) emptyList() else assigned.map { listOf(it) } - narrowedValues(code)
+    val narrowedByAssignment = if (assigned.isEmpty()) emptyList() else assigned.map { ValuePath(it) } - narrowedValues(code)
     val narrowed = checkedValues(skipped) + narrowedByAssignment
     fun IrExpression.isNarrowed() = stableValue(followMutableCopies = true) in narrowed
 
@@ -115,7 +95,7 @@ private fun MutationContext.isRequiredBy(jump: IrBreakContinue, code: List<IrEle
     }
 }
 
-private fun MutationContext.checkedValues(code: IrElement): Set<List<IrSymbol>> =
+private fun MutationContext.checkedValues(code: IrElement): Set<ValuePath> =
     generateSequence(setOf(code)) { level ->
         level.flatMap(::possibleChecks).mapNotNull { (it as? IrGetValue)?.immutableInitializer() }.toSet().ifEmpty { null }
     }.flatten().flatMap(::possibleChecks).mapNotNull { (it as? IrExpression)?.stableValue(followMutableCopies = true) }.toSet()

@@ -26,9 +26,6 @@ import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
-import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
-import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
-import org.jetbrains.kotlin.ir.visitors.acceptVoid
 
 internal fun IrElement.neverCompletes(omitting: IrElement? = null, includeInlineCalls: Boolean = false): Boolean {
     fun exits(element: IrElement?): Boolean {
@@ -82,12 +79,3 @@ internal fun IrSimpleFunction.firDeclaration() = let { function ->
 }
 
 internal fun IrLoop.hasConstantTrueCondition(): Boolean = (condition as? IrConst)?.value == true
-
-internal fun IrElement.selfAndDescendants(): List<IrElement> = buildList {
-    acceptVoid(object : IrVisitorVoid() {
-        override fun visitElement(element: IrElement) {
-            add(element)
-            element.acceptChildrenVoid(this)
-        }
-    })
-}

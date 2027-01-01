@@ -82,7 +82,7 @@ internal fun MutationContext.logicalOperatorAround(expression: IrExpression): Lo
 
 /** The elements whose result can be the value of [expression]. */
 private fun MutationContext.elementsWithResultOf(expression: IrExpression): Sequence<IrElement> =
-    generateSequence(parentOf(expression), ::parentOf)
+    ancestorsOf(expression)
         .takeWhile { it !is IrFunctionAccessExpression && it !is IrReturn && it !is IrFunction }
 
 private fun IrStatement.ifAndElse(): List<IrBranch>? =

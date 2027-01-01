@@ -95,6 +95,46 @@ class LoopJumpMutationTest {
     }
 
     @Test
+    fun keepsJumpsOverAnAssignmentToALateinitVariable() {
+        val program = compile(
+            directory,
+            operators = listOf("loop-jump"),
+            jvm = """
+                fun afterTheLoop(next: () -> Int): String {
+                    lateinit var line: String
+                    a@ while (true) { if (next() == 1) continue@a; line = "ok"; break@a }
+                    return line
+                }
+                fun inTheCondition(next: () -> Int): String {
+                    lateinit var line: String
+                    b@ do { if (next() == 1) break@b; line = "ok" } while (line.isEmpty())
+                    return "end"
+                }
+                fun declaredLater(next: () -> Int): String {
+                    c@ do { if (next() == 1) break@c; lateinit var line: String; line = "ok" } while (line.isEmpty())
+                    return "end"
+                }
+                fun main() {
+                    fun result(function: (() -> Int) -> String): String? {
+                        val numbers = listOf(1, 0).iterator()
+                        return try { function { numbers.next() } } catch (e: Exception) { e::class.simpleName }
+                    }
+                    println("afterTheLoop " + result(::afterTheLoop))
+                    println("inTheCondition " + result(::inTheCondition))
+                    println("declaredLater " + result(::declaredLater))
+                }
+            """.trimIndent(),
+        )
+
+        program.assertMutantOutputs(
+            original = listOf("afterTheLoop ok", "inTheCondition end", "declaredLater end"),
+            ("continue@a" to "break@a") to listOf("afterTheLoop UninitializedPropertyAccessException"),
+            ("break@a" to "continue@a") to listOf("afterTheLoop NoSuchElementException"),
+            ("break@b" to "continue@b") to listOf("inTheCondition UninitializedPropertyAccessException"),
+        )
+    }
+
+    @Test
     fun keepsJumpsOverAnAssignmentWhenLaterCodeChecksTheValueItself() {
         val manifest = compile(
             directory,

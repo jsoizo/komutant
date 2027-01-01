@@ -292,7 +292,7 @@ Swaps `break` and `continue` while preserving labels. For example, `break@outer`
 | `for (i in list) if (p) break` | `continue` |
 | `for (i in list) if (p) continue` | `break` |
 
-The mutation operator skips a swapped jump that would bypass variable initialization or a check required for a smart cast. It also skips a jump that would let a function end without its required return value.
+The mutation operator skips a swapped jump that would bypass variable initialization or a check required for a smart cast. It also skips a jump that would let a function end without its required return value. A swapped jump can still bypass an assignment to a `lateinit` variable, because a later read then throws an exception.
 
 ### `copy-argument`
 
