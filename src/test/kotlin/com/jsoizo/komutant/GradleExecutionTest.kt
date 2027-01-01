@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class GradleExecutionTest {
@@ -55,11 +56,39 @@ class GradleExecutionTest {
     }
 
     @Test
-    fun leavesTheDaemonOfABuildThatDidNotConfigureTheProject() {
-        stopDaemon(hits, hits.resolve("build.log").toFile())
+    fun watchesForAHitOnlyWhenAMutantRuns() {
+        val limit = TimeLimit(secondsToReachMutant = 60, secondsAfterReachingMutant = 30)
+
+        assertEquals(GradleDeadline.None, RunMode.Preparation.deadline(hits))
+        assertEquals(GradleDeadline.Fixed(900), RunMode.Baseline(timeoutSeconds = 900).deadline(hits))
+        assertEquals(GradleDeadline.TwoStage(limit, hits.resolve("7")), RunMode.Mutant(7, limit, failFast = false).deadline(hits))
     }
 
-    private fun deadline(limit: TimeLimit) = GradleDeadline(limit, hits.resolve("1"))
+    @Test
+    fun waitsForABuildWithoutADeadline() {
+        val finished = ArrayDeque(listOf(false, true))
+
+        assertNull(GradleDeadline.None.awaitTimeoutSeconds { finished.removeFirst() })
+        assertTrue(finished.isEmpty())
+    }
+
+    @Test
+    fun reportsTheInterruptionEvenIfCancellingTheBuildFails() {
+        val interruption = InterruptedException()
+        val failure = IllegalStateException("Could not list the processes")
+
+        val thrown = assertFailsWith<InterruptedException> { cancelOnInterruption({ throw failure }) { throw interruption } }
+
+        assertSame(interruption, thrown)
+        assertEquals(listOf<Throwable>(failure), thrown.suppressedExceptions)
+    }
+
+    @Test
+    fun leavesTheDaemonOfABuildThatDidNotConfigureTheProject() {
+        stopDaemon(hits.resolve("daemon.pid"), hits.resolve("build.log").toFile())
+    }
+
+    private fun deadline(limit: TimeLimit) = GradleDeadline.TwoStage(limit, hits.resolve("1"))
 
     private fun reachMutant() {
         hits.resolve("1").createFile()

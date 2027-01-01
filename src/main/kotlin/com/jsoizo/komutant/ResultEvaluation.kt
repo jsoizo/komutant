@@ -66,7 +66,7 @@ internal fun evaluateMutant(
     }
 }
 
-internal fun MutantOutcome.reasons(): List<Reason> = when (this) {
+internal fun MutantOutcome.reasons(): List<Reason.Mutant> = when (this) {
     MutantOutcome.NotReached -> emptyList()
     is MutantOutcome.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
     is MutantOutcome.Killed -> listOfNotNull(

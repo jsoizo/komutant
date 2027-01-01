@@ -2,6 +2,7 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -37,13 +38,41 @@ class MutationPluginTest {
     }
 
     @Test
-    fun findsLinuxX64TargetOnlyOnLinuxX64() {
+    fun findsOnlyTheNativeTargetsThatTheHostRuns() {
         val project = multiplatformProject()
-        project.extensions.getByType(KotlinMultiplatformExtension::class.java).linuxX64("linux")
-        val linuxX64 = System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") in listOf("amd64", "x86_64")
-        val expected = if (linuxX64) listOf(MutationTarget.Native("linux", MutationPlatform.LINUX_X64, "linuxTest")) else emptyList()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            macosArm64("mac")
+            iosArm64()
+            iosSimulatorArm64("phone")
+            tvosSimulatorArm64("tv")
+            watchosSimulatorArm64("watch")
+            linuxArm64()
+            linuxX64("linux")
+            mingwX64("windows")
+        }
+        val os = System.getProperty("os.name")
+        val x64 = System.getProperty("os.arch") in listOf("amd64", "x86_64")
+        val expected = when {
+            os.startsWith("Mac") && System.getProperty("os.arch") == "aarch64" -> listOf(
+                MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest"),
+                MutationTarget.Native("phone", NativePlatform.IOS_SIMULATOR_ARM64, "phoneTest"),
+                MutationTarget.Native("tv", NativePlatform.TVOS_SIMULATOR_ARM64, "tvTest"),
+                MutationTarget.Native("watch", NativePlatform.WATCHOS_SIMULATOR_ARM64, "watchTest"),
+            )
+            os == "Linux" && x64 -> listOf(MutationTarget.Native("linux", NativePlatform.LINUX_X64, "linuxTest"))
+            os.startsWith("Windows") && x64 -> listOf(MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest"))
+            else -> emptyList()
+        }
 
         assertEquals(expected, mutationTargets(project))
+    }
+
+    @Test
+    fun hasANativePlatformForExactlyTheNativeBackendPlatforms() {
+        assertEquals(
+            MutationPlatform.entries.filter { it.backend == Backend.NATIVE },
+            NativePlatform.entries.map { it.platform },
+        )
     }
 
     @OptIn(ExperimentalWasmDsl::class)
@@ -60,11 +89,49 @@ class MutationPluginTest {
                 nodejs()
             }
         }
-        val expected = if (runsOnWindows) emptyList() else listOf(
+        val expected = if (HostOs.current == HostOs.WINDOWS) emptyList() else listOf(
             MutationPlatform.WASM_JS to "webNodeTest",
             MutationPlatform.JS to "scriptsNodeTest",
         )
         assertEquals(expected, mutationTargets(project).map { it.platform to it.testTask })
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    @Test
+    fun omitsWebTargetsWithoutThrowingWhenKotlinVersionIsUnsupported() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            jvm()
+            js { nodejs() }
+            wasmJs { nodejs() }
+        }
+
+        assertEquals(
+            listOf(MutationTarget.Jvm("jvm", "jvmTest")),
+            mutationTargets(project, kotlinVersion = null),
+        )
+    }
+
+    @Test
+    fun rejectsNativeTestTasksOfAnotherKindOfPlatform() {
+        val project = multiplatformProject()
+        project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
+            iosSimulatorArm64("phone")
+            macosArm64("mac")
+        }
+        val simulatorTarget = MutationTarget.Native("phone", NativePlatform.IOS_SIMULATOR_ARM64, "phoneTest")
+        val hostTarget = MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest")
+        fun configure(task: String, target: MutationTarget) = (project.tasks.getByName(task) as AbstractTestTask).configureMutationTest(
+            InvocationFiles(directory),
+            WorkerSettings(project.path, target, MutationFilters(), selectRelevantTests = false),
+            RunMode.Baseline(timeoutSeconds = 1),
+            windowsJob = null,
+        )
+
+        configure("phoneTest", simulatorTarget)
+        configure("macTest", hostTarget)
+        assertFailsWith<GradleException> { configure("phoneTest", hostTarget) }
+        assertFailsWith<GradleException> { configure("macTest", simulatorTarget) }
     }
 
     @Test
@@ -87,7 +154,7 @@ class MutationPluginTest {
             wasmWasi("nodeGuest") { nodejs() }
         }
         val registeredTasks = project.tasks.names.toSet()
-        val expected = if (runsOnWindows) emptyList() else listOf(
+        val expected = if (HostOs.current == HostOs.WINDOWS) emptyList() else listOf(
             MutationPlatform.WASM_WASI to "guestWasmtimeTest",
         )
 
@@ -154,6 +221,16 @@ class MutationPluginTest {
                 assertFalse(multiplatformProject(worker).tasks.getByName(task).enabled, "$task $worker")
             }
         }
+    }
+
+    @Test
+    fun startsNoWorkerBecauseOfAValueInGradleProperties() {
+        val project = ProjectBuilder.builder().withProjectDir(directory).build()
+        project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, "missing")
+        project.pluginManager.apply("org.jetbrains.kotlin.jvm")
+        project.pluginManager.apply(MutationPlugin::class.java)
+
+        assertTrue(project.tasks.getByName("testMutant").enabled)
     }
 
     @Test
@@ -261,7 +338,13 @@ class MutationPluginTest {
 
     private fun project(kotlinPlugin: String, worker: String? = null): Project =
         ProjectBuilder.builder().withProjectDir(directory).build().also { project ->
-            worker?.let { project.extensions.extraProperties.set(WORKER_PROPERTY, it) }
+            worker?.let { projectPath ->
+                val settings = WorkerSettings(projectPath, MutationTarget.Jvm("jvm", "test"), MutationFilters(), selectRelevantTests = false)
+                InvocationFiles(directory).write(WorkerConfiguration(settings, RunMode.Preparation))
+                // Gradle does both for a -P option
+                project.gradle.startParameter.projectProperties = mapOf(INVOCATION_DIR_PROPERTY to directory.path)
+                project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, directory.path)
+            }
             project.pluginManager.apply(kotlinPlugin)
             project.pluginManager.apply(MutationPlugin::class.java)
         }

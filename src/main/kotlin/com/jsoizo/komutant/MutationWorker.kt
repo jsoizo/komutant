@@ -1,7 +1,6 @@
 package com.jsoizo.komutant
 
 import com.jsoizo.komutant.contract.CompilerOption
-import kotlinx.serialization.json.Json
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -20,31 +19,29 @@ import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
 
-internal fun configureWorker(project: Project) {
+internal fun configureWorker(project: Project, worker: WorkerInvocation) {
     val buildRoot = project.layout.buildDirectory.get().asFile
     val work = buildRoot.resolve(OUTPUT_DIRECTORY).resolve("work")
     project.layout.buildDirectory.set(work)
     redirectDependentModules(project, work)
     // An Android plugin applied after this one creates its test task in a later afterEvaluate action
-    project.afterEvaluate { configureMutationTasks(project, buildRoot, work) }
+    project.afterEvaluate { configureMutationTasks(project, worker, buildRoot, work) }
 }
 
-private fun configureMutationTasks(project: Project, buildRoot: File, work: File) {
-    val targetName = project.property(TARGET_PROPERTY)
-    val filters = Json.decodeFromString<MutationFilters>(project.providers.gradleProperty(FILTERS_PROPERTY).get())
-    val (defaultTarget, kotlinTarget) = kotlinTargets(project).entries.single { it.key.name == targetName }
-    val mutationTarget = defaultTarget.withTestTask(project.providers.gradleProperty(TEST_TASK_PROPERTY).get())
+private fun configureMutationTasks(project: Project, worker: WorkerInvocation, buildRoot: File, work: File) {
+    val (settings, mode, windowsJob) = worker.configuration
+    val mutationTarget = settings.target
+    val kotlinTarget = kotlinTargets(project).entries.single { it.key.name == mutationTarget.name }.value
     if (mutationTarget is MutationTarget.Web && mutationTarget.runner.host == WebHost.NODE) {
         project.isolateNodeOutputs(work)
     }
     val files = MutationFiles(work, mutationTarget.name)
-    val invocation = InvocationFiles(File(project.providers.gradleProperty(INVOCATION_DIR_PROPERTY).get()))
-    daemonPidFile(invocation.hits).writeText(ProcessHandle.current().pid().toString())
+    worker.files.daemonPid.writeText(ProcessHandle.current().pid().toString())
 
-    project.configureMutationCompilation(mutationTarget, kotlinTarget, buildRoot, work, files, compilerPlugin(project), filters)
+    project.configureMutationCompilation(settings, kotlinTarget, buildRoot, work, files, compilerPlugin(project))
     val testTask = project.tasks.named(mutationTarget.testTask, AbstractTestTask::class.java)
-    testTask.configure { task ->
-        task.configureMutationTest(invocation, filters.excludedTests, mutationTarget)
+    if (mode is RunMode.Tests) {
+        testTask.configure { it.configureMutationTest(worker.files, settings, mode, windowsJob) }
     }
     project.tasks.register(BUILD_TASK) { task ->
         // Mapping the provider instead would also depend on the test task itself
@@ -53,14 +50,15 @@ private fun configureMutationTasks(project: Project, buildRoot: File, work: File
 }
 
 private fun Project.configureMutationCompilation(
-    mutationTarget: MutationTarget,
+    settings: WorkerSettings,
     kotlinTarget: KotlinTarget,
     buildRoot: File,
     work: File,
     files: MutationFiles,
     compilerPlugin: FileCollection,
-    filters: MutationFilters,
 ) {
+    val mutationTarget = settings.target
+    val filters = settings.filters
     val target = mutationTarget.name
     val tools = files.tools
     val compiler = tools.resolve("compiler.jar")
@@ -87,8 +85,8 @@ private fun Project.configureMutationCompilation(
         val arguments = CompilerOption.MANIFEST.arguments(files.manifest.absolutePath) +
             CompilerOption.SOURCE_ROOT.arguments(projectDir.absolutePath) +
             CompilerOption.BUILD_ROOT.arguments(buildRoot.absolutePath) +
-            filters.includedOperators.flatMap(CompilerOption.OPERATOR::arguments) +
-            filters.excludedOperators.flatMap(CompilerOption.EXCLUDED_OPERATOR::arguments) +
+            filters.includedOperators.flatMap { CompilerOption.OPERATOR.arguments(it.id) } +
+            filters.excludedOperators.flatMap { CompilerOption.EXCLUDED_OPERATOR.arguments(it.id) } +
             filters.excludedCalls.flatMap(CompilerOption.EXCLUDED_CALL::arguments) +
             filters.includedFiles.flatMap(CompilerOption.INCLUDED_FILE::arguments) +
             filters.excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments)
@@ -104,7 +102,7 @@ private fun Project.configureMutationCompilation(
             task.compilerPluginClasspath = project.files(compiler, task.compilerPluginClasspath)
         }
     }
-    if (project.providers.gradleProperty(SELECT_RELEVANT_TESTS_PROPERTY).orNull.toBoolean()) {
+    if (settings.selectRelevantTests) {
         // The main compilation can depend on another one, which is compiled without the runtime.
         for (testCompilation in kotlinTarget.compilations.filter { compilation in it.associatedCompilations }) {
             testCompilation.compileTaskProvider.configure { task ->

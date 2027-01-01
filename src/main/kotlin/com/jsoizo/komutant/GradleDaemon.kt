@@ -10,13 +10,11 @@ import java.util.concurrent.TimeoutException
 
 internal const val CANCELLATION_GRACE_SECONDS = 10L
 
-internal fun daemonPidFile(hits: Path): Path = hits.resolveSibling("${hits.fileName}.pid")
-
-internal fun stopDaemon(hits: Path, log: File) {
+internal fun stopDaemon(pidFile: Path, log: File) {
     // The daemon has no file if it did not configure the project yet
-    if (!Files.exists(daemonPidFile(hits))) return
+    if (!Files.exists(pidFile)) return
     try {
-        val pid = Files.readString(daemonPidFile(hits)).toLongOrNull() ?: return
+        val pid = Files.readString(pidFile).toLongOrNull() ?: return
         val daemon = ProcessHandle.of(pid).orElse(null) ?: return
         daemon.destroyForcibly()
         daemon.onExit().get(CANCELLATION_GRACE_SECONDS, TimeUnit.SECONDS)

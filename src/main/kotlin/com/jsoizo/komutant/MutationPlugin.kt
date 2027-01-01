@@ -17,16 +17,15 @@ private val compilerPublication by lazy {
     }
 }
 
+internal fun supportedKotlinVersion(version: String): KotlinMinorVersion =
+    KotlinMinorVersion.ofStableRelease(version)?.takeIf { "$it" in compilerPublication.getProperty("kotlinLines").split(',') }
+        ?: throw GradleException("Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.")
+
 internal fun compilerCoordinates(version: String): String {
-    val line = version.substringBeforeLast('.')
-    if (!Regex("""\d+\.\d+\.\d+""").matches(version) ||
-        line !in compilerPublication.getProperty("kotlinLines").split(',')
-    ) {
-        throw GradleException("Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.")
-    }
+    val kotlin = supportedKotlinVersion(version)
     val group = compilerPublication.getProperty("group")
     val release = compilerPublication.getProperty("version")
-    return "$group:komutant-compiler-$line:$release"
+    return "$group:komutant-compiler-$kotlin:$release"
 }
 
 internal fun compilerPlugin(project: Project): FileCollection {
@@ -54,17 +53,18 @@ public class MutationPlugin : Plugin<Project> {
         extension.selectRelevantTests.convention(false)
         extension.failOnSurvivors.convention(true)
         extension.baselineTimeoutSeconds.convention(900)
-        if (project.findProperty(WORKER_PROPERTY) == project.path && project.hasProperty(CREATE_HOST_TEST_PROPERTY)) {
-            configureAndroidHostTests(project)
+        val worker = workerInvocation(project)
+        if (worker != null && worker.mutates(project)) {
+            val target = worker.configuration.settings.target
+            if (target is MutationTarget.Android && target.createHostTest) configureAndroidHostTests(project)
         }
         for (kotlinPlugin in listOf(KOTLIN_MULTIPLATFORM_PLUGIN, "org.jetbrains.kotlin.jvm")) {
-            project.pluginManager.withPlugin(kotlinPlugin) { registerTasks(project, extension) }
+            project.pluginManager.withPlugin(kotlinPlugin) { registerTasks(project, extension, worker) }
         }
     }
 
-    private fun registerTasks(project: Project, extension: MutationExtension) {
-        val worker = project.findProperty(WORKER_PROPERTY)
-        if (worker == project.path) project.afterEvaluate { configureWorker(project) }
+    private fun registerTasks(project: Project, extension: MutationExtension, worker: WorkerInvocation?) {
+        if (worker != null && worker.mutates(project)) project.afterEvaluate { configureWorker(project, worker) }
         val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
             it.maxParallelUsages.set(1)
         }
@@ -92,7 +92,7 @@ public class MutationPlugin : Plugin<Project> {
             project, extension, options, output, MutationRunner::run,
             describe = { target, result ->
                 when (result) {
-                    is TargetResult.ManifestUnavailable -> result.describe(target, output)
+                    is TargetOutcome.ManifestUnavailable -> result.describe(target, output)
                     is TargetResult.ManifestLoaded -> result.describeBaseline(target, output) + result.mutants.map { (_, mutation, outcome) ->
                         "$target ${mutation.file}:${mutation.line}:${mutation.column} ${outcome.status}"
                     }
@@ -123,9 +123,9 @@ public class MutationPlugin : Plugin<Project> {
             project, extension, runOptions(project, extension), logs, MutationRunner::plan,
             describe = { target, plan ->
                 when (plan) {
-                    is TargetResult.ManifestUnavailable -> plan.describe(target, logs)
-                    is TargetPlan.ManifestLoaded ->
-                        if (plan.failed) plan.describeBaseline(target, logs) else plan.describe(target)
+                    is TargetOutcome.ManifestUnavailable -> plan.describe(target, logs)
+                    is TargetPlan.BaselineFailed -> plan.describeBaseline(target, logs)
+                    is TargetPlan.Executable -> plan.describe(target)
                 }
             },
             save = { targets, requestedTargets, _, diff ->
@@ -137,16 +137,22 @@ public class MutationPlugin : Plugin<Project> {
 
     private fun mutationOutput(project: Project): File = project.layout.buildDirectory.dir(OUTPUT_DIRECTORY).get().asFile
 
-    private fun TargetResult.ManifestUnavailable.describe(target: String, logs: File): List<String> =
+    private fun TargetOutcome.ManifestUnavailable.describe(target: String, logs: File): List<String> =
         listOf(headline(target)) + buildErrors + "Build log: ${logs.resolve(log)}"
 
     private fun TargetOutcome.ManifestLoaded.describeBaseline(target: String, logs: File): List<String> {
         val baseline = baseline
         if (baseline is BaselineResult.Passed) return listOf(headline(target))
         val log = logs.resolve(baseline.log)
-        val failedWithoutTest = baseline is BaselineResult.Error &&
-            (baseline.reason is Reason.GradleFailed || baseline.reason is Reason.TestTaskFailed)
-        return listOf(headline(target)) + (if (failedWithoutTest) buildErrors(log) else emptyList()) + "Baseline log: $log"
+        val errors = when (baseline) {
+            is BaselineResult.Timeout -> emptyList()
+            is BaselineResult.Error -> when (baseline.reason) {
+                is Reason.GradleFailed, Reason.TestTaskFailed -> buildErrors(log)
+                is Reason.BaselineTestsFailed, Reason.HitsMissingFromManifest, Reason.MutantListChangedDuringBaseline,
+                Reason.NoExecutedTests, is Reason.RunUnreadable -> emptyList()
+            }
+        }
+        return listOf(headline(target)) + errors + "Baseline log: $log"
     }
 
     private fun <T : TargetOutcome> runTargets(
@@ -182,6 +188,7 @@ public class MutationPlugin : Plugin<Project> {
             project = project,
             output = output,
             filters = filters,
+            selectRelevantTests = options.selectRelevantTests,
             daemonEnabled = daemon == null || daemon.toBoolean(),
         )
         val outcomes = options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
@@ -191,7 +198,6 @@ public class MutationPlugin : Plugin<Project> {
                 project.absoluteProjectPath(BUILD_TASK), project.absoluteProjectPath(mutationTarget.testTask),
                 options.baselineTimeoutSeconds, options.fixedMutantTimeoutSeconds, options.failFast,
                 diff?.files,
-                selectRelevantTests = options.selectRelevantTests,
             )
             val outcome = evaluate(runner)
             describe(target, outcome).forEach { project.logger.lifecycle(it) }
