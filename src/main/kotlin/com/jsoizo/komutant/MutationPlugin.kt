@@ -144,9 +144,15 @@ public class MutationPlugin : Plugin<Project> {
         val baseline = baseline
         if (baseline is BaselineResult.Passed) return listOf(headline(target))
         val log = logs.resolve(baseline.log)
-        val failedWithoutTest = baseline is BaselineResult.Error &&
-            (baseline.reason is Reason.GradleFailed || baseline.reason is Reason.TestTaskFailed)
-        return listOf(headline(target)) + (if (failedWithoutTest) buildErrors(log) else emptyList()) + "Baseline log: $log"
+        val errors = when (baseline) {
+            is BaselineResult.Timeout -> emptyList()
+            is BaselineResult.Error -> when (baseline.reason) {
+                is Reason.GradleFailed, Reason.TestTaskFailed -> buildErrors(log)
+                is Reason.BaselineTestsFailed, Reason.HitsMissingFromManifest, Reason.MutantListChangedDuringBaseline,
+                Reason.NoExecutedTests, is Reason.RunUnreadable -> emptyList()
+            }
+        }
+        return listOf(headline(target)) + errors + "Baseline log: $log"
     }
 
     private fun <T : TargetOutcome> runTargets(
