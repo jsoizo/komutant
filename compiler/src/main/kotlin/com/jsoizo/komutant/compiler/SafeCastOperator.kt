@@ -14,7 +14,7 @@ internal val safeCastOperator = MutantFinder(
 )
 
 private fun MutationContext.safeCastMutant(cast: IrTypeOperatorCall): Mutant? {
-    if (cast.operator != IrTypeOperator.SAFE_CAST || isLeftOfNullCheck(cast)) return null
+    if (cast.operator != IrTypeOperator.SAFE_CAST || isLeftOfNullOperator(cast)) return null
     val range = source.rangeOf(cast) ?: return null
     return Mutant(MutatorName.SafeCast, range, "null") { current ->
         val result = ir.irTemporary(current)

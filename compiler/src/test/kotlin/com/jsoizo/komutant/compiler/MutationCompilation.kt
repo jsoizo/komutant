@@ -32,6 +32,7 @@ internal class CompiledProgram(
     val manifest: List<JsonObject>,
     val skippedSources: List<String>,
     val unmatchedIncludes: List<String>,
+    val skippedMutations: List<String>,
     val classes: File,
 ) {
     fun run(mutationId: Int?): ProgramRun {
@@ -105,6 +106,8 @@ internal fun compile(
         },
         skippedSources = content.getValue("skippedSources").jsonArray.map { it.jsonPrimitive.content },
         unmatchedIncludes = content["unmatchedIncludes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content },
+        skippedMutations = content["skippedMutations"]?.jsonArray.orEmpty().map { it.jsonObject }
+            .map { "${it.text("file")}:${it.text("line")}:${it.text("column")}" },
         classes = classes,
     )
 }
@@ -152,6 +155,8 @@ internal fun testPlugin(directory: File, registrar: KClass<out TestOperatorsRegi
 abstract class TestOperatorsRegistrar internal constructor(
     private val finders: List<MutantFinder>? = null,
     private val skipsRequiredCode: Boolean = true,
+    private val previousPlugin: IrGenerationExtension? = null,
+    private val nextPlugin: IrGenerationExtension? = null,
 ) : CompilerPluginRegistrar() {
     override val pluginId = COMPILER_PLUGIN_ID
     override val supportsK2 = true
@@ -164,7 +169,9 @@ abstract class TestOperatorsRegistrar internal constructor(
             finders ?: configuration.getNotNull(selectedOperators).map { it.finder },
             skipsRequiredCode,
         )
+        previousPlugin?.let { IrGenerationExtension.registerExtension(it) }
         IrGenerationExtension.registerExtension(extension)
+        nextPlugin?.let { IrGenerationExtension.registerExtension(it) }
     }
 }
 

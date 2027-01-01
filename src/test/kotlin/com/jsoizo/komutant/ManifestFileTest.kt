@@ -1,5 +1,7 @@
 package com.jsoizo.komutant
 
+import com.jsoizo.komutant.contract.MutationManifest
+import com.jsoizo.komutant.contract.SkippedMutation
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -21,6 +23,29 @@ class ManifestFileTest {
     }
 
     @Test
+    fun readsAManifestWithSkippedMutations() {
+        val file = directory.resolve("jvm.json")
+        file.writeText("""{"skippedSources":[],"mutations":[$first],"skippedMutations":[{"file":"Logic.kt","line":3,"column":9}]}""")
+
+        assertEquals(listOf(SkippedMutation("Logic.kt", 3, 9)), assertIs<ManifestFile.Valid>(readManifest(file)).manifest.skippedMutations)
+    }
+
+    @Test
+    fun namesTheFirstPlacesWithSkippedMutations() {
+        fun warning(count: Int, changedFiles: Set<String>? = null): String? {
+            val skipped = List(count) { SkippedMutation("Logic.kt", it + 1, 5) } + SkippedMutation("Price.kt", 1, 1)
+            return MutationManifest(emptyList(), skippedSources = emptyList(), skippedMutations = skipped).skippedMutationsWarning("jvm", changedFiles)
+        }
+        val reason = "jvm skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there: "
+        val firstTen = (1..10).joinToString(", ") { "Logic.kt:$it:5" }
+
+        assertEquals(reason + "Logic.kt:1:5, Price.kt:1:1", warning(1))
+        assertEquals("$reason$firstTen, and 2 more", warning(11))
+        assertEquals(reason + firstTen, warning(10, changedFiles = setOf("Logic.kt")))
+        assertEquals(null, warning(10, changedFiles = setOf("Audit.kt")))
+    }
+
+    @Test
     fun rejectsRecordsMissingAMutationField() {
         for (field in listOf("endLine", "endColumn", "mutatorName", "original", "replacement")) {
             val incomplete = first.replace(Regex(""",\s*"$field":(\d+|"[^"]*")"""), "")
@@ -39,6 +64,22 @@ class ManifestFileTest {
             second.replace("a < b", "") to "mutant 2 has an empty field",
         )
         for ((record, cause) in causes) assertEquals(cause, rejectionCause(first, record))
+    }
+
+    @Test
+    fun rejectsInvalidSkippedMutations() {
+        val cases = mapOf(
+            """{"file":"","line":3,"column":9}""" to "skipped mutation has an empty file",
+            """{"file":"Logic.kt","line":0,"column":9}""" to "skipped mutation in Logic.kt has a non-positive source position",
+            """{"file":"Logic.kt","line":3,"column":-1}""" to "skipped mutation in Logic.kt has a non-positive source position",
+        )
+        for ((skipped, cause) in cases) {
+            val file = directory.resolve("jvm.json")
+            file.writeText("""{"skippedSources":[],"mutations":[$first],"skippedMutations":[$skipped]}""")
+            val invalid = assertIs<ManifestFile.Invalid>(readManifest(file))
+            assertEquals("The mutation manifest file is invalid.", invalid.summary)
+            assertEquals(cause, invalid.cause)
+        }
     }
 
     private fun rejectionCause(vararg records: String): String {

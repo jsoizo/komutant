@@ -65,6 +65,7 @@ private fun ProgramRunner.checkExample(example: Example, directory: File) {
     assertTrue(original.none { it.startsWith(UNCAUGHT) }, "${example.name}.kt fails: ${original.takeLast(2)}")
 
     val program = compile(subdirectory("embedded"), jvm = example.source)
+    assertEquals(emptyList(), program.skippedMutations, "Places with an unfamiliar shape")
     val embedded = MainFunction(program.classes, "JvmKt")
     assertEquals(original, run(embedded, "The program without a mutation").output, "Output outside of a mutation run")
     val baseline = run(embedded, "The baseline", mutationId = 0)

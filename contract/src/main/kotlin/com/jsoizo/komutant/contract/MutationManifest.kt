@@ -8,6 +8,7 @@ public data class MutationManifest(
     public val mutations: List<ManifestEntry>,
     public val skippedSources: List<String>,
     public val unmatchedIncludes: List<String> = emptyList(),
+    public val skippedMutations: List<SkippedMutation> = emptyList(),
 ) {
     init {
         val ids = mutableSetOf<Int>()
@@ -19,6 +20,15 @@ public data class MutationManifest(
             }
             require(mutation.file.isNotEmpty() && mutation.original.isNotEmpty()) { "mutant $id has an empty field" }
         }
+    }
+}
+
+/** A place where the compiler plugin skipped one or more mutations because it did not recognize the compiled operator shape. */
+@Serializable
+public data class SkippedMutation(public val file: String, public val line: Int, public val column: Int) {
+    init {
+        require(file.isNotEmpty()) { "skipped mutation has an empty file" }
+        require(line > 0 && column > 0) { "skipped mutation in $file has a non-positive source position" }
     }
 }
 

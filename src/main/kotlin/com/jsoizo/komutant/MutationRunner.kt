@@ -19,7 +19,7 @@ internal fun mutantTimeLimit(fixedSeconds: Int?, baseline: Duration): TimeLimit 
 }
 
 internal class MutationRunner(
-    target: String,
+    private val target: String,
     instrumentedBuild: File,
     private val output: File,
     private val gradleCommand: GradleCommand,
@@ -29,6 +29,7 @@ internal class MutationRunner(
     private val fixedMutantTimeoutSeconds: Int?,
     private val failFast: Boolean,
     private val changedFiles: Set<String>?,
+    private val warn: (String) -> Unit = Logging.getLogger(MutationRunner::class.java)::warn,
 ) {
     private val files = MutationFiles(instrumentedBuild, target)
     private val logDirectory = output.resolve(target)
@@ -42,6 +43,7 @@ internal class MutationRunner(
         return when (val file = readManifest(files.manifest)) {
             is ManifestFile.Invalid -> TargetOutcome.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> {
+                file.manifest.skippedMutationsWarning(target, changedFiles)?.let(warn)
                 val (baseline, duration) = measureTimedValue {
                     runBaseline(file.manifest, "baseline", recording)
                 }
