@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import org.gradle.api.Project
 import java.io.File
 
-/** The only setting of a worker build on its command line. [WorkerConfiguration] holds everything else. */
+/** The only Komutant property passed to a worker build on its command line. [WorkerConfiguration] holds everything else. */
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
 
 // A lookup of alternative names fails for sealed types if the user's build brings an older kotlinx-serialization
