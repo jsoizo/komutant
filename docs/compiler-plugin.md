@@ -7,10 +7,10 @@ Extract both runtime sources from the JAR into the build directory and compile t
 | Target | Entries under `com/jsoizo/komutant/runtime/` |
 | --- | --- |
 | JVM, Android host tests | `common.kt`, `jvm.kt` |
-| Kotlin/JS and Kotlin/Wasm on Node.js (Kotlin 2.5, Node.js 22.3 or later) | `common.kt`, `node.kt` |
+| Kotlin/JS and Kotlin/Wasm on Node.js (Kotlin 2.5 or later, Node.js 22.3 or later) | `common.kt`, `node.kt` |
 | Linux x86-64, macOS Arm64, and simulators for iOS, tvOS, and watchOS | `common.kt`, `native.kt` |
 | Windows x64 | `common.kt`, `mingw.kt` |
-| Kotlin/Wasm WASI on Wasmtime (Kotlin 2.5) | `common.kt`, `wasmWasi.kt` |
+| Kotlin/Wasm WASI on Wasmtime (Kotlin 2.5 or later) | `common.kt`, `wasmWasi.kt` |
 
 Pass absolute paths in the compiler options:
 
@@ -21,11 +21,11 @@ Pass absolute paths in the compiler options:
 -P plugin:com.jsoizo.komutant:buildRoot=/path/to/project/build
 ```
 
-`manifest` names the output file for mutation IDs and locations. The plugin records source paths relative to `sourceRoot` and skips sources under `buildRoot`, including the extracted runtime. The Kotlin compiler splits `-P` values on commas, so encode commas as `%2C` and percent signs as `%25`.
+`manifest` names the output file for mutation IDs and locations. The plugin records source paths relative to `sourceRoot` and skips sources under `buildRoot`, including the extracted runtime. The Kotlin compiler splits `-P` values on commas, so encode commas as `%2C` and percent signs as `%25`. Optional repeatable filter options (`operator`, `excludedOperator`, `excludedCall`, `includedFile`, and `excludedFile`) accept the same values as the Gradle extension; see [`CompilerOption`](../contract/src/main/kotlin/com/jsoizo/komutant/contract/CompilerOption.kt).
 
 Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant. Create a fresh writable directory for each run. Except on WASI, set `KOMUTANT_HITS` to its path. Without this setting, tests fail when they try to record a hit.
 
-For test scope attribution, pass `-P plugin:com.jsoizo.komutant:testScope=true` to test compilations. A compilation using `testScope=true` must not receive `manifest`, `sourceRoot`, or `buildRoot`. The test compilation must include the runtime classpath from the main compilation. The plugin wraps source-declared functions with `enterScope(owner)` and `exitScope(owner)`; the runtime must be present when test code resolves the scope calls.
+For test scope attribution, pass `-P plugin:com.jsoizo.komutant:testScope=true` to test compilations. A compilation using `testScope=true` does not need `manifest`, `sourceRoot`, or `buildRoot`, and ignores them if present. The test compilation must include the runtime classpath from the main compilation. The plugin wraps source-declared functions with `enterScope(owner)` and `exitScope(owner)`; the runtime must be present when test code resolves the scope calls.
 
 During a baseline attribution run, set `KOMUTANT_TEST_HITS` to a separate writable directory. The runtime appends `"$id\t$owner\t\n"` to `*.log` files for each active owner, or `"$id\t\t\n"` when no scope is active. On WASI, use the decimal descriptor of a preopened directory. Owner values are Gradle test-filter patterns, such as `probe.NestedJvmTest*Inner` or `probe.TopLevelTestKt`, with no trailing wildcard. On JVM, a write failure creates `incomplete` in the journal directory.
 
@@ -39,7 +39,7 @@ wasmtime --dir "$hits::/komutant-hits" --env KOMUTANT_HITS=3 --env KOMUTANT_ID=0
 
 Use a host path without `::` for `$hits`. Wasmtime uses that separator between the host and guest paths. The final `startUnitTests` fills the argument slot that the Kotlin test runner skips before reading test filters.
 
-Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, mutation operator name, and source text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
+Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, `mutatorName` (the mutation operator category), and `original` and `replacement` text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
 
 ## Compiler plugin ordering
 
