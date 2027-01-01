@@ -21,7 +21,7 @@ Pass absolute paths in the compiler options:
 -P plugin:com.jsoizo.komutant:buildRoot=/path/to/project/build
 ```
 
-`manifest` names the output file for mutation IDs and locations. The plugin records source paths relative to `sourceRoot` and skips sources under `buildRoot`, including the extracted runtime. The Kotlin compiler splits `-P` values on commas, so encode commas as `%2C` and percent signs as `%25`. Optional repeatable filter options (`operator`, `excludedOperator`, `excludedCall`, `includedFile`, and `excludedFile`) accept the same values as the Gradle extension; see [`CompilerOption`](../contract/src/main/kotlin/com/jsoizo/komutant/contract/CompilerOption.kt).
+`manifest` names the output file for mutation IDs and locations. The plugin records source paths relative to `sourceRoot` and skips sources under `buildRoot`, including the extracted runtime. The Kotlin compiler splits `-P` values on commas, so encode commas as `%2C` and percent signs as `%25`. The optional filter options can be repeated. `operator` and `excludedOperator` take a [mutation operator](mutations.md#mutation-operators-at-a-glance) ID such as `boolean-literal`. `excludedCall`, `includedFile`, and `excludedFile` take the same patterns as the Gradle extension. See [`CompilerOption`](../contract/src/main/kotlin/com/jsoizo/komutant/contract/CompilerOption.kt).
 
 Set `KOMUTANT_ID` to `0` to collect coverage or to a positive manifest ID to activate that mutant. Create a fresh writable directory for each run. Except on WASI, set `KOMUTANT_HITS` to its path. Without this setting, tests fail when they try to record a hit.
 
