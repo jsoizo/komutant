@@ -429,7 +429,7 @@ class MutationRunnerTest {
             report.manifestError,
         )
         assertEquals(listOf("e: file:///sample/Broken.kt:1:1 Unresolved reference 'gone'."), result.buildErrors)
-        assertTrue(log.readText().contains("ACTIVE_ID=0"))
+        assertTrue("PREPARATION" in log.readLines())
         assertTrue(report.mutants.isEmpty())
         assertEquals(listOf("build"), invocations())
     }
@@ -452,7 +452,7 @@ class MutationRunnerTest {
         manifest.writeText("stale")
         val result = MutationRunner(
             "jvm", directory, directory.resolve("output"),
-            GradleCommand.Cli(listOf(directory.resolve("missing-gradle").path)),
+            GradleCommand.Cli(listOf(directory.resolve("missing-gradle").path), workerSettings(selectRelevantTests = false)),
             ":shared:buildMutationTests", ":shared:jvmTest",
             baselineTimeoutSeconds = 10, fixedMutantTimeoutSeconds = null, failFast = false, changedFiles = null,
         ).run()
@@ -556,16 +556,17 @@ class MutationRunnerTest {
         selectRelevantTests: Boolean = false,
     ): MutationRunner {
         val java = File(System.getProperty("java.home"), "bin/java")
-        val classpath = listOf(RunnerTestProcess::class.java, Unit::class.java).joinToString(File.pathSeparator) {
-            File(it.protectionDomain.codeSource.location.toURI()).path
-        }
+        val classpath = System.getProperty("java.class.path")
         val command = listOf(java.path, "-cp", classpath, RunnerTestProcess::class.java.name, directory.path) + behaviors
         return MutationRunner(
             "jvm", directory, directory.resolve("output"),
-            GradleCommand.Cli(command), ":shared:buildMutationTests", ":shared:jvmTest", baselineTimeout, timeout, failFast,
-            changedFiles, selectRelevantTests,
+            GradleCommand.Cli(command, workerSettings(selectRelevantTests)), ":shared:buildMutationTests", ":shared:jvmTest",
+            baselineTimeout, timeout, failFast, changedFiles,
         )
     }
+
+    private fun workerSettings(selectRelevantTests: Boolean) =
+        WorkerSettings(":shared", MutationTarget.Jvm("jvm", "jvmTest"), MutationFilters(), selectRelevantTests)
 
     private fun invocations(): List<String> = directory.resolve("invocations.txt").readLines()
 }
@@ -576,15 +577,21 @@ internal object RunnerTestProcess {
         val directory = File(args[0])
         check(System.getenv(ACTIVE_ID_ENV) == null && System.getenv(HITS_ENV) == null)
         val gradleArgs = args.drop(6)
-        val activeId = gradleArgs.single { it.startsWith("-P$ACTIVE_ID_PROPERTY=") }.substringAfter('=')
-        val invocation = File(gradleArgs.single { it.startsWith("-P$INVOCATION_DIR_PROPERTY=") }.substringAfter('='))
-        println("ACTIVE_ID=$activeId")
-        gradleArgs.singleOrNull { it.startsWith("-P$FAIL_FAST_PROPERTY=") }?.let { println("FAIL_FAST=${it.substringAfter('=')}") }
-        when (gradleArgs.first()) {
-            ":shared:buildMutationTests" -> build(directory, args[1])
-            ":shared:jvmTest" -> {
+        val invocation = File(gradleArgs.single { it.startsWith("-P") }.removePrefix("-P$INVOCATION_DIR_PROPERTY="))
+        when (val mode = WorkerInvocation(InvocationFiles(invocation)).configuration.mode) {
+            RunMode.Preparation -> {
+                check(gradleArgs.first() == ":shared:buildMutationTests" && !invocation.resolve("hits").exists())
+                println("PREPARATION")
+                build(directory, args[1])
+            }
+            is RunMode.Tests -> {
+                check(gradleArgs.first() == ":shared:jvmTest")
+                val activeId = if (mode is RunMode.Mutant) "${mode.id}" else "0"
+                println("ACTIVE_ID=$activeId")
+                println("FAIL_FAST=${mode.failFast}")
                 val selected = gradleArgs.drop(2).filterNot { it.startsWith("-P") }
                 check(gradleArgs[1] == "--rerun")
+                check(selected.isNotEmpty() == (mode is RunMode.Mutant && mode.testClasses != null))
                 if (selected.isNotEmpty()) {
                     check(selected == listOf("--tests", "sample.Boundary"))
                     directory.resolve("invocations.txt").appendText("$activeId-selected\n")
@@ -608,7 +615,7 @@ internal object RunnerTestProcess {
                     }
                     return
                 }
-                val recordTimes = gradleArgs.single { it.startsWith("-P$RECORD_TIMES_PROPERTY=") }.substringAfter('=').toBooleanStrict()
+                val recordTimes = mode is RunMode.Baseline && mode.recording == BaselineRecording.TEST_TIMES
                 println("RECORD_TIMES=$recordTimes")
                 val behavior = args[behaviorIndex(directory, activeId)].split('+').toSet()
                 if (recordTimes && "missingTimes" !in behavior) {
@@ -618,7 +625,6 @@ internal object RunnerTestProcess {
                 }
                 test(directory, invocation, activeId, behavior)
             }
-            else -> error("Unexpected arguments: $gradleArgs")
         }
     }
 
@@ -677,7 +683,7 @@ internal object RunnerTestProcess {
         if ("detachedTest" in behavior) startDetachedTest(directory, hitDirectory, "replacedEnvironment" in behavior)
         if ("daemon" in behavior) {
             startDetachedTest(directory, hitDirectory = null, replacedEnvironment = false)
-            File("${hitDirectory.path}.pid").writeText(directory.resolve("detached.pid").readText())
+            invocation.resolve("daemon.pid").writeText(directory.resolve("detached.pid").readText())
         }
         if ("undeletable" in behavior) {
             val locked = invocation.resolve("locked")

@@ -57,8 +57,8 @@ class ReportSchemaTest {
             directory, directory, targets, requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.SlowTest"),
-                includedOperators = listOf("boundary"),
-                excludedOperators = listOf("elvis"),
+                includedOperators = listOf(MutationOperator.BOUNDARY),
+                excludedOperators = listOf(MutationOperator.ELVIS),
                 excludedCalls = listOf("log.*"),
                 includedFiles = listOf("a/"),
                 excludedFiles = listOf("b/"),

@@ -1,5 +1,6 @@
 package com.jsoizo.komutant
 
+import kotlinx.serialization.Serializable
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
@@ -48,6 +49,7 @@ internal enum class NativePlatform(val platform: MutationPlatform, val simulator
     MINGW_X64(MutationPlatform.MINGW_X64, simulator = false),
 }
 
+@Serializable
 internal sealed interface MutationTarget {
     val name: String
     val platform: MutationPlatform
@@ -60,10 +62,12 @@ internal sealed interface MutationTarget {
 
     val testProcessCleanup: TestProcessCleanup get() = TestProcessCleanup.HITS_PATH
 
+    @Serializable
     data class Jvm(override val name: String, override val testTask: String) : MutationTarget {
         override val platform get() = MutationPlatform.JVM
     }
 
+    @Serializable
     data class Native(
         override val name: String,
         val nativePlatform: NativePlatform,
@@ -78,6 +82,7 @@ internal sealed interface MutationTarget {
             get() = if (nativePlatform == NativePlatform.MINGW_X64) TestProcessCleanup.WINDOWS_JOB else TestProcessCleanup.HITS_PATH
     }
 
+    @Serializable
     data class Web(
         override val name: String,
         val runner: WebRunner,
@@ -90,10 +95,10 @@ internal sealed interface MutationTarget {
         )
     }
 
+    @Serializable
     data class Android(override val testTask: String, val createHostTest: Boolean) : MutationTarget {
         override val name get() = ANDROID_TARGET
         override val platform get() = MutationPlatform.ANDROID
-        override val workerArguments get() = if (createHostTest) listOf("-P$CREATE_HOST_TEST_PROPERTY") else emptyList()
     }
 }
 

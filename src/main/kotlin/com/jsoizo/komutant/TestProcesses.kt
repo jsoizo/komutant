@@ -12,13 +12,10 @@ internal enum class TestProcessCleanup {
     WINDOWS_JOB,
     ;
 
-    fun <T> track(hits: Path, runsTests: Boolean, build: (workerArguments: List<String>, stopTests: () -> Unit) -> T): T = when (this) {
-        HITS_PATH -> build(emptyList()) { stopTestProcesses(hits) }
-        WINDOWS_JOB -> if (runsTests) {
-            WindowsTestJob.create().use { job -> build(listOf("-P$WINDOWS_JOB_PROPERTY=${job.name()}"), job::close) }
-        } else {
-            build(emptyList()) {}
-        }
+    /** [hits] is null for a build that runs no tests. */
+    fun <T> track(hits: Path?, build: (windowsJob: String?, stopTests: () -> Unit) -> T): T = if (hits == null) build(null) {} else when (this) {
+        HITS_PATH -> build(null) { stopTestProcesses(hits) }
+        WINDOWS_JOB -> WindowsTestJob.create().use { job -> build(job.name(), job::close) }
     }
 }
 

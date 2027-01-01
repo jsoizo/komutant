@@ -17,6 +17,8 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 
+private const val NO_MUTANT = 0
+
 internal class MutationEnvironment(val activeId: Int, val hits: Path, val testHits: Path?) {
     val host = mapOf(ACTIVE_ID_ENV to activeId.toString(), HITS_ENV to hits.toString()) +
         testHits?.let { mapOf(TEST_HITS_ENV to it.toString()) }.orEmpty()
@@ -24,37 +26,42 @@ internal class MutationEnvironment(val activeId: Int, val hits: Path, val testHi
 
 internal fun AbstractTestTask.configureMutationTest(
     files: InvocationFiles,
-    excludedTests: List<String>,
-    target: MutationTarget,
+    settings: WorkerSettings,
+    mode: RunMode.Tests,
+    windowsJob: String?,
 ) {
     reports.junitXml.required.set(true)
     reports.junitXml.outputLocation.set(files.testResults.toFile())
     ignoreFailures = false
-    excludedTests.forEach { filter.excludeTestsMatching(it) }
+    settings.filters.excludedTests.forEach { filter.excludeTestsMatching(it) }
     val failureRecorder = TestRunFailureRecorder(files.testRunFailure)
     addTestListener(failureRecorder)
-    val recordTestHits = project.providers.gradleProperty(RECORD_TEST_HITS_PROPERTY).orNull.toBoolean()
+    val recording = (mode as? RunMode.Baseline)?.recording
+    val recordTestHits = recording == BaselineRecording.TEST_HITS
     if (recordTestHits) Files.createDirectories(files.testHits)
     val mutation = MutationEnvironment(
-        project.providers.gradleProperty(ACTIVE_ID_PROPERTY).get().toInt(),
+        when (mode) {
+            is RunMode.Baseline -> NO_MUTANT
+            is RunMode.Mutant -> mode.id
+        },
         files.hits,
         files.testHits.takeIf { recordTestHits },
     )
     val environment = mutation.host
     inputs.properties(environment)
-    val failFast = project.providers.gradleProperty(FAIL_FAST_PROPERTY).orNull.toBoolean()
-    if (project.providers.gradleProperty(SELECTED_TEST_RUN_PROPERTY).orNull.toBoolean()) {
+    if (mode is RunMode.Mutant && mode.testClasses != null) {
         filter.isFailOnNoMatchingTests = false
     }
-    when (target) {
-        is MutationTarget.Jvm, is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, failFast)
+    when (val target = settings.target) {
+        is MutationTarget.Jvm, is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, mode.failFast)
         is MutationTarget.Native -> {
-            val nativeTask = if (target.nativePlatform.simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
-            nativeTask.configureNativeMutationTest(target, environment, files.hits, failFast, failureRecorder)
+            val simulator = target.nativePlatform.simulator
+            val nativeTask = if (simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
+            nativeTask.configureNativeMutationTest(simulator, environment, files.hits, windowsJob, mode.failFast, failureRecorder)
         }
-        is MutationTarget.Web -> requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, failFast, failureRecorder)
+        is MutationTarget.Web -> requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, mode.failFast, failureRecorder)
     }
-    if (target.recordsTestTimes && project.providers.gradleProperty(RECORD_TIMES_PROPERTY).orNull.toBoolean()) {
+    if (settings.target.recordsTestTimes && recording == BaselineRecording.TEST_TIMES) {
         addTestListener(TestTimeRecorder(files.testTimes))
     }
 }
@@ -76,14 +83,13 @@ private fun Test.configureJvmMutationTest(settings: Map<String, String>, failFas
 }
 
 private fun KotlinNativeTest.configureNativeMutationTest(
-    target: MutationTarget.Native,
+    simulator: Boolean,
     settings: Map<String, String>,
     hits: Path,
+    windowsJob: String?,
     failFast: Boolean,
     failureRecorder: TestRunFailureRecorder,
 ) {
-    val windowsJob = project.providers.gradleProperty(WINDOWS_JOB_PROPERTY).orNull
-        .takeIf { target.testProcessCleanup == TestProcessCleanup.WINDOWS_JOB }
     if (windowsJob != null) {
         doFirst {
             environment(WindowsTestJob.EXECUTABLE_ENV, executable.absolutePath)
@@ -92,7 +98,7 @@ private fun KotlinNativeTest.configureNativeMutationTest(
         }
     }
     // simctl passes only variables with this prefix to the tests, without the prefix
-    val launcherSettings = if (target.nativePlatform.simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
+    val launcherSettings = if (simulator) settings.mapKeys { (key, _) -> "SIMCTL_CHILD_$key" } else settings
     launcherSettings.forEach { (key, value) -> environment(key, value) }
     configureExternalMutationTest(launcherSettings, failFast, failureRecorder, { environment }) {
         if (windowsJob != null) WindowsTestJob.stop(windowsJob) else stopTestProcesses(hits)

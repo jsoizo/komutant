@@ -2,12 +2,11 @@ package com.jsoizo.komutant
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test as GradleTest
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
-import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
-import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -114,37 +113,25 @@ class MutationPluginTest {
     }
 
     @Test
-    fun appliesWindowsJobOnlyForWindowsNativeTargetsAndRejectsMismatchedNativeTaskTypes() {
-        directory.resolve("gradle.properties").writeText("$ACTIVE_ID_PROPERTY=0\n$WINDOWS_JOB_PROPERTY=job-name\n")
+    fun rejectsNativeTestTasksOfAnotherKindOfPlatform() {
         val project = multiplatformProject()
         project.extensions.getByType(KotlinMultiplatformExtension::class.java).apply {
             iosSimulatorArm64("phone")
             macosArm64("mac")
         }
-        val simulatorTask = project.tasks.getByName("phoneTest") as KotlinNativeSimulatorTest
-        val hostTask = project.tasks.getByName("macTest") as KotlinNativeHostTest
-        val files = InvocationFiles(directory)
         val simulatorTarget = MutationTarget.Native("phone", NativePlatform.IOS_SIMULATOR_ARM64, "phoneTest")
-        val macTarget = MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest")
-        val windowsTarget = MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest")
+        val hostTarget = MutationTarget.Native("mac", NativePlatform.MACOS_ARM64, "macTest")
+        fun configure(task: String, target: MutationTarget) = (project.tasks.getByName(task) as AbstractTestTask).configureMutationTest(
+            InvocationFiles(directory),
+            WorkerSettings(project.path, target, MutationFilters(), selectRelevantTests = false),
+            RunMode.Baseline(timeoutSeconds = 1),
+            windowsJob = null,
+        )
 
-        val simulatorActions = simulatorTask.actions.size
-        simulatorTask.configureMutationTest(files, excludedTests = emptyList(), simulatorTarget)
-        assertEquals(simulatorActions + 1, simulatorTask.actions.size)
-
-        val hostActions = hostTask.actions.size
-        hostTask.configureMutationTest(files, excludedTests = emptyList(), macTarget)
-        assertEquals(hostActions + 1, hostTask.actions.size)
-
-        hostTask.configureMutationTest(files, excludedTests = emptyList(), windowsTarget)
-        assertEquals(hostActions + 3, hostTask.actions.size)
-
-        assertFailsWith<GradleException> {
-            simulatorTask.configureMutationTest(files, excludedTests = emptyList(), macTarget)
-        }
-        assertFailsWith<GradleException> {
-            hostTask.configureMutationTest(files, excludedTests = emptyList(), simulatorTarget)
-        }
+        configure("phoneTest", simulatorTarget)
+        configure("macTest", hostTarget)
+        assertFailsWith<GradleException> { configure("phoneTest", hostTarget) }
+        assertFailsWith<GradleException> { configure("macTest", simulatorTarget) }
     }
 
     @Test
@@ -234,6 +221,16 @@ class MutationPluginTest {
                 assertFalse(multiplatformProject(worker).tasks.getByName(task).enabled, "$task $worker")
             }
         }
+    }
+
+    @Test
+    fun startsNoWorkerBecauseOfAValueInGradleProperties() {
+        val project = ProjectBuilder.builder().withProjectDir(directory).build()
+        project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, "missing")
+        project.pluginManager.apply("org.jetbrains.kotlin.jvm")
+        project.pluginManager.apply(MutationPlugin::class.java)
+
+        assertTrue(project.tasks.getByName("testMutant").enabled)
     }
 
     @Test
@@ -341,7 +338,13 @@ class MutationPluginTest {
 
     private fun project(kotlinPlugin: String, worker: String? = null): Project =
         ProjectBuilder.builder().withProjectDir(directory).build().also { project ->
-            worker?.let { project.extensions.extraProperties.set(WORKER_PROPERTY, it) }
+            worker?.let { projectPath ->
+                val settings = WorkerSettings(projectPath, MutationTarget.Jvm("jvm", "test"), MutationFilters(), selectRelevantTests = false)
+                InvocationFiles(directory).write(WorkerConfiguration(settings, RunMode.Preparation))
+                // Gradle does both for a -P option
+                project.gradle.startParameter.projectProperties = mapOf(INVOCATION_DIR_PROPERTY to directory.path)
+                project.extensions.extraProperties.set(INVOCATION_DIR_PROPERTY, directory.path)
+            }
             project.pluginManager.apply(kotlinPlugin)
             project.pluginManager.apply(MutationPlugin::class.java)
         }

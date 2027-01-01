@@ -7,8 +7,9 @@ import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 private const val TARGETS_PROPERTY = "komutant.targets"
 private const val BASELINE_TIMEOUT_PROPERTY = "komutant.baselineTimeoutSeconds"
 private const val TIMEOUT_PROPERTY = "komutant.timeoutSeconds"
+private const val FAIL_FAST_PROPERTY = "komutant.failFast"
 private const val FAIL_ON_SURVIVORS_PROPERTY = "komutant.failOnSurvivors"
-internal const val SELECT_RELEVANT_TESTS_PROPERTY = "komutant.selectRelevantTests"
+private const val SELECT_RELEVANT_TESTS_PROPERTY = "komutant.selectRelevantTests"
 internal const val DIFF_BASE_PROPERTY = "komutant.diffBase"
 private const val POSITIVE_SECONDS = "Use a positive number of seconds."
 
