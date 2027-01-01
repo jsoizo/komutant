@@ -59,8 +59,8 @@ internal object MutationReport {
             "Included files" to filters.includedFiles,
             "Excluded files" to filters.excludedFiles,
             "Excluded tests" to filters.excludedTests,
-            "Included mutation operators" to filters.includedOperators,
-            "Excluded mutation operators" to filters.excludedOperators,
+            "Included mutation operators" to filters.includedOperators.map { it.id },
+            "Excluded mutation operators" to filters.excludedOperators.map { it.id },
             "Excluded calls" to filters.excludedCalls,
         )
         val report = Report(
@@ -68,8 +68,8 @@ internal object MutationReport {
             complete = missingTargets.isEmpty(),
             requestedTargets = requestedTargets,
             excludedTests = filters.excludedTests,
-            includedOperators = filters.includedOperators,
-            excludedOperators = filters.excludedOperators,
+            includedOperators = filters.includedOperators.map { it.id },
+            excludedOperators = filters.excludedOperators.map { it.id },
             excludedCalls = filters.excludedCalls,
             includedFiles = filters.includedFiles,
             excludedFiles = filters.excludedFiles,
@@ -91,7 +91,7 @@ internal object MutationReport {
     ): String {
         val outcomesByTarget = targets.mapValues { (_, target) ->
             when (target) {
-                is TargetResult.ManifestUnavailable -> emptyMap()
+                is TargetOutcome.ManifestUnavailable -> emptyMap()
                 is TargetResult.ManifestLoaded -> target.mutants.associate { it.mutation to it.outcome }
             }
         }
@@ -166,7 +166,7 @@ internal object MutationReport {
     private fun TD.result(target: TargetResult, outcome: MutantOutcome?) {
         val (status, reason) = when {
             outcome != null -> outcome.status.name to outcome.reasonText()
-            target is TargetResult.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
+            target is TargetOutcome.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
             else -> "ABSENT" to null
         }
         span(status) { +status }

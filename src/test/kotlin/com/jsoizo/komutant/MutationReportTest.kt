@@ -67,8 +67,8 @@ class MutationReportTest {
             requestedTargets = targets.keys.toList(),
             filters = MutationFilters(
                 excludedTests = listOf("*.<Slow>Test", "A.b"),
-                includedOperators = listOf("boundary", "elvis"),
-                excludedOperators = listOf("elvis", "range"),
+                includedOperators = listOf(MutationOperator.BOUNDARY, MutationOperator.ELVIS),
+                excludedOperators = listOf(MutationOperator.ELVIS, MutationOperator.RANGE),
                 excludedCalls = listOf("log.*"),
                 includedFiles = listOf("**/<domain>/**", "a/"),
                 excludedFiles = listOf("**/generated/**"),
@@ -230,7 +230,7 @@ class MutationReportTest {
         )
         val targets = mapOf(
             "jvm" to manifestLoaded(baseline, listOf(mutant)),
-            "unavailable" to TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+            "unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
             "empty" to manifestLoaded(baseline, emptyList()),
         )
 
@@ -265,7 +265,7 @@ class MutationReportTest {
         }
         fun unmatched(vararg includes: String) =
             manifestLoaded(BaselineResult.Passed("baseline.log", tests, emptySet()), emptyList(), unmatchedIncludes = includes.toList())
-        val unavailable = TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
+        val unavailable = TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
 
         assertEquals(listOf("**/a/**, **/b/**"), warnings(unmatched("**/a/**", "**/b/**")))
         assertEquals(listOf("**/b/**"), warnings(unmatched("**/a/**", "**/b/**"), unmatched("**/b/**")))
@@ -279,7 +279,7 @@ class MutationReportTest {
         val mutant = MutantResult(
             1, Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b"), MutantOutcome.NotReached,
         )
-        val unavailable = TargetResult.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
+        val unavailable = TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "build.log")
         fun summary(files: Set<String>, vararg targets: TargetResult): String =
             SourceDiff("main", "1a2b3c", files).summary(targets.toList())
         val range = "since 1a2b3c, the merge base with main"
@@ -374,7 +374,7 @@ class MutationReportTest {
         ): List<String> {
             val baseline = BaselineResult.Passed("baseline.log", tests, covered.indices.map { it + 1 }.toSet(), testTimes)
             val entries = (covered + uncovered).mapIndexed { index, mutation -> ManifestEntry(index + 1, mutation) }
-            return TargetPlan.ManifestLoaded(
+            return TargetPlan.Executable(
                 MutationManifest(entries, skippedSources = emptyList()), baseline, Duration.ZERO, changedFiles = null,
             ).describe("jvm")
         }
