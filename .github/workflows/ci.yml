@@ -296,7 +296,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Check test process cleanup and publish the plugins locally
-        run: .\gradlew.bat :test --tests com.jsoizo.komutant.WindowsTestJobTest --tests com.jsoizo.komutant.TestProcessesTest publishLocalPlugins
+        run: .\gradlew.bat :test --tests com.jsoizo.komutant.process.WindowsTestJobTest --tests com.jsoizo.komutant.process.TestProcessesTest publishLocalPlugins
 
       - name: Check the JVM sample
         run: .\gradlew.bat checkSample '-Pkomutant.targets=jvm'

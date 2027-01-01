@@ -1,5 +1,20 @@
 package com.jsoizo.komutant
 
+import com.jsoizo.komutant.configuration.MutationFilters
+import com.jsoizo.komutant.configuration.MutationTarget
+import com.jsoizo.komutant.configuration.NativePlatform
+import com.jsoizo.komutant.configuration.mutationTargets
+import com.jsoizo.komutant.configuration.runOptions
+import com.jsoizo.komutant.process.HostOs
+import com.jsoizo.komutant.process.MutationEnvironment
+import com.jsoizo.komutant.worker.INVOCATION_DIR_PROPERTY
+import com.jsoizo.komutant.worker.InvocationFiles
+import com.jsoizo.komutant.worker.RunMode
+import com.jsoizo.komutant.worker.WorkerConfiguration
+import com.jsoizo.komutant.worker.WorkerSettings
+import com.jsoizo.komutant.worker.configureMutationTest
+import com.jsoizo.komutant.worker.wasmtimeOptions
+import com.jsoizo.komutant.worker.write
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.AbstractTestTask
