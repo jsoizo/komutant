@@ -42,7 +42,7 @@ internal const val BUILD_TASK = "buildMutationTests"
 
 internal abstract class MutationRunSlot : BuildService<BuildServiceParameters.None>
 
-class MutationPlugin : Plugin<Project> {
+public class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("komutant", MutationExtension::class.java)
         listOf(

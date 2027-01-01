@@ -64,6 +64,8 @@ private fun MutationContext.writtenArguments(call: IrCall, list: SourceRange): L
         val end = commas.getOrNull(position)?.start ?: list.end
         val name = call.symbol.owner.parameters[index].name
         val isNamed = textAfterToken(SourceRange(start, value.start), name.asString())?.startsWith("=") == true
+        // The replacement of Name.render does not exist in Kotlin 2.3
+        @Suppress("DEPRECATION")
         WrittenArgument(index, name.render(), SourceRange(start, end), isNamed)
     }
 }

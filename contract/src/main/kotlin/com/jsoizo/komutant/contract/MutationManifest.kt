@@ -4,10 +4,10 @@ import kotlinx.serialization.Serializable
 
 /** The list of mutants that the compiler plugin writes for the Gradle plugin. */
 @Serializable
-data class MutationManifest(
-    val mutations: List<ManifestEntry>,
-    val skippedSources: List<String>,
-    val unmatchedIncludes: List<String> = emptyList(),
+public data class MutationManifest(
+    public val mutations: List<ManifestEntry>,
+    public val skippedSources: List<String>,
+    public val unmatchedIncludes: List<String> = emptyList(),
 ) {
     init {
         val ids = mutableSetOf<Int>()
@@ -23,25 +23,25 @@ data class MutationManifest(
 }
 
 @Serializable
-data class ManifestEntry(val id: Int, val mutation: Mutation)
+public data class ManifestEntry(public val id: Int, public val mutation: Mutation)
 
 @Serializable
-data class Mutation(
-    val file: String,
-    val line: Int,
-    val column: Int,
-    val endLine: Int,
-    val endColumn: Int,
-    val mutatorName: MutatorName,
-    val original: String,
-    val replacement: String,
+public data class Mutation(
+    public val file: String,
+    public val line: Int,
+    public val column: Int,
+    public val endLine: Int,
+    public val endColumn: Int,
+    public val mutatorName: MutatorName,
+    public val original: String,
+    public val replacement: String,
 )
 
 /**
  * Mutation operator categories in reports. A mutation operator can use several categories,
  * and several mutation operators can share one.
  */
-enum class MutatorName {
+public enum class MutatorName {
     ArithmeticOperator,
     AssignmentOperator,
     BooleanLiteral,

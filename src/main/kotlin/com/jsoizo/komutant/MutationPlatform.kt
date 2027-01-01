@@ -1,7 +1,7 @@
 package com.jsoizo.komutant
 
 /** A Kotlin platform supported by mutation testing. */
-enum class MutationPlatform(
+public enum class MutationPlatform(
     internal val backend: Backend,
     internal val runtimeSource: String = backend.runtimeSource,
 ) {

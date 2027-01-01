@@ -52,6 +52,8 @@ internal class TestScopeIrExtension : IrGenerationExtension {
         }
     }
 
+    // The replacement of referenceFunctions does not exist in Kotlin 2.3.10
+    @Suppress("DEPRECATION")
     private fun runtimeFunction(pluginContext: IrPluginContext, name: String): IrSimpleFunctionSymbol {
         val symbol = pluginContext.referenceFunctions(
             CallableId(FqName("com.jsoizo.komutant.runtime"), Name.identifier(name)),
