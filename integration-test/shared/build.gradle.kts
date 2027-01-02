@@ -61,8 +61,7 @@ if (scenario == "file-patterns") {
 
 if (scenario.startsWith("fail-fast")) komutant { failFast = true }
 
-if (scenario in setOf("fail-on-survivors-disabled", "fail-on-survivors-overridden"))
-    komutant { failOnSurvivors = false }
+if (scenario in setOf("fail-on-survivors-enabled", "fail-on-survivors-overridden")) komutant { failOnSurvivors = true }
 
 if (scenario == "fixed-output") {
     tasks

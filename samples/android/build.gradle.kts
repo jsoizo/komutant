@@ -28,7 +28,6 @@ kotlin {
 }
 
 komutant {
-    failOnSurvivors = false
     enableAndroidHostTests.set(true)
     platforms.add(MutationPlatform.ANDROID)
     if (selectTestTask) testTasks.put("android", "androidSelectedTest")

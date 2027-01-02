@@ -59,7 +59,7 @@ public class MutationPlugin : Plugin<Project> {
         extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
         extension.selectRelevantTests.convention(false)
-        extension.failOnSurvivors.convention(true)
+        extension.failOnSurvivors.convention(false)
         extension.baselineTimeoutSeconds.convention(900)
         val worker = workerInvocation(project)
         if (worker != null && worker.mutates(project)) {

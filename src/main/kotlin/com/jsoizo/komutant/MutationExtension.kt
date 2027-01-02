@@ -65,7 +65,7 @@ public interface MutationExtension {
     public val selectRelevantTests: Property<Boolean>
 
     /**
-     * Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors`
+     * Fails `testMutant` after writing its reports if any mutant survives. Off by default. `-Pkomutant.failOnSurvivors`
      * overrides this value.
      */
     public val failOnSurvivors: Property<Boolean>

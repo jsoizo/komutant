@@ -220,7 +220,7 @@ komutant {
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
 - **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
 - **`selectRelevantTests`:** Off by default. Tries the test classes or specs attributed to each mutant by Kotlin IR scope instrumentation on all supported targets. Use it for suites whose classes or specs can run independently, because shared state, fixtures, or execution order can change outcomes when tests are omitted. Every scope open on any thread counts as an owner, so parallel or suspended tests can expand the selection. Komutant falls back to the full suite when attribution is missing, ambiguous, or inconclusive; see [how mutants are tested](docs/mutations.md#how-mutants-are-tested) for the verification and timeout rules.
-- **`failOnSurvivors`:** On by default. Fails `testMutant` after writing both reports if any selected target reports a `SURVIVED` mutant. Set `failOnSurvivors = false` to allow survivors.
+- **`failOnSurvivors`:** Off by default. Fails `testMutant` after writing both reports if any selected target reports a `SURVIVED` mutant.
 
 ### Choose a test task
 
