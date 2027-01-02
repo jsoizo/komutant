@@ -38,4 +38,45 @@ class RuntimeSelectTest {
         assertEquals("[false, false, false, false, true, true]" to setOf(65_536), run(65_536))
         assertEquals("[false, false, false, false, false, false]" to emptySet(), run(3))
     }
+
+    @Test
+    fun recordsEachReachedIdOnce() {
+        val platform =
+            directory.resolve("Platform.kt").apply {
+                writeText(
+                    """
+                    package com.jsoizo.komutant.runtime
+                    internal fun environment(name: String): String? = System.getenv(name)
+                    internal fun recordHit(directory: String, id: Int) = println(id)
+                    internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = null
+                    """
+                        .trimIndent(),
+                )
+            }
+        val main =
+            directory.resolve("Main.kt").apply {
+                writeText(
+                    """
+                    import com.jsoizo.komutant.runtime.select
+                    fun main() {
+                        val ids = listOf(1, 65_535, 65_536, 65_537, 1_000_000)
+                        ids.forEach { id -> repeat(3) { select(id) } }
+                        ids.forEach { select(it) }
+                    }
+                    """
+                        .trimIndent(),
+                )
+            }
+        val classes = directory.resolve("classes")
+        compileModule(listOf(runtimeSources.resolve("common.kt"), platform, main), listOf(testedStdlib), classes)
+        val run =
+            runProgram(
+                listOf(classes, File(testedStdlib)),
+                "MainKt",
+                emptyList(),
+                mapOf("KOMUTANT_ID" to "0", "KOMUTANT_HITS" to directory.path),
+            )
+
+        assertEquals(ProcessRun(0, "1\n65535\n65536\n65537\n1000000\n"), run)
+    }
 }
