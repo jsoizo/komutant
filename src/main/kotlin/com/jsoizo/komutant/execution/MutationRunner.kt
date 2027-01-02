@@ -2,6 +2,11 @@ package com.jsoizo.komutant.execution
 
 import com.jsoizo.komutant.configuration.RunPolicy
 import com.jsoizo.komutant.contract.MutationManifest
+import com.jsoizo.komutant.protocol.BUILD_TASK
+import com.jsoizo.komutant.protocol.BaselineRecording
+import com.jsoizo.komutant.protocol.MutationFiles
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.TimeLimit
 import com.jsoizo.komutant.result.BaselineResult
 import com.jsoizo.komutant.result.ManifestFile
 import com.jsoizo.komutant.result.MutantOutcome
@@ -25,11 +30,6 @@ import com.jsoizo.komutant.result.readTestTimes
 import com.jsoizo.komutant.result.reportMessage
 import com.jsoizo.komutant.result.selectTests
 import com.jsoizo.komutant.result.skippedMutationsWarning
-import com.jsoizo.komutant.worker.BUILD_TASK
-import com.jsoizo.komutant.worker.BaselineRecording
-import com.jsoizo.komutant.worker.MutationFiles
-import com.jsoizo.komutant.worker.RunMode
-import com.jsoizo.komutant.worker.TimeLimit
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files

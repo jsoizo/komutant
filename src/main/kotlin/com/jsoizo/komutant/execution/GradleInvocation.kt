@@ -5,7 +5,7 @@ import com.jsoizo.komutant.configuration.MutationFilters
 import com.jsoizo.komutant.configuration.MutationTarget
 import com.jsoizo.komutant.process.HostOs
 import com.jsoizo.komutant.process.TestProcessCleanup
-import com.jsoizo.komutant.worker.WorkerSettings
+import com.jsoizo.komutant.protocol.WorkerSettings
 import org.gradle.api.Project
 import org.gradle.util.internal.NameMatcher
 import java.io.File

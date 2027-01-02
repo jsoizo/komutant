@@ -1,4 +1,4 @@
-package com.jsoizo.komutant.worker
+package com.jsoizo.komutant.protocol
 
 import java.io.File
 

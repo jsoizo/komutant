@@ -6,6 +6,12 @@ import com.jsoizo.komutant.configuration.WebHost
 import com.jsoizo.komutant.configuration.compilerPlugin
 import com.jsoizo.komutant.configuration.kotlinTargets
 import com.jsoizo.komutant.contract.CompilerOption
+import com.jsoizo.komutant.protocol.BUILD_TASK
+import com.jsoizo.komutant.protocol.MutationFiles
+import com.jsoizo.komutant.protocol.OUTPUT_DIRECTORY
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.WorkerInvocation
+import com.jsoizo.komutant.protocol.WorkerSettings
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -23,8 +29,6 @@ import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.io.path.writeText
-
-internal const val BUILD_TASK = "buildMutationTests"
 
 internal fun configureWorker(project: Project, worker: WorkerInvocation) {
     val buildRoot = project.layout.buildDirectory.get().asFile

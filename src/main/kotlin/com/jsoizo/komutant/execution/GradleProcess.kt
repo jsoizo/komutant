@@ -2,11 +2,11 @@ package com.jsoizo.komutant.execution
 
 import com.jsoizo.komutant.process.mutationEnvironmentKeys
 import com.jsoizo.komutant.process.stopTestProcesses
-import com.jsoizo.komutant.worker.INVOCATION_DIR_PROPERTY
-import com.jsoizo.komutant.worker.InvocationFiles
-import com.jsoizo.komutant.worker.RunMode
-import com.jsoizo.komutant.worker.WorkerConfiguration
-import com.jsoizo.komutant.worker.write
+import com.jsoizo.komutant.protocol.INVOCATION_DIR_PROPERTY
+import com.jsoizo.komutant.protocol.InvocationFiles
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.WorkerConfiguration
+import com.jsoizo.komutant.protocol.write
 import org.gradle.api.logging.Logging
 import java.io.File
 import java.io.IOException
