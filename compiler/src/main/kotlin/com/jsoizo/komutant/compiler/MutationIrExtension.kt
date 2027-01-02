@@ -70,23 +70,14 @@ internal class MutationIrExtension(
                 }
                 .sortedBy { (path, _) -> path }
 
-        val selectedFiles =
-            files.filter { (path, _) -> sourceFilter.selects(path) }.map { (path, file) -> SelectedFile(path, file) }
-        val invalidSuppressions = selectedFiles.flatMap { selected ->
-            selected.invalidSuppressions.map { selected.file.fileEntry to it }
-        }
-        invalidSuppressions.forEach { (entry, invalid) ->
-            messageCollector.report(CompilerMessageSeverity.ERROR, invalid.problem, entry.locationOf(invalid.comment))
-        }
-        if (invalidSuppressions.isNotEmpty()) return
-
-        val foundByFile = selectedFiles.map { selected ->
-            val path = selected.path
-            val file = selected.file
+        val selectedFiles = files.filter { (path, _) -> sourceFilter.selects(path) }
+        val foundByFile = selectedFiles.map { (path, file) ->
+            val source = SourceText(file.normalizedSource())
+            val suppressionComments = source.suppressionComments()
             val candidates = file.mutationCandidateExpressions()
             val context =
                 MutationContext(
-                    selected.source,
+                    source,
                     builtIns,
                     candidates.parents,
                     // The replacement of the deprecated function does not exist in Kotlin 2.3.10
@@ -94,15 +85,25 @@ internal class MutationIrExtension(
                     skipsRequiredCode,
                     excludedCalls,
                 )
-            val found = context.findMutants(candidates.expressions, operators, selected.suppressions)
+            val suppressions = suppressionComments.filterIsInstance<Suppression>()
+            val found = context.findMutants(candidates.expressions, operators, suppressions)
             val skipped = found.undecided.mapNotNull { it.describeSkipped(path, file.fileEntry) }
             FoundInFile(
                 file,
                 found.mutants.map { DescribedRewrite(context.describe(it, path, file.fileEntry), it.rewrite) },
                 found.suppressed.map { context.describe(it, path, file.fileEntry) },
                 skipped,
+                suppressionComments.filterIsInstance<InvalidSuppression>(),
             )
         }
+        val invalidSuppressions = foundByFile.flatMap { found ->
+            found.invalidSuppressions.map { found.file.fileEntry to it }
+        }
+        invalidSuppressions.forEach { (entry, invalid) ->
+            messageCollector.report(CompilerMessageSeverity.ERROR, invalid.problem, entry.locationOf(invalid.comment))
+        }
+        if (invalidSuppressions.isNotEmpty()) return
+
         val ids =
             foundByFile
                 .flatMap { it.rewrites }
@@ -141,14 +142,8 @@ private class FoundInFile(
     val rewrites: List<DescribedRewrite>,
     val suppressed: List<Mutation>,
     val skipped: List<SkippedMutation>,
+    val invalidSuppressions: List<InvalidSuppression>,
 )
-
-private class SelectedFile(val path: String, val file: IrFile) {
-    val source = SourceText(file.normalizedSource())
-    private val comments = source.suppressionComments()
-    val suppressions = comments.filterIsInstance<Suppression>()
-    val invalidSuppressions = comments.filterIsInstance<InvalidSuppression>()
-}
 
 private fun IrFileEntry.locationOf(range: SourceRange): CompilerMessageLocation? {
     val start = getLineAndColumnNumbers(range.start)
