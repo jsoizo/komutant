@@ -414,4 +414,4 @@ The first matching row determines the status.
 - The baseline fails. The plugin skips the selected mutants and reports them as `ERROR`.
 - The final baseline fails. Mutants keep their status, but `KILLED` and `TIMEOUT` may be wrong.
 - Any mutant ends in `ERROR`.
-- Any selected target reports a `SURVIVED` mutant and `failOnSurvivors` is `true` (the default). The task writes both reports before applying this check.
+- Any selected target reports a `SURVIVED` mutant and `failOnSurvivors` is `true` (the default is `false`). The task writes both reports before applying this check.

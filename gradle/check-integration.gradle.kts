@@ -111,7 +111,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     // This scenario has duplicate originals and is checked separately below; only its statuses feed the
                     // exit-code checks.
                     "boolean-return" to listOf(KILLED, SURVIVED, NO_COVERAGE),
-                    "fail-on-survivors-disabled" to standardStatuses,
+                    "fail-on-survivors-enabled" to standardStatuses,
                     "fail-on-survivors-overridden" to standardStatuses,
                     "junit4" to standardStatuses,
                     "failing-finalizer" to listOf(ERROR, ERROR, ERROR),
@@ -198,7 +198,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     when (scenario) {
                         "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
                         "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
-                        "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=true")
+                        "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=false")
                         "worker-settings" ->
                             listOf(
                                 "--configuration-cache",
@@ -391,8 +391,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val expectedFailure =
                 when {
                     ERROR in expectedStatuses -> "Mutation testing failed."
-                    SURVIVED in expectedStatuses && scenario != "fail-on-survivors-disabled" ->
-                        "Mutation testing found surviving mutants."
+                    scenario == "fail-on-survivors-enabled" -> "Mutation testing found surviving mutants."
                     else -> null
                 }
             val expectedExit = if (expectedFailure == null) 0 else 1
@@ -414,7 +413,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 runFixture(
                     ":server:testMutant",
                     log,
-                    listOf("-Pintegration.scenario=kotlin-jvm", "-Pkomutant.failOnSurvivors=false", "-x", "test"),
+                    listOf("-Pintegration.scenario=kotlin-jvm", "-x", "test"),
                 )
             check(exitCode == 0 && jvmReportFile.isFile) {
                 "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" +
@@ -442,7 +441,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val mutationOutput = fixture.resolve("$module/build/komutant")
             val log = fixture.resolve("build/test-tasks-$module.log")
             log.parentFile.mkdirs()
-            val args = options + listOf("-Pkomutant.targets=$target", "-Pkomutant.failOnSurvivors=false")
+            val args = options + "-Pkomutant.targets=$target"
             fun runTask(name: String, extra: List<String>) {
                 check(runFixture(":$module:$name", log, args + extra) == 0) {
                     "Expected :$module:$name to pass.\n" + log.readLines().takeLast(30).joinToString("\n")
@@ -547,7 +546,6 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     listOf(
                         "-Pkomutant.targets=jvm",
                         "-Pintegration.scenario=dependent-module",
-                        "-Pkomutant.failOnSurvivors=false",
                     ),
                 )
             val leaked = listOf("shared", "support").flatMap { mutatedFiles(fixture.resolve("$it/build")) }

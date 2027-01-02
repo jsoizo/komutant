@@ -32,7 +32,6 @@ kotlin {
 }
 
 komutant {
-    failOnSurvivors = false
     platforms.add(MutationPlatform.IOS_SIMULATOR_ARM64)
     if (selectTestTask) testTasks.put("iosSimulatorArm64", "iosSimulatorArm64SelectedTest")
 }

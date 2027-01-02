@@ -41,7 +41,6 @@ subprojects {
 
     plugins.withId("com.jsoizo.komutant") {
         extensions.configure<MutationExtension>("komutant") {
-            failOnSurvivors.set(false)
             includedOperators.add(MutationOperator.BOUNDARY)
         }
     }

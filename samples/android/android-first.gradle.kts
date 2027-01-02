@@ -21,6 +21,5 @@ if (providers.gradleProperty("sample.existingHostTests").isPresent) {
 }
 
 komutant {
-    failOnSurvivors = false
     enableAndroidHostTests.set(true)
 }
