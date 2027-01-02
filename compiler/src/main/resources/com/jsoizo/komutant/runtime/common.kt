@@ -8,7 +8,8 @@ private val hitDirectory = environment("KOMUTANT_HITS")
 private val testHitDirectory = environment("KOMUTANT_TEST_HITS")
 private val recordTestHit = testHitDirectory?.takeIf { activeId == BASELINE }?.let(::testHitRecorder)
 
-private val recorded = BooleanArray(65_536)
+// Read this once per call. Threads grow it without a lock, so another thread can replace it with a smaller copy.
+private var recorded = BooleanArray(65_536)
 
 internal fun select(id: Int): Boolean {
     val selected = id == activeId
@@ -18,7 +19,12 @@ internal fun select(id: Int): Boolean {
 }
 
 private fun recordOnce(id: Int) {
-    if (id < recorded.size && recorded[id]) return
+    val known = recorded
+    if (id < known.size && known[id]) return
     recordHit(requireNotNull(hitDirectory), id)
-    if (id < recorded.size) recorded[id] = true
+    if (id < known.size) {
+        known[id] = true
+    } else {
+        recorded = known.copyOf(maxOf(id + 1, known.size * 2)).also { it[id] = true }
+    }
 }
