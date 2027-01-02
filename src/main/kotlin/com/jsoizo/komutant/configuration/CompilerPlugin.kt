@@ -1,6 +1,5 @@
 package com.jsoizo.komutant.configuration
 
-import com.jsoizo.komutant.MutationPlugin
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
@@ -9,7 +8,7 @@ import java.util.Properties
 
 private val compilerPublication by lazy {
     Properties().apply {
-        checkNotNull(MutationPlugin::class.java.getResourceAsStream("compiler.properties")).use(::load)
+        checkNotNull(KotlinMinorVersion::class.java.getResourceAsStream("compiler.properties")).use(::load)
     }
 }
 
