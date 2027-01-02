@@ -90,8 +90,10 @@ jobs:
         if: matrix.java == 25
         shell: bash
         run: |
-          gradle checkSample -Pkomutant.targets=linuxX64 -Psample.kotlinVersion=${{ matrix.kotlin }}
-          jq -e '.targets.linuxX64.baseline.status == "PASSED"' samples/kmp/build/komutant/report.json
+          gradle checkSample -Pkomutant.targets=linuxX64 -Pkomutant.selectRelevantTests=true -Psample.kotlinVersion=${{ matrix.kotlin }}
+          jq -e '.targets.linuxX64 | .baseline.status == "PASSED" and
+            any(.mutants[]; .original == "bars > 2" and .status == "KILLED" and (.log | endswith("-selected.log")))' \
+            samples/kmp/build/komutant/report.json
 
           native_bin="$(pwd -P)/samples/kmp/build/komutant/work/bin/linuxX64"
           for link in /proc/[0-9]*/exe; do

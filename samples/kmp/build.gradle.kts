@@ -48,7 +48,7 @@ komutant {
     excludedTests.add("sample.LongPassengerListTest")
     excludedCalls.add("kotlin.check")
     if (windowsProbe || selectTestTask) {
-        include("src/commonMain/kotlin/Logic.kt")
+        include("src/commonMain/kotlin/Logic.kt", "src/nativeMain/kotlin/Connection.kt")
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
