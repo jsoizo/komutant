@@ -13,7 +13,11 @@ class SuppressionCommentTest {
 
     private fun compilationErrors(source: String): List<String> {
         val failure = assertFailsWith<AssertionError> { compile(directory, jvm = source) }
-        return failure.message.orEmpty().lines().filter { ": error: " in it }.map { it.substringAfterLast('/') }
+        return failure.message
+            .orEmpty()
+            .lines()
+            .filter { ": error: " in it }
+            .map { it.substringAfterLast(File.separatorChar) }
     }
 
     @Test
