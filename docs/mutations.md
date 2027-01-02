@@ -370,13 +370,13 @@ fun retry(attempt: Int, elapsed: Int) {
 ```
 
 - Blank lines and comment lines between the comment and the code are skipped. Several suppression comments before the same line add up.
-- The position in the report decides where a mutant starts. A mutant that starts on another line stays, even if its expression includes the suppressed line.
+- The position in the report decides where a mutant starts. A mutant that starts on another line stays, even if its expression includes the suppressed line. For example, a comment before an annotation line or before a signature that spans several lines does not suppress the mutants in the function body.
 - A suppression comment at the end of a line of code applies to the next line with code, not to its own line.
 - Only `//` comments count. The same text in a string or a block comment does nothing.
 - Other mutation operators keep their mutants and create no new ones in place of the suppressed mutants.
 - An unknown or empty mutation operator ID, or any other text after `// komutant:`, fails `testMutant` and `planMutant` with the file and line of the comment. Files that `include`/`exclude` leave out are not checked, and regular builds ignore these comments.
 
-Suppressed mutants are not compiled and get no status. Both tasks print their number for each target, and `report.json` and `plan.json` record it as `suppressedCount`. With `-Pkomutant.diffBase`, the number covers only mutants that the run would otherwise have selected.
+Suppressed mutants are not compiled and get no status. Both tasks print their number for each target, and `report.json` and `plan.json` record it as `suppressedCount`. `plan.json` omits it when the baseline fails. With `-Pkomutant.diffBase`, the number covers only mutants that the run would otherwise have selected.
 
 ## How mutants are tested
 

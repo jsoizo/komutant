@@ -35,7 +35,7 @@ internal fun TargetPlan.consoleLines(target: String, logs: File): List<String> =
 private fun TargetOutcome.ManifestUnavailable.describe(target: String, logs: File): List<String> =
     listOf(headline(target)) + buildErrors + "Build log: ${logs.resolve(log)}"
 
-private fun TargetOutcome.ManifestLoaded.describeSuppressed(target: String): List<String> =
+internal fun TargetOutcome.ManifestLoaded.describeSuppressed(target: String): List<String> =
     when (suppressedCount) {
         0 -> emptyList()
         1 -> listOf("$target: 1 mutant suppressed by comments")

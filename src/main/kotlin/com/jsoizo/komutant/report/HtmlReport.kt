@@ -86,6 +86,11 @@ internal object HtmlReport {
                             p { +"$label: ${values.joinToString(", ")}" }
                         }
                     diffSummary?.let { p { +it } }
+                    targets
+                        .flatMap { (name, target) ->
+                            (target as? TargetResult.ManifestLoaded)?.describeSuppressed(name).orEmpty()
+                        }
+                        .forEach { p { +it } }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
                     if (missingTargets.isEmpty()) {
                         targets.values.unmatchedIncludesWarning()?.let { p { +it } }

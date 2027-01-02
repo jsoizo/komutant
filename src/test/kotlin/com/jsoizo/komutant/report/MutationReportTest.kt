@@ -501,6 +501,24 @@ class MutationReportTest {
     }
 
     @Test
+    fun showsTheNumberOfSuppressedMutantsInHtml() {
+        val baseline = BaselineResult.Passed("jvm/baseline.log", tests, emptySet())
+        val targets = mapOf("jvm" to manifestLoaded(baseline, emptyList(), suppressedCount = 4))
+
+        MutationReport.write(
+            directory,
+            directory,
+            targets,
+            requestedTargets = listOf("jvm"),
+            diff = SourceDiff("main", "1a2b3c", DiffScope.LINE, logicChanges),
+        )
+
+        assertTrue(
+            "<p>jvm: 4 mutants suppressed by comments</p>" in File(directory, "report.html").readText(),
+        )
+    }
+
+    @Test
     fun describesAPlanByFile() {
         fun mutations(file: String, count: Int) =
             List(count) { Mutation(file, it + 1, 1, it + 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b") }
