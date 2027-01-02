@@ -390,7 +390,7 @@ Suppressed mutants are not compiled and get no status. Both tasks print their nu
 When `selectRelevantTests` is enabled:
 
 - Komutant runs the test classes or specs attributed to the mutant by Kotlin IR scope instrumentation. It ignores owners that match no executed baseline test, such as helpers outside test classes.
-- It accepts a selected failure when the run reached the mutant and the executed test inventory matches the selection, or a subset of it under `failFast`.
+- It accepts a selected failure when the run reached the mutant and the executed test inventory matches the selection, or a subset of it under `failFast`. Tests that `failFast` stopped can be missing or recorded as skipped.
 - It reports `TIMEOUT` if the selected Gradle build exceeds its deadline after reaching the mutant.
 - It runs the full configured suite when a hit has no recorded owner, no owner matches an executed baseline test, the selection covers the full suite, the selected tests pass, a selected failure cannot be verified, or the selected build times out before reaching the mutant.
 

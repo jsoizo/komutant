@@ -87,6 +87,56 @@ class TestSelectionTest {
         assertEquals(emptyMap(), readTestHits(directory))
     }
 
+    @Test
+    fun acceptsSelectedTestsThatFailFastStopped() {
+        val failed = TestCase("probe.AlphaTest", "failed", false)
+        val repeated = TestCase("probe.AlphaTest", "repeated", false)
+        val ignored = TestCase("probe.AlphaTest", "ignored", true)
+        val notStarted = TestCase("probe.AlphaTest", "notStarted", false)
+        val selection =
+            SelectedTests(
+                setOf("probe.AlphaTest"),
+                mapOf(failed to 1, repeated to 2, ignored to 1, notStarted to 1),
+            )
+        val run = failedRun(mapOf(failed to 1, repeated to 1, repeated.copy(skipped = true) to 1, ignored to 1))
+
+        assertNull(selection.fallbackReason(run, 1, failFast = true))
+        assertEquals(
+            "test inventory differs from the selection",
+            selection.fallbackReason(run, 1, failFast = false),
+        )
+        assertEquals(
+            "selected tests did not reach the mutant",
+            selection.fallbackReason(run.copy(hits = emptySet()), 1, failFast = true),
+        )
+    }
+
+    @Test
+    fun rejectsTestsOutsideTheSelectionUnderFailFast() {
+        val failed = TestCase("probe.AlphaTest", "failed", false)
+        val ignored = TestCase("probe.AlphaTest", "ignored", true)
+        val unselected = TestCase("probe.BetaTest", "beta", false)
+        val selection = SelectedTests(setOf("probe.AlphaTest"), mapOf(failed to 1, ignored to 1))
+        val inventories =
+            listOf(
+                mapOf(failed to 1, unselected to 1),
+                mapOf(failed to 1, unselected.copy(skipped = true) to 1),
+                mapOf(failed to 1, ignored.copy(skipped = false) to 1),
+                mapOf(failed to 1, failed.copy(skipped = true) to 1),
+            )
+
+        for (tests in inventories) {
+            assertEquals(
+                "test inventory differs from the selection",
+                selection.fallbackReason(failedRun(tests), 1, failFast = true),
+                "$tests",
+            )
+        }
+    }
+
+    private fun failedRun(tests: Map<TestCase, Int>) =
+        TestExecution.Failed("1-selected.log", setOf(1), tests, KillCause.TestFailures("probe.AlphaTest.failed"))
+
     private fun baseline(tests: Map<TestCase, Int>, owners: Set<String>) =
         BaselineResult.Passed("baseline.log", tests, setOf(1), testClassesByHit = mapOf(1 to owners))
 }
