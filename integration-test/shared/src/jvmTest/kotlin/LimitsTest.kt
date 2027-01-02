@@ -16,6 +16,7 @@ class LimitsTest {
                 else -> 10
             }
         if (scenario.startsWith("fail-fast")) Thread.sleep(2_000)
+        if (scenario == "post-test-failure") fits(10)
         val fitsLimit = fitsThroughHelper(value)
         if (scenario == "timeout" && fitsLimit) Thread.sleep(60_000)
         while (scenario == "endless-output" && fitsLimit) println("retrying")
@@ -33,10 +34,12 @@ class LimitsTest {
 
     @Test
     fun coversChildAge() {
-        if (System.getProperty("integration.scenario") == "timeout") {
+        val scenario = System.getProperty("integration.scenario")
+        if (scenario == "timeout") {
             assertFalse(isChild(12))
         } else {
             assertTrue(isChild(7))
+            if (scenario == "select-relevant-tests" || scenario == "post-test-failure") isChild(12)
         }
     }
 

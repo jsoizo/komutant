@@ -256,7 +256,7 @@ komutant {
 }
 ```
 
-`planMutant` runs the selected task for its baseline. `testMutant` runs it for the baseline, each reached mutant, and the final baseline when needed. The task keeps its test inputs, filters, and dependencies, with `excludedTests` applied to its existing filters. Test tasks that it depends on also run, [without `excludedTests`](docs/mutations.md#how-mutants-are-tested). Configure the task to run against the selected target's `main` outputs. Add `implementation(project())` for an additional JVM Test Suite, or use `associateWith(main)` for a KMP JVM test compilation.
+`planMutant` runs the selected task for its baseline. `testMutant` runs it for the baseline, each eligible mutant, and the final baseline when needed. The task keeps its test inputs, filters, and dependencies, with `excludedTests` applied to its existing filters. Test tasks that it depends on also run, [without `excludedTests`](docs/mutations.md#how-mutants-are-tested). Configure the task to run against the selected target's `main` outputs. Add `implementation(project())` for an additional JVM Test Suite, or use `associateWith(main)` for a KMP JVM test compilation.
 
 | Target | Task to select |
 | --- | --- |
@@ -285,8 +285,8 @@ komutant {
 | Status | Meaning |
 | --- | --- |
 | `KILLED` | At least one test failed, or the test process crashed after reaching the mutation. |
-| `SURVIVED` | All tests passed. |
-| `NO_COVERAGE` | The baseline never reached a state where the mutation could change behavior. This is reachability, not line coverage; see [reached mutants](docs/mutations.md#reached-mutants). |
+| `SURVIVED` | All tests passed, or an integer boundary mutation left every baseline comparison result unchanged. In the latter case Komutant skips the run and reports the reason. |
+| `NO_COVERAGE` | The baseline never reached the mutant. This is reachability, not line coverage; see [reached mutants](docs/mutations.md#reached-mutants). |
 | `TIMEOUT` | Exceeded the time limit after reaching the mutation (counts as detection). |
 | `ERROR` | Baseline failed, Gradle failed outside tests, the mutant list changed, or run data was invalid. See `build/komutant/<target>/`. |
 | `ABSENT` | Not present in this target's manifest (`report.html` only). |

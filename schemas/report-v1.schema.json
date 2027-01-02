@@ -196,12 +196,12 @@
           "type": "string"
         },
         "status": {
-          "description": "SURVIVED: all tests passed with the mutation. NO_COVERAGE: the baseline never reached a state where the mutation could change the result.",
+          "description": "SURVIVED: all tests passed or the comparison produced the same result for every baseline input. NO_COVERAGE: the baseline never reached the mutant.",
           "type": "string",
           "enum": ["KILLED", "SURVIVED", "NO_COVERAGE", "ERROR", "TIMEOUT"]
         },
         "reason": {
-          "description": "Text for people that explains the status. Present for every ERROR and TIMEOUT, and for a KILLED without failedTests. Never present for NO_COVERAGE.",
+          "description": "Text for people that explains the status. Present for every ERROR and TIMEOUT, a KILLED without failedTests, and a SURVIVED mutant whose run was skipped. Never present for NO_COVERAGE.",
           "type": "string"
         },
         "log": {

@@ -384,7 +384,7 @@ Suppressed mutants are not compiled and get no status. Both tasks print their nu
 
 1. Compile the target once with all mutants embedded, then compile and link its tests.
 2. Run the baseline with no active mutant and record reached mutants. The plugin runs the target's test task, such as `jvmTest` for a Kotlin Multiplatform `jvm` target or `test` for Kotlin/JVM. [`testTasks`](../README.md#choose-a-test-task) can select another task.
-3. Run the test task for each reached mutant in a separate Gradle build with that mutant active. With [`selectRelevantTests`](../README.md#configuration), Komutant tries the attributed test classes or specs first and falls back to the full configured suite when needed.
+3. Run the test task for each eligible mutant in a separate Gradle build with that mutant active. With [`selectRelevantTests`](../README.md#configuration), Komutant tries the attributed test classes or specs first and falls back to the full configured suite when needed.
 4. Run the final baseline if any mutant ended in `KILLED` or `TIMEOUT`. This can catch leftover state such as files created by a test that could invalidate the results.
 
 When `selectRelevantTests` is enabled:
@@ -404,7 +404,9 @@ With [`failFast`](../README.md#configuration), Kotlin/Native, Kotlin/JS, and Kot
 
 ### Reached mutants
 
-A mutant is reached when execution hits a point where the change can matter. This differs from line coverage: the baseline determines which mutants run, and mutants it does not reach get `NO_COVERAGE` even if the mutated line ran.
+A mutant the baseline never reaches gets `NO_COVERAGE`, even if the mutated line ran.
+
+For direct signed integer comparisons, Komutant reuses the evaluated operands. A `boundary` mutant can change the result only when the operands are equal. Only those inputs contribute to test selection. For example, if the baseline evaluates `x < 10` with 9 and 11, Komutant skips the mutant run and reports `SURVIVED` with a reason and no mutant log. This mutant counts as undetected in the mutation score and causes the task to fail when `failOnSurvivors` is enabled. If any test also uses 10, Komutant runs the mutant. `plan.json` counts skipped comparisons in `nonDivergingCount` and excludes them from `mutantsByFile` and `noCoverageCount`.
 
 | Mutant | Reached when |
 | --- | --- |
@@ -430,7 +432,7 @@ The first matching row determines the status.
 | The test run failed without recording a failed test, such as when the test process crashes | `KILLED`, with a reason |
 | Gradle failed for another reason, such as a `doLast` action failing after the tests passed | `ERROR` |
 | Test results missing or invalid | `ERROR` |
-| All tests passed | `SURVIVED` |
+| All tests passed or every baseline evaluation of an integer comparison gave the same result under mutation | `SURVIVED` |
 
 `KILLED` and `TIMEOUT` count as detected. `testMutant` fails when any of the following occurs.
 

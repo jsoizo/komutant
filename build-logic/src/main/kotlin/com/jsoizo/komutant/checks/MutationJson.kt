@@ -82,6 +82,7 @@ data class PlanTarget(
     val manifestError: ManifestError? = null,
     val mutantsByFile: Map<String, Int>? = null,
     val noCoverageCount: Int? = null,
+    val nonDivergingCount: Int? = null,
     val testTimes: List<TestTime>? = null,
 )
 

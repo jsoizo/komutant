@@ -82,6 +82,18 @@ class MutationRunnerTest {
     }
 
     @Test
+    fun skipsUnchangedComparisonsAndReportsThemAsSurvivors() {
+        val report = runTarget(baseline = "boundary").loadedReport()
+        assertEquals(listOf("build", "0", "1", "0"), invocations())
+        assertEquals(
+            listOf(MutantStatus.KILLED, MutantStatus.NO_COVERAGE, MutantStatus.SURVIVED),
+            report.mutants.map { it.status },
+        )
+        assertNull(report.mutants.last().log)
+        assertTrue(requireNotNull(report.mutants.last().reason).contains("skipped"))
+    }
+
+    @Test
     fun retriesUnverifiedSelectionOnceAndKeepsBothLogs() {
         val report =
             runner(
@@ -884,6 +896,7 @@ internal object RunnerTestProcess {
         val hits =
             when {
                 "noHit" in behavior -> emptyList()
+                "boundary" in behavior -> listOf("-1", "1", "-3")
                 activeId == "0" -> listOf("1", "2")
                 else -> listOf(activeId)
             }

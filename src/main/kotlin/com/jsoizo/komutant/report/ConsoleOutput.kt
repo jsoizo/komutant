@@ -9,6 +9,7 @@ import com.jsoizo.komutant.result.TestTime
 import com.jsoizo.komutant.result.buildErrors
 import com.jsoizo.komutant.result.mutantsByFile
 import com.jsoizo.komutant.result.noCoverageCount
+import com.jsoizo.komutant.result.nonDivergingCount
 import com.jsoizo.komutant.result.slowestFirst
 import java.io.File
 import java.util.Locale
@@ -70,7 +71,9 @@ internal fun TargetPlan.Executable.describe(name: String): List<String> {
         mutantsByFile().map { (file, count) -> Triple("$count", "(${(count * 100.0 / total).roundToInt()}%)", file) }
     val countWidth = rows.maxOfOrNull { (count) -> count.length } ?: 0
     val shareWidth = rows.maxOfOrNull { (_, share) -> share.length } ?: 0
+    val skipped = nonDivergingCount
     return listOf("$name: $total $mutantLabel to run, $noCoverageCount not reached by the baseline") +
+        listOfNotNull("$name: $skipped skipped with unchanged comparison results".takeIf { skipped > 0 }) +
         rows.map { (count, share, file) -> "  ${count.padStart(countWidth)} ${share.padStart(shareWidth)}  $file" } +
         describeSuppressed(name) +
         describeSlowestTests(name, testTimes)
