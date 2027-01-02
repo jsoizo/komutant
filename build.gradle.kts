@@ -7,6 +7,12 @@ import org.gradle.plugins.signing.SigningExtension
 buildscript {
     repositories { mavenCentral() }
     dependencies { classpath("com.jsoizo.build:build-logic") }
+    if (providers.gradleProperty("selfMutation").isPresent) {
+        repositories {
+            maven("https://central.sonatype.com/repository/maven-snapshots/") { mavenContent { snapshotsOnly() } }
+        }
+        dependencies { classpath("com.jsoizo:komutant:0.2.0-SNAPSHOT") }
+    }
 }
 
 plugins {
@@ -23,8 +29,14 @@ group = "com.jsoizo"
 version = libs.versions.mutation.get()
 
 val isSnapshot = version.toString().endsWith("-SNAPSHOT")
+val selfMutation = providers.gradleProperty("selfMutation").isPresent
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    if (selfMutation) {
+        maven("https://central.sonatype.com/repository/maven-snapshots/") { mavenContent { snapshotsOnly() } }
+    }
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -283,7 +295,13 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
     }
 }
 
-registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+if (selfMutation) {
+    apply(plugin = "com.jsoizo.komutant")
+    // MutationRunnerTest waits for timeouts, which adds about a minute to each mutant
+    tasks.test { filter.excludeTestsMatching("com.jsoizo.komutant.execution.MutationRunnerTest") }
+} else {
+    registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+}
 
 registerSample("samples/android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
 
