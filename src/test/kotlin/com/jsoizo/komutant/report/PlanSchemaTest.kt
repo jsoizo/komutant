@@ -156,6 +156,14 @@ class PlanSchemaTest {
     }
 
     @Test
+    fun listsEveryDiffScope() {
+        val diff = definitions.getValue("plan").getValue("properties").jsonObject.getValue("diff").jsonObject
+        val scope = diff.getValue("properties").jsonObject.getValue("scope").jsonObject
+
+        assertEquals(DiffScope.entries.map { it.id }.toSet(), scope.strings("enum"))
+    }
+
+    @Test
     fun rejectsPassingBaselineWithoutCountsOrTimings() {
         val plan =
             Json.parseToJsonElement(

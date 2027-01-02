@@ -134,6 +134,13 @@ class ReportSchemaTest {
     }
 
     @Test
+    fun listsEveryDiffScope() {
+        val scope = definitions.getValue("diff").getValue("properties").jsonObject.getValue("scope").jsonObject
+
+        assertEquals(DiffScope.entries.map { it.id }.toSet(), scope.strings("enum"))
+    }
+
+    @Test
     fun requiresEitherABaselineOrAManifestError() {
         val baseline = """"baseline": {"status": "PASSED", "log": "jvm/baseline.log"}"""
         val manifestError =
