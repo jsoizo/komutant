@@ -48,4 +48,5 @@ class LimitsTest {
     }
 }
 
+// Adds an owner without tests (LimitsTestKt), which test selection has to ignore
 private fun fitsThroughHelper(value: Int): Boolean = fits(value)
