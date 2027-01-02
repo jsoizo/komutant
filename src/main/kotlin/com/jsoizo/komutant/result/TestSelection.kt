@@ -68,8 +68,17 @@ internal fun SelectedTests.fallbackReason(run: TestExecution, id: Int, failFast:
                 id !in run.hits -> "selected tests did not reach the mutant"
                 run.cause is KillCause.TestTaskFailure -> "selected test task failed without a test failure"
                 !failFast && run.tests != expected -> "test inventory differs from the selection"
-                failFast && run.tests.any { (test, count) -> count > expected.getOrDefault(test, 0) } ->
-                    "test inventory differs from the selection"
+                failFast && !includesStoppedRun(run.tests) -> "test inventory differs from the selection"
                 else -> null
             }
     }
+
+/** Gradle records a JVM test that `failFast` stopped as skipped, and omits the tests that had not started. */
+private fun SelectedTests.includesStoppedRun(tests: Map<TestCase, Int>): Boolean = tests.all { (test, count) ->
+    val executed = test.copy(skipped = false)
+    if (test.skipped) {
+        count + tests.getOrDefault(executed, 0) <= expected.getOrDefault(test, 0) + expected.getOrDefault(executed, 0)
+    } else {
+        count <= expected.getOrDefault(test, 0)
+    }
+}
