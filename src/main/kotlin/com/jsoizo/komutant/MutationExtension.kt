@@ -7,16 +7,16 @@ import org.gradle.api.provider.SetProperty
 /** The `komutant` block of a build script. */
 public interface MutationExtension {
     /**
-     * Platforms for `testMutant` and `planMutant`. If empty, both tasks use every supported target runnable on the host.
-     * The Gradle property `komutant.targets` overrides this selection with exact target names.
+     * Platforms for `testMutant` and `planMutant`. If empty, both tasks use every supported target runnable on the
+     * host. The Gradle property `komutant.targets` overrides this selection with exact target names.
      */
     public val platforms: SetProperty<MutationPlatform>
 
     /**
-     * Names of the test tasks to run, by Kotlin target name. A Kotlin/JVM module has the target `jvm`.
-     * A target without an entry runs its default task, such as `test` in a Kotlin/JVM module and `<target>Test` for a
-     * multiplatform JVM target. `testMutant` and `planMutant` fail if this module does not declare a target listed here, or if the
-     * task of a selected target is missing, has the wrong type, or belongs to another target.
+     * Names of the test tasks to run, by Kotlin target name. A Kotlin/JVM module has the target `jvm`. A target without
+     * an entry runs its default task, such as `test` in a Kotlin/JVM module and `<target>Test` for a multiplatform JVM
+     * target. `testMutant` and `planMutant` fail if this module does not declare a target listed here, or if the task
+     * of a selected target is missing, has the wrong type, or belongs to another target.
      */
     public val testTasks: MapProperty<String, String>
 
@@ -33,9 +33,9 @@ public interface MutationExtension {
     public val excludedFiles: SetProperty<String>
 
     /**
-     * Tests that `testMutant` and `planMutant` do not run, for example because they are slow. Other test tasks still run them.
-     * Uses the patterns of Gradle's test filter, such as `com.example.SlowTest` or `*.SlowTest.readsLargeFile`.
-     * Kotlin/Native does not match a class name without its package or `*.`.
+     * Tests that `testMutant` and `planMutant` do not run, for example because they are slow. Other test tasks still
+     * run them. Uses the patterns of Gradle's test filter, such as `com.example.SlowTest` or
+     * `*.SlowTest.readsLargeFile`. Kotlin/Native does not match a class name without its package or `*.`.
      */
     public val excludedTests: SetProperty<String>
 
@@ -47,14 +47,14 @@ public interface MutationExtension {
 
     /**
      * Functions whose calls [MutationOperator.CALL_REMOVAL] does not skip, for example because they only write logs.
-     * Uses qualified names such as `com.example.Logger.debug`, where `*` matches any text. A name also matches the functions
-     * that override it. Other mutation operators still change the arguments of these calls.
+     * Uses qualified names such as `com.example.Logger.debug`, where `*` matches any text. A name also matches the
+     * functions that override it. Other mutation operators still change the arguments of these calls.
      */
     public val excludedCalls: SetProperty<String>
 
     /**
-     * Stops the run for a mutant at the first failed test. The report then lists only the tests that failed until the stop.
-     * The baseline always runs every test. Off by default. `-Pkomutant.failFast` overrides this value.
+     * Stops the run for a mutant at the first failed test. The report then lists only the tests that failed until the
+     * stop. The baseline always runs every test. Off by default. `-Pkomutant.failFast` overrides this value.
      */
     public val failFast: Property<Boolean>
 
@@ -64,12 +64,15 @@ public interface MutationExtension {
      */
     public val selectRelevantTests: Property<Boolean>
 
-    /** Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors` overrides this value. */
+    /**
+     * Fails `testMutant` after writing its reports if any mutant survives. On by default. `-Pkomutant.failOnSurvivors`
+     * overrides this value.
+     */
     public val failOnSurvivors: Property<Boolean>
 
     /**
-     * Time limit in seconds for each run without a mutation: the baseline at the start and the one at the end.
-     * The default is 900. `-Pkomutant.baselineTimeoutSeconds` overrides this value.
+     * Time limit in seconds for each run without a mutation: the baseline at the start and the one at the end. The
+     * default is 900. `-Pkomutant.baselineTimeoutSeconds` overrides this value.
      */
     public val baselineTimeoutSeconds: Property<Int>
 

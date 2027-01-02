@@ -6,6 +6,7 @@ import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetResult
 import com.jsoizo.komutant.result.failedTests
 import com.jsoizo.komutant.result.reasonText
+import java.io.File
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.TD
 import kotlinx.html.body
@@ -29,17 +30,22 @@ import kotlinx.html.thead
 import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.unsafe
-import java.io.File
 
 internal object HtmlReport {
     private val stylesheet by lazy {
         checkNotNull(javaClass.getResourceAsStream("report.css")).use { it.reader().readText() }
     }
 
-    private val mutationOrder = compareBy(
-        Mutation::file, Mutation::line, Mutation::column, Mutation::endLine, Mutation::endColumn,
-        { it.mutatorName.name }, Mutation::replacement,
-    )
+    private val mutationOrder =
+        compareBy(
+            Mutation::file,
+            Mutation::line,
+            Mutation::column,
+            Mutation::endLine,
+            Mutation::endColumn,
+            { it.mutatorName.name },
+            Mutation::replacement,
+        )
 
     fun render(
         projectDir: File,
@@ -74,9 +80,11 @@ internal object HtmlReport {
                     p {
                         +targets.entries.joinToString(" · ") { (name, target) -> target.headline(name) }
                     }
-                    filters.filterValues { it.isNotEmpty() }.forEach { (label, values) ->
-                        p { +"$label: ${values.joinToString(", ")}" }
-                    }
+                    filters
+                        .filterValues { it.isNotEmpty() }
+                        .forEach { (label, values) ->
+                            p { +"$label: ${values.joinToString(", ")}" }
+                        }
                     diffSummary?.let { p { +it } }
                     targets.flatMap { (name, target) -> target.warnings(name) }.forEach { p { +it } }
                     if (missingTargets.isEmpty()) {
@@ -96,7 +104,9 @@ internal object HtmlReport {
                                     tr {
                                         td {
                                             small { +"${mutation.file}:${mutation.line}:${mutation.column}" }
-                                            code { +(line?.trim { Character.isWhitespace(it) } ?: "Source unavailable") }
+                                            code {
+                                                +(line?.trim { Character.isWhitespace(it) } ?: "Source unavailable")
+                                            }
                                             small { +mutation.mutatorName.name }
                                             code { +"${mutation.original} → ${mutation.replacement}" }
                                         }
@@ -123,11 +133,12 @@ internal object HtmlReport {
     }
 
     private fun TD.result(target: TargetResult, outcome: MutantOutcome?) {
-        val (status, reason) = when {
-            outcome != null -> outcome.status.name to outcome.reasonText()
-            target is TargetOutcome.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
-            else -> "ABSENT" to null
-        }
+        val (status, reason) =
+            when {
+                outcome != null -> outcome.status.name to outcome.reasonText()
+                target is TargetOutcome.ManifestUnavailable -> MutantStatus.ERROR.name to target.summary
+                else -> "ABSENT" to null
+            }
         span(status) { +status }
         reason?.let { p { +it } }
         outcome?.failedTests().orEmpty().forEach { code { +it } }

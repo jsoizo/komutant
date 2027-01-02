@@ -25,22 +25,24 @@ buildscript {
 }
 
 abstract class CheckGradleIntegration : DefaultTask() {
-    @get:Inject
-    abstract val execOperations: ExecOperations
+    @get:Inject abstract val execOperations: ExecOperations
 
-    @get:Inject
-    abstract val fileOperations: FileSystemOperations
+    @get:Inject abstract val fileOperations: FileSystemOperations
 }
 
 fun mutatedFiles(buildOutput: File): List<File> {
     fun File.isMutated(): Boolean = "com/jsoizo/komutant/runtime" in readText(Charsets.ISO_8859_1)
-    fun File.hasMutatedEntry(): Boolean = ZipFile(this).use { archive ->
-        archive.entries().asSequence().any { entry ->
-            "com/jsoizo/komutant/runtime" in archive.getInputStream(entry).readBytes().toString(Charsets.ISO_8859_1)
+    fun File.hasMutatedEntry(): Boolean =
+        ZipFile(this).use { archive ->
+            archive.entries().asSequence().any { entry ->
+                "com/jsoizo/komutant/runtime" in archive.getInputStream(entry).readBytes().toString(Charsets.ISO_8859_1)
+            }
         }
-    }
-    return buildOutput.walk().onEnter { it != buildOutput.resolve("komutant") }
-        .filter { it.isFile && if (it.extension == "jar") it.hasMutatedEntry() else it.isMutated() }.toList()
+    return buildOutput
+        .walk()
+        .onEnter { it != buildOutput.resolve("komutant") }
+        .filter { it.isFile && if (it.extension == "jar") it.hasMutatedEntry() else it.isMutated() }
+        .toList()
 }
 
 fun withSentinel(fixture: File, work: File, verify: (Process) -> Unit) {
@@ -54,10 +56,11 @@ fun withSentinel(fixture: File, work: File, verify: (Process) -> Unit) {
 
         val ready = dir.resolve("started")
         val log = dir.resolve("sentinel.log")
-        val process = ProcessBuilder(java.path, fixture.resolve("Sentinel.java").path, ready.path)
-            .redirectErrorStream(true)
-            .redirectOutput(log)
-            .start()
+        val process =
+            ProcessBuilder(java.path, fixture.resolve("Sentinel.java").path, ready.path)
+                .redirectErrorStream(true)
+                .redirectOutput(log)
+                .start()
         try {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
             while (!ready.exists() && process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
@@ -87,9 +90,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
     doLast {
         val standardStatuses = listOf(KILLED, SURVIVED, NO_COVERAGE)
-        val probes = mapOf(
-            "cross-target" to standardStatuses,
-        )
+        val probes =
+            mapOf(
+                "cross-target" to standardStatuses,
+            )
         val requested = probe.orNull
         require(requested == null || requested == "test-tasks" || requested in probes) {
             "Set integration.probe to one of ${probes.keys + "test-tasks"}."
@@ -100,37 +104,39 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
         }
 
-        val scenarios = if (requested == null) {
-            mapOf(
-                "statuses" to standardStatuses,
-                // This scenario has duplicate originals and is checked separately below; only its statuses feed the exit-code checks.
-                "boolean-return" to listOf(KILLED, SURVIVED, NO_COVERAGE),
-                "fail-on-survivors-disabled" to standardStatuses,
-                "fail-on-survivors-overridden" to standardStatuses,
-                "junit4" to standardStatuses,
-                "failing-finalizer" to listOf(ERROR, ERROR, ERROR),
-                "reset-environment" to standardStatuses,
-                "failing-baseline" to listOf(ERROR, ERROR, ERROR),
-                "test-process-crash" to standardStatuses,
-                "post-test-failure" to listOf(ERROR, ERROR, NO_COVERAGE),
-                "kover" to standardStatuses,
-                "serialization" to standardStatuses + listOf(KILLED, KILLED),
-                "selected-tests-and-operators" to listOf(NO_COVERAGE, SURVIVED, NO_COVERAGE, KILLED),
-                "select-relevant-tests" to standardStatuses,
-                "excluded-operators" to emptyList(),
-                "file-patterns" to standardStatuses,
-                "fail-fast" to standardStatuses,
-                "fail-fast-overridden" to standardStatuses,
-                "timeout" to listOf(TIMEOUT, KILLED, NO_COVERAGE),
-                "endless-output" to listOf(TIMEOUT, SURVIVED, NO_COVERAGE),
-                "daemon-crash" to listOf(ERROR, SURVIVED, NO_COVERAGE),
-                "worker-settings" to standardStatuses,
-            )
-        } else if (requested == "test-tasks") {
-            emptyMap()
-        } else {
-            mapOf(requested to probes.getValue(requested))
-        }
+        val scenarios =
+            if (requested == null) {
+                mapOf(
+                    "statuses" to standardStatuses,
+                    // This scenario has duplicate originals and is checked separately below; only its statuses feed the
+                    // exit-code checks.
+                    "boolean-return" to listOf(KILLED, SURVIVED, NO_COVERAGE),
+                    "fail-on-survivors-disabled" to standardStatuses,
+                    "fail-on-survivors-overridden" to standardStatuses,
+                    "junit4" to standardStatuses,
+                    "failing-finalizer" to listOf(ERROR, ERROR, ERROR),
+                    "reset-environment" to standardStatuses,
+                    "failing-baseline" to listOf(ERROR, ERROR, ERROR),
+                    "test-process-crash" to standardStatuses,
+                    "post-test-failure" to listOf(ERROR, ERROR, NO_COVERAGE),
+                    "kover" to standardStatuses,
+                    "serialization" to standardStatuses + listOf(KILLED, KILLED),
+                    "selected-tests-and-operators" to listOf(NO_COVERAGE, SURVIVED, NO_COVERAGE, KILLED),
+                    "select-relevant-tests" to standardStatuses,
+                    "excluded-operators" to emptyList(),
+                    "file-patterns" to standardStatuses,
+                    "fail-fast" to standardStatuses,
+                    "fail-fast-overridden" to standardStatuses,
+                    "timeout" to listOf(TIMEOUT, KILLED, NO_COVERAGE),
+                    "endless-output" to listOf(TIMEOUT, SURVIVED, NO_COVERAGE),
+                    "daemon-crash" to listOf(ERROR, SURVIVED, NO_COVERAGE),
+                    "worker-settings" to standardStatuses,
+                )
+            } else if (requested == "test-tasks") {
+                emptyMap()
+            } else {
+                mapOf(requested to probes.getValue(requested))
+            }
         val output = fixture.resolve("shared/build/komutant")
         val reportFile = output.resolve("report.json")
         val htmlReport = output.resolve("report.html")
@@ -141,32 +147,41 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             options: List<String>,
             project: File = fixture,
             extraEnvironment: Map<String, String> = emptyMap(),
-        ): Int = log.outputStream().use { childOutput ->
-            execOperations.exec {
-                commandLine(
-                    executable, "-p", project, task, "--console=plain",
-                    "-Pintegration.projectValue=project value", "-Dintegration.systemValue=system value",
-                )
-                args(options)
-                if (offline) args("--offline")
-                kotlinVersion.orNull?.let { args("-Psample.kotlinVersion=$it") }
-                environment("MUTATION_FIXTURE_VALUE", "environment value")
-                environment(extraEnvironment)
-                standardOutput = childOutput
-                errorOutput = childOutput
-                isIgnoreExitValue = true
-            }.exitValue
-        }
+        ): Int =
+            log.outputStream().use { childOutput ->
+                execOperations
+                    .exec {
+                        commandLine(
+                            executable,
+                            "-p",
+                            project,
+                            task,
+                            "--console=plain",
+                            "-Pintegration.projectValue=project value",
+                            "-Dintegration.systemValue=system value",
+                        )
+                        args(options)
+                        if (offline) args("--offline")
+                        kotlinVersion.orNull?.let { args("-Psample.kotlinVersion=$it") }
+                        environment("MUTATION_FIXTURE_VALUE", "environment value")
+                        environment(extraEnvironment)
+                        standardOutput = childOutput
+                        errorOutput = childOutput
+                        isIgnoreExitValue = true
+                    }
+                    .exitValue
+            }
 
         fun verifyScenario(scenario: String, expectedStatuses: List<MutantStatus>) {
             Files.deleteIfExists(reportFile.toPath())
             Files.deleteIfExists(htmlReport.toPath())
-            val postTestRun = if (scenario == "post-test-failure") {
-                Files.deleteIfExists(output.resolve("post-test-baseline").toPath())
-                UUID.randomUUID().toString()
-            } else {
-                null
-            }
+            val postTestRun =
+                if (scenario == "post-test-failure") {
+                    Files.deleteIfExists(output.resolve("post-test-baseline").toPath())
+                    UUID.randomUUID().toString()
+                } else {
+                    null
+                }
             val log = fixture.resolve("build/$scenario.log")
             log.parentFile.mkdirs()
             fun requireOutcome(condition: Boolean, mismatch: () -> String) {
@@ -175,38 +190,54 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
 
-            val targetOption = if (scenario in setOf("statuses", "cross-target")) emptyList() else listOf("-Pkomutant.targets=jvm")
-            val options = targetOption + "-Pintegration.scenario=$scenario" +
-                when (scenario) {
-                    "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
-                    "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
-                    "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=true")
-                    "worker-settings" -> listOf(
-                        "--configuration-cache", "--info", "-Dorg.gradle.daemon=false", "-x", "shared:jvmTest",
-                        // Like gradle.properties, this sets a project property without -P
-                        "-Dorg.gradle.project.komutant.invocationDir=missing",
-                    )
-                    else -> emptyList()
-                } + listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
+            val targetOption =
+                if (scenario in setOf("statuses", "cross-target")) emptyList() else listOf("-Pkomutant.targets=jvm")
+            val options =
+                targetOption +
+                    "-Pintegration.scenario=$scenario" +
+                    when (scenario) {
+                        "timeout" -> listOf("-Pkomutant.timeoutSeconds=40")
+                        "fail-fast-overridden" -> listOf("-Pkomutant.failFast=false")
+                        "fail-on-survivors-overridden" -> listOf("-Pkomutant.failOnSurvivors=true")
+                        "worker-settings" ->
+                            listOf(
+                                "--configuration-cache",
+                                "--info",
+                                "-Dorg.gradle.daemon=false",
+                                "-x",
+                                "shared:jvmTest",
+                                // Like gradle.properties, this sets a project property without -P
+                                "-Dorg.gradle.project.komutant.invocationDir=missing",
+                            )
+                        else -> emptyList()
+                    } +
+                    listOfNotNull(postTestRun?.let { "-Pintegration.postTestRun=$it" })
             val exitCode = runFixture(":shared:testMutant", log, options)
             requireOutcome(reportFile.isFile && htmlReport.isFile) { "$scenario did not produce both reports." }
             val report = readReport(reportFile)
             requireOutcome(report.schemaVersion == 1 && report.complete && report.targets.keys == setOf("jvm")) {
                 "Unexpected report schema or targets in $reportFile."
             }
-            val excludedTests = if (scenario == "selected-tests-and-operators") listOf("integration.LimitsTest.checksBoundary") else null
+            val excludedTests =
+                if (scenario == "selected-tests-and-operators") listOf("integration.LimitsTest.checksBoundary")
+                else null
             requireOutcome(report.excludedTests == excludedTests) {
                 "$scenario expected the excluded tests $excludedTests, got ${report.excludedTests}."
             }
             val filePatterns = listOf(report.includedFiles, report.excludedFiles)
             val expectedPatterns =
-                if (scenario == "file-patterns") listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**")) else listOf(null, null)
-            requireOutcome(filePatterns == expectedPatterns) { "$scenario expected the file patterns $expectedPatterns, got $filePatterns." }
-            val includedOperators = when (scenario) {
-                "selected-tests-and-operators" -> listOf("boundary")
-                "boolean-return" -> listOf("boolean-return")
-                else -> null
+                if (scenario == "file-patterns")
+                    listOf(listOf("**/kotlin/**", "**/missing/**"), listOf("**/serialization/**"))
+                else listOf(null, null)
+            requireOutcome(filePatterns == expectedPatterns) {
+                "$scenario expected the file patterns $expectedPatterns, got $filePatterns."
             }
+            val includedOperators =
+                when (scenario) {
+                    "selected-tests-and-operators" -> listOf("boundary")
+                    "boolean-return" -> listOf("boolean-return")
+                    else -> null
+                }
             requireOutcome(report.includedOperators == includedOperators) {
                 "$scenario expected the included mutation operators $includedOperators, got ${report.includedOperators}."
             }
@@ -214,26 +245,34 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val baseline = jvm.baseline
             val mutants = jvm.mutants
             val expectedBaseline =
-                if (scenario in setOf("failing-baseline", "failing-finalizer")) BaselineStatus.ERROR else BaselineStatus.PASSED
+                if (scenario in setOf("failing-baseline", "failing-finalizer")) BaselineStatus.ERROR
+                else BaselineStatus.PASSED
             requireOutcome(baseline?.status == expectedBaseline) {
                 "$scenario expected baseline $expectedBaseline, got $baseline."
             }
             if (scenario == "failing-finalizer") {
                 requireOutcome(
-                    baseline != null && baseline.failedTests == null && "Fixture cleanup failed" in output.resolve(baseline.log).readText(),
+                    baseline != null &&
+                        baseline.failedTests == null &&
+                        "Fixture cleanup failed" in output.resolve(baseline.log).readText(),
                 ) {
                     "Expected a Gradle cleanup failure after passing tests, got $baseline."
                 }
             }
             val limits = "src/commonMain/kotlin/Limits.kt"
             val order = "src/serialization/kotlin/Order.kt"
-            val expressions = listOf(
-                "value < 10" to limits, "age < 12" to limits, "temperature < 15" to limits,
-                "quantity > 0" to order, "require(quantity > 0)" to order,
-            )
+            val expressions =
+                listOf(
+                    "value < 10" to limits,
+                    "age < 12" to limits,
+                    "temperature < 15" to limits,
+                    "quantity > 0" to order,
+                    "require(quantity > 0)" to order,
+                )
             val expected = if (scenario == "boolean-return") emptyMap() else expressions.zip(expectedStatuses).toMap()
             if (postTestRun != null) {
-                val expectedActionFailures = expected.filterValues { it == ERROR }.keys.map { (original, _) -> original }
+                val expectedActionFailures =
+                    expected.filterValues { it == ERROR }.keys.map { (original, _) -> original }
                 val actionFailures = mutants.filter { it.original in expectedActionFailures }
                 val logs = actionFailures.mapNotNull { it.log?.let(output::resolve) }.toSet()
                 val message = "Fixture post-test action failed ($postTestRun)"
@@ -246,26 +285,32 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 }
             }
             if (scenario == "boolean-return") {
-                val expectedBooleanReturns = mapOf(
-                    Triple("value < 10", limits, "true") to KILLED,
-                    Triple("value < 10", limits, "false") to SURVIVED,
-                    Triple("age < 12", limits, "true") to SURVIVED,
-                    Triple("age < 12", limits, "false") to KILLED,
-                    Triple("temperature < 15", limits, "true") to NO_COVERAGE,
-                    Triple("temperature < 15", limits, "false") to NO_COVERAGE,
-                )
+                val expectedBooleanReturns =
+                    mapOf(
+                        Triple("value < 10", limits, "true") to KILLED,
+                        Triple("value < 10", limits, "false") to SURVIVED,
+                        Triple("age < 12", limits, "true") to SURVIVED,
+                        Triple("age < 12", limits, "false") to KILLED,
+                        Triple("temperature < 15", limits, "true") to NO_COVERAGE,
+                        Triple("temperature < 15", limits, "false") to NO_COVERAGE,
+                    )
                 val actualBooleanReturns = mutants.associate {
                     Triple(it.original, it.file, it.replacement) to it.status
                 }
-                requireOutcome(mutants.size == expectedBooleanReturns.size && actualBooleanReturns == expectedBooleanReturns) {
+                requireOutcome(
+                    mutants.size == expectedBooleanReturns.size && actualBooleanReturns == expectedBooleanReturns,
+                ) {
                     "$scenario expected $expectedBooleanReturns, got $actualBooleanReturns. See $reportFile."
                 }
-                val failedTests = mapOf(
-                    "value < 10" to listOf("integration.LimitsTest.checksBoundary()[jvm]"),
-                    "age < 12" to listOf("integration.LimitsTest.coversChildAge()[jvm]"),
-                )
+                val failedTests =
+                    mapOf(
+                        "value < 10" to listOf("integration.LimitsTest.checksBoundary()[jvm]"),
+                        "age < 12" to listOf("integration.LimitsTest.coversChildAge()[jvm]"),
+                    )
                 val killed = mutants.filter { it.status == KILLED }
-                requireOutcome(killed.size == failedTests.size && killed.all { it.failedTests == failedTests[it.original] }) {
+                requireOutcome(
+                    killed.size == failedTests.size && killed.all { it.failedTests == failedTests[it.original] },
+                ) {
                     "$scenario expected killed mutants to fail $failedTests, got $killed."
                 }
             } else {
@@ -276,61 +321,88 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 if (scenario == "select-relevant-tests") {
                     val killed = mutants.single { it.status == KILLED }
                     val survived = mutants.single { it.status == SURVIVED }
-                    requireOutcome(killed.log.orEmpty().endsWith("-selected.log") && survived.log == "jvm/${survived.id}.log") {
+                    requireOutcome(
+                        killed.log.orEmpty().endsWith("-selected.log") && survived.log == "jvm/${survived.id}.log",
+                    ) {
                         "$scenario expected a selected kill and a full-suite confirmation of the surviving mutant, got $mutants."
                     }
                 }
                 val killed = mutants.singleOrNull { it.status == KILLED }
                 if (scenario == "failing-baseline" || killed != null) {
-                    val actualFailedTests = if (scenario == "failing-baseline") baseline?.failedTests else killed?.failedTests
+                    val actualFailedTests =
+                        if (scenario == "failing-baseline") baseline?.failedTests else killed?.failedTests
                     val detected = "integration.LimitsTest.checksBoundary()[jvm]"
                     val detectedAgain = "integration.LimitsTest.checksBoundaryAgain()[jvm]"
-                    val failedTests = when (scenario) {
-                        "test-process-crash" -> listOf(null)
-                        "timeout" -> listOf(listOf("integration.LimitsTest.coversChildAge()[jvm]"))
-                        "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
-                        "selected-tests-and-operators" -> listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
-                        "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
-                        "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
-                        else -> listOf(listOf(detected))
+                    val failedTests =
+                        when (scenario) {
+                            "test-process-crash" -> listOf(null)
+                            "timeout" -> listOf(listOf("integration.LimitsTest.coversChildAge()[jvm]"))
+                            "junit4" -> listOf(listOf("integration.LimitsTest.checksBoundary[jvm]"))
+                            "selected-tests-and-operators" ->
+                                listOf(listOf("integration.OrderTest.checksDecodedValues()[jvm]"))
+                            "fail-fast" -> listOf(listOf(detected), listOf(detectedAgain))
+                            "fail-fast-overridden" -> listOf(listOf(detected, detectedAgain))
+                            else -> listOf(listOf(detected))
+                        }
+                    requireOutcome(actualFailedTests in failedTests) {
+                        "$scenario expected $failedTests, got $actualFailedTests."
                     }
-                    requireOutcome(actualFailedTests in failedTests) { "$scenario expected $failedTests, got $actualFailedTests." }
                 }
             }
-            val expectedLog = when (scenario) {
-                "daemon-crash" -> listOf("Gradle build daemon disappeared unexpectedly")
-                "worker-settings" -> listOf("Daemon will be stopped at the end of the build", "Task ':shared:jvmTest' is not up-to-date")
-                else -> emptyList()
-            }
+            val expectedLog =
+                when (scenario) {
+                    "daemon-crash" -> listOf("Gradle build daemon disappeared unexpectedly")
+                    "worker-settings" ->
+                        listOf(
+                            "Daemon will be stopped at the end of the build",
+                            "Task ':shared:jvmTest' is not up-to-date",
+                        )
+                    else -> emptyList()
+                }
             if (expectedLog.isNotEmpty()) {
-                val workerLog = output.resolve(checkNotNull(mutants.single { it.original == expressions.first().first }.log)).readText()
-                requireOutcome(expectedLog.all { it in workerLog }) { "$scenario expected $expectedLog in the worker log, got:\n$workerLog" }
+                val workerLog =
+                    output
+                        .resolve(checkNotNull(mutants.single { it.original == expressions.first().first }.log))
+                        .readText()
+                requireOutcome(expectedLog.all { it in workerLog }) {
+                    "$scenario expected $expectedLog in the worker log, got:\n$workerLog"
+                }
             }
             if (scenario == "failing-finalizer") {
                 val console = log.readLines()
                 requireOutcome(
                     console.any { it.startsWith("Execution failed for task ':shared:cleanupFixture'") } &&
                         "Baseline log: ${output.resolve("jvm/baseline.log")}" in console,
-                ) { "$scenario expected the cause of the failure and the path of the baseline log." }
+                ) {
+                    "$scenario expected the cause of the failure and the path of the baseline log."
+                }
             }
             val leaked = mutatedFiles(output.parentFile)
             requireOutcome(leaked.isEmpty()) { "$scenario wrote mutated code to the normal build output: $leaked." }
-            val unmatchedIncludes = log.readLines().filter { it.startsWith("No source file matches these include patterns: ") }
-                .map { it.substringAfter(": ") }
-            requireOutcome(unmatchedIncludes == if (scenario == "file-patterns") listOf("**/missing/**") else emptyList<String>()) {
+            val unmatchedIncludes =
+                log.readLines()
+                    .filter { it.startsWith("No source file matches these include patterns: ") }
+                    .map { it.substringAfter(": ") }
+            requireOutcome(
+                unmatchedIncludes == if (scenario == "file-patterns") listOf("**/missing/**") else emptyList<String>(),
+            ) {
                 "$scenario logged unexpected unmatched includes: $unmatchedIncludes."
             }
-            val expectedFailure = when {
-                ERROR in expectedStatuses -> "Mutation testing failed."
-                SURVIVED in expectedStatuses && scenario != "fail-on-survivors-disabled" -> "Mutation testing found surviving mutants."
-                else -> null
-            }
+            val expectedFailure =
+                when {
+                    ERROR in expectedStatuses -> "Mutation testing failed."
+                    SURVIVED in expectedStatuses && scenario != "fail-on-survivors-disabled" ->
+                        "Mutation testing found surviving mutants."
+                    else -> null
+                }
             val expectedExit = if (expectedFailure == null) 0 else 1
             requireOutcome(exitCode == expectedExit && (expectedFailure == null || expectedFailure in log.readText())) {
                 "$scenario expected Gradle exit $expectedExit${expectedFailure?.let { " with $it" }.orEmpty()}, got $exitCode."
             }
             if (SURVIVED in expectedStatuses) {
-                requireOutcome(">SURVIVED<" in htmlReport.readText()) { "$scenario did not show the survivor in the HTML report." }
+                requireOutcome(">SURVIVED<" in htmlReport.readText()) {
+                    "$scenario did not show the survivor in the HTML report."
+                }
             }
         }
 
@@ -338,13 +410,20 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val jvmReportFile = fixture.resolve("server/build/komutant/report.json")
             Files.deleteIfExists(jvmReportFile.toPath())
             val log = fixture.resolve("build/kotlin-jvm.log")
-            val exitCode = runFixture(
-                ":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pkomutant.failOnSurvivors=false", "-x", "test"),
-            )
+            val exitCode =
+                runFixture(
+                    ":server:testMutant",
+                    log,
+                    listOf("-Pintegration.scenario=kotlin-jvm", "-Pkomutant.failOnSurvivors=false", "-x", "test"),
+                )
             check(exitCode == 0 && jvmReportFile.isFile) {
-                "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" + log.readLines().takeLast(30).joinToString("\n")
+                "kotlin-jvm expected Gradle exit 0 and a report, got exit $exitCode.\n" +
+                    log.readLines().takeLast(30).joinToString("\n")
             }
-            val actual = readReport(jvmReportFile).targets.mapValues { (_, result) -> result.mutants.map { it.original to it.status } }
+            val actual =
+                readReport(jvmReportFile).targets.mapValues { (_, result) ->
+                    result.mutants.map { it.original to it.status }
+                }
             val expected = mapOf("jvm" to listOf("bytes < 1000", "millis < 200", "days < 7").zip(standardStatuses))
             check(actual == expected) { "kotlin-jvm expected $expected, got $actual. See $jvmReportFile." }
         }
@@ -371,9 +450,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
             fun targetReport() = readReport(mutationOutput.resolve("report.json")).targets.getValue(target)
             fun targetPlan() = readPlan(mutationOutput.resolve("plan.json")).targets.getValue(target)
-            fun tasksIn(logPath: String) = mutationOutput.resolve(logPath).useLines { lines ->
-                lines.filter { it.startsWith("> Task ") }.map { it.removePrefix("> Task ").substringBefore(' ') }.toSet()
-            }
+            fun tasksIn(logPath: String) =
+                mutationOutput.resolve(logPath).useLines { lines ->
+                    lines
+                        .filter { it.startsWith("> Task ") }
+                        .map { it.removePrefix("> Task ").substringBefore(' ') }
+                        .toSet()
+                }
             val defaultTaskPath = ":$module:$defaultTask"
             val selectedTaskPath = ":$module:$selectedTask"
 
@@ -406,7 +489,11 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             }
             val preparation = tasksIn("$target/build.log")
             val expectedPreparationTasks = preparationTasks.map { ":$module:$it" }
-            check(preparation.containsAll(expectedPreparationTasks) && selectedTaskPath !in preparation && defaultTaskPath !in preparation) {
+            check(
+                preparation.containsAll(expectedPreparationTasks) &&
+                    selectedTaskPath !in preparation &&
+                    defaultTaskPath !in preparation,
+            ) {
                 "Expected $expectedPreparationTasks and no test execution in $target/build.log. Got $preparation."
             }
         }
@@ -415,23 +502,33 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val mutationOutput = fixture.resolve("server/build/komutant")
             fileOperations.delete { delete(mutationOutput) }
             val log = fixture.resolve("build/test-tasks-missing.log")
-            val exitCode = runFixture(
-                ":server:testMutant", log, listOf("-Pintegration.scenario=kotlin-jvm", "-Pintegration.serverTestTask=missing"),
-            )
+            val exitCode =
+                runFixture(
+                    ":server:testMutant",
+                    log,
+                    listOf("-Pintegration.scenario=kotlin-jvm", "-Pintegration.serverTestTask=missing"),
+                )
             check(
-                exitCode != 0 && "Task 'missing' was not found." in log.readText() &&
+                exitCode != 0 &&
+                    "Task 'missing' was not found." in log.readText() &&
                     listOf("jvm", "work").none { mutationOutput.resolve(it).exists() },
-            ) { "Expected a missing test task to fail before a worker build. See $log and $mutationOutput." }
+            ) {
+                "Expected a missing test task to fail before a worker build. See $log and $mutationOutput."
+            }
         }
 
         fun verifyCompileError() {
             val log = fixture.resolve("build/compile-error.log")
-            val exitCode = runFixture(
-                ":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=compile-error"),
-            )
+            val exitCode =
+                runFixture(
+                    ":shared:testMutant",
+                    log,
+                    listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=compile-error"),
+                )
             val console = log.readLines()
             check(
-                exitCode == 1 && reportFile.isFile &&
+                exitCode == 1 &&
+                    reportFile.isFile &&
                     console.any { it.startsWith("e: ") && "src/broken/kotlin/Broken.kt:1:" in it } &&
                     "Build log: ${output.resolve("jvm/build.log")}" in console,
             ) {
@@ -443,23 +540,39 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         fun verifyDependentModule() {
             val log = fixture.resolve("build/dependent-module.log")
             fileOperations.delete { delete(fixture.resolve("support/build")) }
-            val exitCode = runFixture(
-                ":shared:testMutant", log,
-                listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=dependent-module", "-Pkomutant.failOnSurvivors=false"),
-            )
+            val exitCode =
+                runFixture(
+                    ":shared:testMutant",
+                    log,
+                    listOf(
+                        "-Pkomutant.targets=jvm",
+                        "-Pintegration.scenario=dependent-module",
+                        "-Pkomutant.failOnSurvivors=false",
+                    ),
+                )
             val leaked = listOf("shared", "support").flatMap { mutatedFiles(fixture.resolve("$it/build")) }
             val killed = "jvm src/dependentModule/kotlin/Adults.kt:3:41 KILLED" in log.readLines()
             check(exitCode == 0 && killed && leaked.isEmpty()) {
                 "dependent-module expected Gradle exit 0, a killed mutant and no mutated code in the normal build output, " +
-                    "got exit $exitCode and mutated code in $leaked.\n" + log.readLines().takeLast(30).joinToString("\n")
+                    "got exit $exitCode and mutated code in $leaked.\n" +
+                    log.readLines().takeLast(30).joinToString("\n")
             }
         }
 
         fun verifyFixedOutput() {
             val log = fixture.resolve("build/fixed-output.log")
-            val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=fixed-output"))
+            val exitCode =
+                runFixture(
+                    ":shared:testMutant",
+                    log,
+                    listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=fixed-output"),
+                )
             val classes = fixture.resolve("shared/build/fixed-classes")
-            check(exitCode == 1 && ":shared:compileKotlinJvm would write mutated code to $classes" in log.readText() && !classes.exists()) {
+            check(
+                exitCode == 1 &&
+                    ":shared:compileKotlinJvm would write mutated code to $classes" in log.readText() &&
+                    !classes.exists(),
+            ) {
                 "fixed-output expected Gradle exit 1 before the mutated code is written, got exit $exitCode.\n" +
                     log.readLines().takeLast(30).joinToString("\n")
             }
@@ -467,10 +580,16 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         fun verifyConfigurationCacheReuse() {
             val log = fixture.resolve("build/configuration-cache.log")
-            fun configure(unrelatedValue: String): Int = runFixture(
-                ":shared:help", log,
-                listOf("--configuration-cache", "-Pintegration.scenario=statuses", "-Pintegration.unrelatedValue=$unrelatedValue"),
-            )
+            fun configure(unrelatedValue: String): Int =
+                runFixture(
+                    ":shared:help",
+                    log,
+                    listOf(
+                        "--configuration-cache",
+                        "-Pintegration.scenario=statuses",
+                        "-Pintegration.unrelatedValue=$unrelatedValue",
+                    ),
+                )
 
             val exitCodes = listOf(configure("first"), configure("second"))
             check(exitCodes == listOf(0, 0) && "Reusing configuration cache." in log.readLines()) {
@@ -481,8 +600,10 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         fun verifyPlan(successScenario: String) {
             val planFile = output.resolve("plan.json")
-            fun lastRun(): Map<String, String> = (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
-                .filter { it.isFile }.associate { it.relativeTo(output).path to it.readText() }
+            fun lastRun(): Map<String, String> =
+                (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
+                    .filter { it.isFile }
+                    .associate { it.relativeTo(output).path to it.readText() }
 
             val before = lastRun()
             check(before.keys.containsAll(listOf("report.json", "report.html", "jvm/build.log", "jvm/baseline.log"))) {
@@ -494,10 +615,15 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             Files.createSymbolicLink(planLogs.toPath(), output.toPath())
             try {
                 val log = fixture.resolve("build/plan-symbolic-link.log")
-                val exitCode = runFixture(
-                    ":shared:planMutant", log, listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=statuses"),
-                )
-                check(lastRun() == before) { "plan with a symbolic link changed the last report or its logs. See $output." }
+                val exitCode =
+                    runFixture(
+                        ":shared:planMutant",
+                        log,
+                        listOf("-Pkomutant.targets=jvm", "-Pintegration.scenario=statuses"),
+                    )
+                check(lastRun() == before) {
+                    "plan with a symbolic link changed the last report or its logs. See $output."
+                }
                 check(exitCode == 1 && "Cannot write plan logs through a symbolic link" in log.readText()) {
                     "Expected plan to refuse a symbolic link with Gradle exit 1, got exit $exitCode. See $log."
                 }
@@ -507,17 +633,20 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
             Files.deleteIfExists(planFile.toPath())
             Files.createSymbolicLink(planFile.toPath(), reportFile.toPath())
-            for ((scenario, expectedExit, expectedLines) in listOf(
-                Triple(
-                    successScenario, 0,
-                    listOf(
-                        "jvm: 2 mutants to run, 1 not reached by the baseline", "  2 (100%)  src/commonMain/kotlin/Limits.kt",
-                        "jvm: slowest tests in the baseline",
+            for ((scenario, expectedExit, expectedLines) in
+                listOf(
+                    Triple(
+                        successScenario,
+                        0,
+                        listOf(
+                            "jvm: 2 mutants to run, 1 not reached by the baseline",
+                            "  2 (100%)  src/commonMain/kotlin/Limits.kt",
+                            "jvm: slowest tests in the baseline",
+                        ),
                     ),
-                ),
-                Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
-                Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
-            )) {
+                    Triple("failing-baseline", 1, listOf("Baseline log: ${output.resolve("plan/jvm/baseline.log")}")),
+                    Triple("compile-error", 1, listOf("Build log: ${output.resolve("plan/jvm/build.log")}")),
+                )) {
                 val log = fixture.resolve("build/plan-$scenario.log")
                 val exitCode = runFixture(":shared:planMutant", log, listOf("-Pintegration.scenario=$scenario"))
                 val console = log.readLines()
@@ -525,30 +654,51 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                     "plan expected Gradle exit $expectedExit and $expectedLines for $scenario, got exit $exitCode.\n" +
                         console.takeLast(30).joinToString("\n")
                 }
-                check(planFile.isFile && !Files.isSymbolicLink(planFile.toPath())) { "Expected a standalone $planFile for $scenario." }
+                check(planFile.isFile && !Files.isSymbolicLink(planFile.toPath())) {
+                    "Expected a standalone $planFile for $scenario."
+                }
                 val plan = readPlan(planFile)
-                check(plan.schemaVersion == 1 && plan.complete && plan.requestedTargets == listOf("jvm") && plan.targets.keys == setOf("jvm")) {
+                check(
+                    plan.schemaVersion == 1 &&
+                        plan.complete &&
+                        plan.requestedTargets == listOf("jvm") &&
+                        plan.targets.keys == setOf("jvm"),
+                ) {
                     "Unexpected plan metadata for $scenario. See $planFile."
                 }
                 val jvm = plan.targets.getValue("jvm")
                 if (scenario == successScenario) {
                     val slowTest = Regex(""" +\d+\.\d{3}s  integration\.LimitsTest\.checksBoundary""")
-                    check(console.any(slowTest::matches)) { "Expected plan to show the time of LimitsTest.checksBoundary. See $log." }
-                    val hasBoundaryTime = jvm.testTimes.orEmpty()
-                        .any { it.test == "integration.LimitsTest.checksBoundary" && it.milliseconds >= 0 }
-                    check(jvm.baseline?.status == BaselineStatus.PASSED && jvm.mutantsByFile == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
-                        jvm.noCoverageCount == 1 && hasBoundaryTime) {
+                    check(console.any(slowTest::matches)) {
+                        "Expected plan to show the time of LimitsTest.checksBoundary. See $log."
+                    }
+                    val hasBoundaryTime =
+                        jvm.testTimes.orEmpty().any {
+                            it.test == "integration.LimitsTest.checksBoundary" && it.milliseconds >= 0
+                        }
+                    check(
+                        jvm.baseline?.status == BaselineStatus.PASSED &&
+                            jvm.mutantsByFile == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
+                            jvm.noCoverageCount == 1 &&
+                            hasBoundaryTime,
+                    ) {
                         "Expected counts and baseline test timings for $scenario. See $planFile."
                     }
                 } else {
                     val failureLog = if (scenario == "compile-error") jvm.manifestError?.log else jvm.baseline?.log
                     val expectedLog = if (scenario == "compile-error") "plan/jvm/build.log" else "plan/jvm/baseline.log"
-                    check(failureLog == expectedLog && output.resolve(expectedLog).isFile &&
-                        jvm.mutantsByFile == null && jvm.testTimes == null) {
+                    check(
+                        failureLog == expectedLog &&
+                            output.resolve(expectedLog).isFile &&
+                            jvm.mutantsByFile == null &&
+                            jvm.testTimes == null,
+                    ) {
                         "Expected failure details for $scenario. See $planFile."
                     }
                 }
-                check(!planLogs.resolve("macosArm64").exists()) { "plan created logs for the unselected macosArm64 target. See $planLogs." }
+                check(!planLogs.resolve("macosArm64").exists()) {
+                    "plan created logs for the unselected macosArm64 target. See $planLogs."
+                }
                 check(lastRun() == before) { "plan changed the last report or its logs for $scenario. See $output." }
             }
         }
@@ -566,9 +716,13 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             Files.createSymbolicLink(diffFixture.resolve("gradle").toPath(), versionCatalogs.toPath())
 
             fun git(vararg arguments: String): String {
-                val settings = listOf(
-                    "user.name=Fixture", "user.email=fixture@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null",
-                )
+                val settings =
+                    listOf(
+                        "user.name=Fixture",
+                        "user.email=fixture@example.com",
+                        "commit.gpgsign=false",
+                        "core.hooksPath=/dev/null",
+                    )
                 val result = ByteArrayOutputStream()
                 execOperations.exec {
                     workingDir = project
@@ -587,33 +741,51 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val mergeBase = git("rev-parse", "HEAD")
 
             val diffOutput = project.resolve("shared/build/komutant")
-            val diffOptions = listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization")
+            val diffOptions =
+                listOf("-Pkomutant.targets=jvm", "-Pkomutant.diffBase=base", "-Pintegration.scenario=serialization")
             val expectedDiff = Diff(base = "base", mergeBase = mergeBase)
             fun verifyDiff(case: String, summary: String, expectedStatuses: Map<Pair<String, String>, MutantStatus>?) {
                 val log = fixture.resolve("build/diff-$case.log")
-                val exitCode = runFixture(
-                    ":shared:testMutant", log, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
-                )
+                val exitCode =
+                    runFixture(
+                        ":shared:testMutant",
+                        log,
+                        diffOptions,
+                        project,
+                        mapOf("GIT_DIR" to project.resolve(".git").path),
+                    )
                 fun requireOutcome(condition: Boolean, mismatch: () -> String) {
                     check(condition) { "diff-$case: ${mismatch()}\n" + log.readLines().takeLast(30).joinToString("\n") }
                 }
                 val diffReport = diffOutput.resolve("report.json")
-                requireOutcome(exitCode == 0 && diffReport.isFile) { "Expected Gradle exit 0 and a report, got exit $exitCode." }
+                requireOutcome(exitCode == 0 && diffReport.isFile) {
+                    "Expected Gradle exit 0 and a report, got exit $exitCode."
+                }
                 val report = readReport(diffReport)
                 requireOutcome(report.diff == expectedDiff) { "Expected the diff $expectedDiff, got ${report.diff}." }
-                requireOutcome(log.readLines().any { it.startsWith(summary) }) { "Expected a log line that starts with: $summary" }
-                val actual = report.targets.mapValues { (_, target) ->
-                    target.baseline?.status to target.mutants.associate { (it.original to it.file) to it.status }
+                requireOutcome(log.readLines().any { it.startsWith(summary) }) {
+                    "Expected a log line that starts with: $summary"
                 }
-                val expected = if (expectedStatuses == null) emptyMap() else mapOf("jvm" to (BaselineStatus.PASSED to expectedStatuses))
+                val actual =
+                    report.targets.mapValues { (_, target) ->
+                        target.baseline?.status to target.mutants.associate { (it.original to it.file) to it.status }
+                    }
+                val expected =
+                    if (expectedStatuses == null) emptyMap()
+                    else mapOf("jvm" to (BaselineStatus.PASSED to expectedStatuses))
                 requireOutcome(actual == expected) { "Expected $expected, got $actual. See $diffReport." }
             }
 
             verifyDiff("no-change", "No mutants were selected because no Kotlin source file", expectedStatuses = null)
             val planLog = fixture.resolve("build/diff-plan-no-change.log")
-            val planExit = runFixture(
-                ":shared:planMutant", planLog, diffOptions, project, mapOf("GIT_DIR" to project.resolve(".git").path),
-            )
+            val planExit =
+                runFixture(
+                    ":shared:planMutant",
+                    planLog,
+                    diffOptions,
+                    project,
+                    mapOf("GIT_DIR" to project.resolve(".git").path),
+                )
             val planFile = diffOutput.resolve("plan.json")
             check(planExit == 0 && planFile.isFile) { "Expected a plan for an unchanged diff. See $planLog." }
             val plan = readPlan(planFile)
@@ -627,7 +799,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
             val order = "src/serialization/kotlin/Order.kt"
             project.resolve("shared/$order").appendText("// Changed\n")
             verifyDiff(
-                "changed-source", "Selected only the mutants in Kotlin source files",
+                "changed-source",
+                "Selected only the mutants in Kotlin source files",
                 mapOf(("quantity > 0" to order) to KILLED, ("require(quantity > 0)" to order) to KILLED),
             )
             git("checkout", "-q", ".")
@@ -638,13 +811,25 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
 
         if (requested == null || requested == "test-tasks") {
             verifyTestTaskSelection(
-                "server", "jvm", "test", "integrationTest", listOf("-Pintegration.scenario=kotlin-jvm"),
-                "-Pintegration.serverTestTask=integrationTest", "days < 7", "checksDaysBoundary",
+                "server",
+                "jvm",
+                "test",
+                "integrationTest",
+                listOf("-Pintegration.scenario=kotlin-jvm"),
+                "-Pintegration.serverTestTask=integrationTest",
+                "days < 7",
+                "checksDaysBoundary",
                 listOf("compileIntegrationTestKotlin", "generateIntegrationResource"),
             )
             verifyTestTaskSelection(
-                "shared", "desktop", "desktopTest", "desktopIntegrationTest", listOf("-Pintegration.scenario=named-test-task"),
-                "-Pintegration.desktopTestTask=desktopIntegrationTest", "temperature < 15", "checksCoolBoundary",
+                "shared",
+                "desktop",
+                "desktopTest",
+                "desktopIntegrationTest",
+                listOf("-Pintegration.scenario=named-test-task"),
+                "-Pintegration.desktopTestTask=desktopIntegrationTest",
+                "temperature < 15",
+                "checksCoolBoundary",
                 listOf("compileIntegrationTestKotlinDesktop"),
             )
             verifyMissingTestTask()
@@ -683,16 +868,24 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         verifyDiffBase()
         logger.lifecycle("Passed Gradle integration case diff-base.")
 
-        for ((option, expectSkippedPlatform) in listOf(
-            "-Pkomutant.targets=jvm" to false,
-            "-Pintegration.platforms=JVM,MACOS_ARM64" to true,
-        )) {
+        for ((option, expectSkippedPlatform) in
+            listOf(
+                "-Pkomutant.targets=jvm" to false,
+                "-Pintegration.platforms=JVM,MACOS_ARM64" to true,
+            )) {
             val platformLog = fixture.resolve("build/platform-options-$expectSkippedPlatform.log")
-            val exitCode = runFixture(":shared:planMutant", platformLog, listOf("-Pintegration.scenario=platform-options", option))
+            val exitCode =
+                runFixture(":shared:planMutant", platformLog, listOf("-Pintegration.scenario=platform-options", option))
             val console = platformLog.readLines()
             val warnings = console.filter { it.startsWith("Skipping mutation platforms") }
-            val expected = if (expectSkippedPlatform) listOf("Skipping mutation platforms with no runnable target: [MACOS_ARM64]") else emptyList()
-            check(exitCode == 0 && "jvm: 2 mutants to run, 1 not reached by the baseline" in console && warnings == expected) {
+            val expected =
+                if (expectSkippedPlatform) listOf("Skipping mutation platforms with no runnable target: [MACOS_ARM64]")
+                else emptyList()
+            check(
+                exitCode == 0 &&
+                    "jvm: 2 mutants to run, 1 not reached by the baseline" in console &&
+                    warnings == expected,
+            ) {
                 "$option expected a successful JVM plan and warnings $expected. See $platformLog.\n" +
                     console.takeLast(30).joinToString("\n")
             }
@@ -700,7 +893,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         logger.lifecycle("Passed Gradle integration case platform-options.")
 
         val log = fixture.resolve("build/invalid-option.log")
-        val exitCode = runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=js", "-Pintegration.scenario=statuses"))
+        val exitCode =
+            runFixture(":shared:testMutant", log, listOf("-Pkomutant.targets=js", "-Pintegration.scenario=statuses"))
         check(exitCode == 1 && "Invalid value for -Pkomutant.targets: js" in log.readText() && !reportFile.exists()) {
             "Expected an invalid option to fail and to remove the earlier report. See $log."
         }

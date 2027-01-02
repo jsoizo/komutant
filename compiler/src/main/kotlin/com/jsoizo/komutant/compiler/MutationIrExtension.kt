@@ -29,57 +29,79 @@ internal class MutationIrExtension(
 ) : IrGenerationExtension {
     private val sourceRoot = sourceRoot.canonicalFile.toPath()
     private val buildRoot = buildRoot.canonicalFile.toPath()
-    private val excludedCalls = excludedCalls.map { pattern -> pattern.split('*').joinToString(".*", transform = Regex::escape).toRegex() }
+    private val excludedCalls = excludedCalls.map { pattern ->
+        pattern.split('*').joinToString(".*", transform = Regex::escape).toRegex()
+    }
 
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
         val builtIns = pluginContext.irBuiltIns
         val select by lazy {
             val name = FqName("com.jsoizo.komutant.runtime.select")
-            moduleFragment.files.asSequence()
+            moduleFragment.files
+                .asSequence()
                 .flatMap { it.declarations }
                 .filterIsInstance<IrSimpleFunction>()
                 .singleOrNull { function ->
-                    function.fqNameWhenAvailable == name && function.returnType == builtIns.booleanType &&
+                    function.fqNameWhenAvailable == name &&
+                        function.returnType == builtIns.booleanType &&
                         function.parameters.singleOrNull()?.type == builtIns.intType
-                }?.symbol ?: error("Komutant requires a top-level com.jsoizo.komutant.runtime.select(Int): Boolean")
+                }
+                ?.symbol ?: error("Komutant requires a top-level com.jsoizo.komutant.runtime.select(Int): Boolean")
         }
 
         val skippedSources = sortedSetOf<String>()
-        val files = moduleFragment.files.mapNotNull { file ->
-            val source = File(file.fileEntry.name).canonicalFile
-            val path = source.toPath()
-            when {
-                path.startsWith(buildRoot) || !source.isFile -> null
-                !path.startsWith(sourceRoot) -> {
-                    skippedSources += sourceRoot.relativize(path).toFile().invariantSeparatorsPath
-                    null
+        val files =
+            moduleFragment.files
+                .mapNotNull { file ->
+                    val source = File(file.fileEntry.name).canonicalFile
+                    val path = source.toPath()
+                    when {
+                        path.startsWith(buildRoot) || !source.isFile -> null
+                        !path.startsWith(sourceRoot) -> {
+                            skippedSources += sourceRoot.relativize(path).toFile().invariantSeparatorsPath
+                            null
+                        }
+                        else -> sourceRoot.relativize(path).toFile().invariantSeparatorsPath to file
+                    }
                 }
-                else -> sourceRoot.relativize(path).toFile().invariantSeparatorsPath to file
-            }
-        }.sortedBy { (path, _) -> path }
+                .sortedBy { (path, _) -> path }
 
-        val foundByFile = files.filter { (path, _) -> sourceFilter.selects(path) }.map { (path, file) ->
-            val candidates = file.mutationCandidateExpressions()
-            val context = MutationContext(
-                SourceText(file.normalizedSource()),
-                builtIns,
-                candidates.parents,
-                // The replacement of the deprecated function does not exist in Kotlin 2.3.10
-                @Suppress("DEPRECATION")
-                pluginContext::referenceFunctions,
-                skipsRequiredCode,
-                excludedCalls,
-            )
-            val found = context.findMutants(candidates.expressions, operators)
-            val skipped = found.undecided.mapNotNull { it.describeSkipped(path, file.fileEntry) }
-            FoundInFile(file, found.mutants.map { DescribedRewrite(context.describe(it, path, file.fileEntry), it.rewrite) }, skipped)
-        }
-        val ids = foundByFile.flatMap { it.rewrites }.map { it.mutation }.distinct()
-            .withIndex().associate { (index, mutation) -> mutation to index + 1 }
-        foundByFile.filter { it.rewrites.isNotEmpty() }.forEach { found ->
-            val rewrites = found.rewrites.map { IdentifiedRewrite(ids.getValue(it.mutation), it.rewrite) }
-            embedMutants(found.file, rewrites, select, pluginContext)
-        }
+        val foundByFile =
+            files
+                .filter { (path, _) -> sourceFilter.selects(path) }
+                .map { (path, file) ->
+                    val candidates = file.mutationCandidateExpressions()
+                    val context =
+                        MutationContext(
+                            SourceText(file.normalizedSource()),
+                            builtIns,
+                            candidates.parents,
+                            // The replacement of the deprecated function does not exist in Kotlin 2.3.10
+                            @Suppress("DEPRECATION") pluginContext::referenceFunctions,
+                            skipsRequiredCode,
+                            excludedCalls,
+                        )
+                    val found = context.findMutants(candidates.expressions, operators)
+                    val skipped = found.undecided.mapNotNull { it.describeSkipped(path, file.fileEntry) }
+                    FoundInFile(
+                        file,
+                        found.mutants.map { DescribedRewrite(context.describe(it, path, file.fileEntry), it.rewrite) },
+                        skipped,
+                    )
+                }
+        val ids =
+            foundByFile
+                .flatMap { it.rewrites }
+                .map { it.mutation }
+                .distinct()
+                .withIndex()
+                .associate { (index, mutation) -> mutation to index + 1 }
+        foundByFile
+            .filter { it.rewrites.isNotEmpty() }
+            .forEach { found ->
+                val rewrites = found.rewrites.map { IdentifiedRewrite(ids.getValue(it.mutation), it.rewrite) }
+                embedMutants(found.file, rewrites, select, pluginContext)
+            }
 
         manifest.parentFile.mkdirs()
         val mutations = ids.map { (mutation, id) -> ManifestEntry(id, mutation) }
@@ -103,8 +125,14 @@ private fun MutationContext.describe(mutant: Mutant, path: String, entry: IrFile
     val start = entry.getLineAndColumnNumbers(range.start)
     val end = entry.getLineAndColumnNumbers(range.end)
     return Mutation(
-        path, start.line + 1, start.column + 1, end.line + 1, end.column + 1,
-        mutant.mutatorName, source.textOf(range), mutant.replacement,
+        path,
+        start.line + 1,
+        start.column + 1,
+        end.line + 1,
+        end.column + 1,
+        mutant.mutatorName,
+        source.textOf(range),
+        mutant.replacement,
     )
 }
 

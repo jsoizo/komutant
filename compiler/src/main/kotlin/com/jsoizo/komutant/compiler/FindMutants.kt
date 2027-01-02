@@ -21,7 +21,9 @@ internal class FoundMutant(val mutant: Mutant, val operatorIndex: Int)
 /** The [mutants] are in the order of their IDs in the manifest. */
 internal class FoundMutants(mutants: List<FoundMutant>, val undecided: List<IrExpression>) {
     val mutants: List<Mutant> =
-        mutants.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { it.operatorIndex })).map { it.mutant }
+        mutants.sortedWith(compareBy({ it.mutant.range.start }, { it.mutant.range.end }, { it.operatorIndex })).map {
+            it.mutant
+        }
 }
 
 internal class MutationCandidateExpressions(val expressions: List<IrExpression>, val parents: Map<IrElement, IrElement>)
@@ -46,38 +48,41 @@ internal fun MutationContext.findMutants(
 internal fun IrFile.mutationCandidateExpressions(): MutationCandidateExpressions {
     val expressions = mutableListOf<IrExpression>()
     val parents = mutableMapOf<IrElement, IrElement>()
-    acceptChildrenVoid(object : IrVisitorVoid() {
-        private var parent: IrElement = this@mutationCandidateExpressions
+    acceptChildrenVoid(
+        object : IrVisitorVoid() {
+            private var parent: IrElement = this@mutationCandidateExpressions
 
-        override fun visitElement(element: IrElement) {
-            val outer = parent
-            parents[element] = outer
-            parent = element
-            element.acceptChildrenVoid(this)
-            parent = outer
-        }
+            override fun visitElement(element: IrElement) {
+                val outer = parent
+                parents[element] = outer
+                parent = element
+                element.acceptChildrenVoid(this)
+                parent = outer
+            }
 
-        override fun visitExpression(expression: IrExpression) {
-            expressions += expression
-            super.visitExpression(expression)
-        }
+            override fun visitExpression(expression: IrExpression) {
+                expressions += expression
+                super.visitExpression(expression)
+            }
 
-        override fun visitFunction(declaration: IrFunction) {
-            if (declaration.isWritten() && parent !is IrRichCallableReference<*>) super.visitFunction(declaration)
-        }
+            override fun visitFunction(declaration: IrFunction) {
+                if (declaration.isWritten() && parent !is IrRichCallableReference<*>) super.visitFunction(declaration)
+            }
 
-        override fun visitClass(declaration: IrClass) {
-            if (declaration.isWritten()) super.visitClass(declaration)
-        }
+            override fun visitClass(declaration: IrClass) {
+                if (declaration.isWritten()) super.visitClass(declaration)
+            }
 
-        override fun visitProperty(declaration: IrProperty) {
-            if (!declaration.isConst) super.visitProperty(declaration)
-        }
+            override fun visitProperty(declaration: IrProperty) {
+                if (!declaration.isConst) super.visitProperty(declaration)
+            }
 
-        override fun visitValueParameter(declaration: IrValueParameter) {
-            if (!declaration.hasExpectDefault() && !declaration.isAnnotationParameter()) super.visitValueParameter(declaration)
-        }
-    })
+            override fun visitValueParameter(declaration: IrValueParameter) {
+                if (!declaration.hasExpectDefault() && !declaration.isAnnotationParameter())
+                    super.visitValueParameter(declaration)
+            }
+        },
+    )
     return MutationCandidateExpressions(expressions, parents)
 }
 
@@ -90,7 +95,10 @@ private fun IrDeclaration.isWritten(): Boolean =
 private fun IrValueParameter.isAnnotationParameter(): Boolean =
     ((parent as? IrConstructor)?.parent as? IrClass)?.kind == ClassKind.ANNOTATION_CLASS
 
-/** The compiler copies the default arguments of an `expect` function to its `actual` function, where the source has none. */
+/**
+ * The compiler copies the default arguments of an `expect` function to its `actual` function, where the source has
+ * none.
+ */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrValueParameter.hasExpectDefault(): Boolean {
     val function = parent as? IrFunction ?: return false

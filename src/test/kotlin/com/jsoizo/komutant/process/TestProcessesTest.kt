@@ -1,16 +1,15 @@
 package com.jsoizo.komutant.process
 
-import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 class TestProcessesTest {
-    @TempDir
-    lateinit var directory: Path
+    @TempDir lateinit var directory: Path
 
     @Test
     fun stopsTheTestProcessesOfTheGivenRunAndTheirChildren() {
@@ -29,10 +28,11 @@ class TestProcessesTest {
 
     @Test
     fun createsNoWindowsJobForABuildWithoutTests() {
-        val windowsJob = TestProcessCleanup.WINDOWS_JOB.track(hits = null) { windowsJob, stopTests ->
-            stopTests()
-            windowsJob
-        }
+        val windowsJob =
+            TestProcessCleanup.WINDOWS_JOB.track(hits = null) { windowsJob, stopTests ->
+                stopTests()
+                windowsJob
+            }
 
         assertNull(windowsJob)
     }
@@ -41,8 +41,9 @@ class TestProcessesTest {
         val java = ProcessHandle.current().info().command().orElseThrow()
         val probe = WindowsTestJobTest.Probe::class.java
         val classpath = File(probe.protectionDomain.codeSource.location.toURI()).path
-        val builder = ProcessBuilder(java, "-D$HITS_ENV=$hits", "-cp", classpath, probe.name, "spawnAndHold", marker.toString())
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
+        val builder =
+            ProcessBuilder(java, "-D$HITS_ENV=$hits", "-cp", classpath, probe.name, "spawnAndHold", marker.toString())
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
         builder.environment()[HITS_ENV] = hits.toString()
         val process = builder.start()
         val child = process.inputStream.bufferedReader().readLine().toLong()

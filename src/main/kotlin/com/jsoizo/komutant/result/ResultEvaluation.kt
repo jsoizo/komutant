@@ -11,29 +11,30 @@ internal fun evaluateCompletedTestRun(
     return when {
         exitCode == 1 && failedTests.isNotEmpty() ->
             TestExecution.Failed(log, hits, tests, KillCause.TestFailures(failedTests.first(), failedTests.drop(1)))
-        exitCode == 1 && testRunFailed ->
-            TestExecution.Failed(log, hits, tests, KillCause.TestTaskFailure)
+        exitCode == 1 && testRunFailed -> TestExecution.Failed(log, hits, tests, KillCause.TestTaskFailure)
         exitCode != 0 || failedTests.isNotEmpty() ->
             TestExecution.Error(log, Reason.GradleFailed(exitCode, failedTests.size), hits)
-        tests.keys.all { it.skipped } ->
-            TestExecution.Error(log, Reason.NoExecutedTests, hits)
+        tests.keys.all { it.skipped } -> TestExecution.Error(log, Reason.NoExecutedTests, hits)
         else -> TestExecution.Passed(log, hits, tests)
     }
 }
 
-internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutantListUnchanged: Boolean): BaselineResult = when (run) {
-    is TestExecution.Passed -> when {
-        !mutantListUnchanged -> BaselineResult.Error(Reason.MutantListChangedDuringBaseline, run.log)
-        !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
-        else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes, run.testClassesByHit)
+internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutantListUnchanged: Boolean): BaselineResult =
+    when (run) {
+        is TestExecution.Passed ->
+            when {
+                !mutantListUnchanged -> BaselineResult.Error(Reason.MutantListChangedDuringBaseline, run.log)
+                !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
+                else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes, run.testClassesByHit)
+            }
+        is TestExecution.Failed ->
+            when (run.cause) {
+                is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause), run.log)
+                KillCause.TestTaskFailure -> BaselineResult.Error(Reason.TestTaskFailed, run.log)
+            }
+        is TestExecution.Error -> BaselineResult.Error(run.reason, run.log)
+        is TestExecution.Timeout -> BaselineResult.Timeout(run.log, run.timeoutSeconds)
     }
-    is TestExecution.Failed -> when (run.cause) {
-        is KillCause.TestFailures -> BaselineResult.Error(Reason.BaselineTestsFailed(run.cause), run.log)
-        KillCause.TestTaskFailure -> BaselineResult.Error(Reason.TestTaskFailed, run.log)
-    }
-    is TestExecution.Error -> BaselineResult.Error(run.reason, run.log)
-    is TestExecution.Timeout -> BaselineResult.Timeout(run.log, run.timeoutSeconds)
-}
 
 internal fun evaluateMutant(
     run: TestExecution,
@@ -43,21 +44,25 @@ internal fun evaluateMutant(
     failFast: Boolean,
     expectedTests: Map<TestCase, Int> = baseline.tests,
 ): MutantOutcome {
-    val unexpectedHits = run.hits?.takeIf { hits ->
-        hits.any { it != activeId } || (run is TestExecution.Recorded && hits.isEmpty())
-    }
+    val unexpectedHits =
+        run.hits?.takeIf { hits ->
+            hits.any { it != activeId } || (run is TestExecution.Recorded && hits.isEmpty())
+        }
     fun inventoryChanged(tests: Map<TestCase, Int>) = unexpectedHits == null && tests != expectedTests
 
-    val outcome = when (run) {
-        is TestExecution.Error -> MutantOutcome.Error(run.reason, log = run.log)
-        is TestExecution.Passed -> MutantOutcome.Survived(run.log, inventoryChanged(run.tests))
-        is TestExecution.Failed -> MutantOutcome.Killed(run.log, run.cause, !failFast && inventoryChanged(run.tests))
-        is TestExecution.Timeout -> MutantOutcome.Timeout(run.log, run.timeoutSeconds)
-    }
-    val invalidations = listOfNotNull(
-        unexpectedHits?.let { Reason.UnexpectedHits(activeId, it) },
-        Reason.MutantListChangedAfterBaseline.takeUnless { mutantListUnchanged },
-    )
+    val outcome =
+        when (run) {
+            is TestExecution.Error -> MutantOutcome.Error(run.reason, log = run.log)
+            is TestExecution.Passed -> MutantOutcome.Survived(run.log, inventoryChanged(run.tests))
+            is TestExecution.Failed ->
+                MutantOutcome.Killed(run.log, run.cause, !failFast && inventoryChanged(run.tests))
+            is TestExecution.Timeout -> MutantOutcome.Timeout(run.log, run.timeoutSeconds)
+        }
+    val invalidations =
+        listOfNotNull(
+            unexpectedHits?.let { Reason.UnexpectedHits(activeId, it) },
+            Reason.MutantListChangedAfterBaseline.takeUnless { mutantListUnchanged },
+        )
     return if (invalidations.isEmpty()) {
         outcome
     } else {
@@ -66,21 +71,26 @@ internal fun evaluateMutant(
     }
 }
 
-internal fun MutantOutcome.reasons(): List<Reason.Mutant> = when (this) {
-    MutantOutcome.NotReached -> emptyList()
-    is MutantOutcome.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
-    is MutantOutcome.Killed -> listOfNotNull(
-        Reason.TestTaskFailed.takeIf { cause is KillCause.TestTaskFailure },
-        Reason.TestInventoryChanged.takeIf { testInventoryChanged },
-    )
-    is MutantOutcome.Timeout -> listOf(Reason.TimedOut(timeoutSeconds))
-    is MutantOutcome.Error -> reasons
-}
+internal fun MutantOutcome.reasons(): List<Reason.Mutant> =
+    when (this) {
+        MutantOutcome.NotReached -> emptyList()
+        is MutantOutcome.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
+        is MutantOutcome.Killed ->
+            listOfNotNull(
+                Reason.TestTaskFailed.takeIf { cause is KillCause.TestTaskFailure },
+                Reason.TestInventoryChanged.takeIf { testInventoryChanged },
+            )
+        is MutantOutcome.Timeout -> listOf(Reason.TimedOut(timeoutSeconds))
+        is MutantOutcome.Error -> reasons
+    }
 
 internal fun MutantOutcome.failedTests(): List<String>? = testFailures()?.tests
 
-private fun MutantOutcome.testFailures(): KillCause.TestFailures? = when (this) {
-    is MutantOutcome.Killed -> cause as? KillCause.TestFailures
-    is MutantOutcome.Error -> testFailures
-    is MutantOutcome.Survived, is MutantOutcome.Timeout, MutantOutcome.NotReached -> null
-}
+private fun MutantOutcome.testFailures(): KillCause.TestFailures? =
+    when (this) {
+        is MutantOutcome.Killed -> cause as? KillCause.TestFailures
+        is MutantOutcome.Error -> testFailures
+        is MutantOutcome.Survived,
+        is MutantOutcome.Timeout,
+        MutantOutcome.NotReached -> null
+    }

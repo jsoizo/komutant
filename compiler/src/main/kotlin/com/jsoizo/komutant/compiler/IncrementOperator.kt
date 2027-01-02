@@ -8,27 +8,31 @@ import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.expressions.IrSetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 
-private val prefixChanges = listOf(
-    ArithmeticChange(IrStatementOrigin.PREFIX_INCR, "++", "inc", "--", "dec"),
-    ArithmeticChange(IrStatementOrigin.PREFIX_DECR, "--", "dec", "++", "inc"),
-)
+private val prefixChanges =
+    listOf(
+        ArithmeticChange(IrStatementOrigin.PREFIX_INCR, "++", "inc", "--", "dec"),
+        ArithmeticChange(IrStatementOrigin.PREFIX_DECR, "--", "dec", "++", "inc"),
+    )
 
-private val postfixChanges = listOf(
-    ArithmeticChange(IrStatementOrigin.POSTFIX_INCR, "++", "inc", "--", "dec"),
-    ArithmeticChange(IrStatementOrigin.POSTFIX_DECR, "--", "dec", "++", "inc"),
-)
+private val postfixChanges =
+    listOf(
+        ArithmeticChange(IrStatementOrigin.POSTFIX_INCR, "++", "inc", "--", "dec"),
+        ArithmeticChange(IrStatementOrigin.POSTFIX_DECR, "--", "dec", "++", "inc"),
+    )
 
-private val assignmentChanges = listOf(
-    ArithmeticChange(IrStatementOrigin.PLUSEQ, "+=", "plus", "-=", "minus"),
-    ArithmeticChange(IrStatementOrigin.MINUSEQ, "-=", "minus", "+=", "plus"),
-    ArithmeticChange(IrStatementOrigin.MULTEQ, "*=", "times", "/=", "div"),
-    ArithmeticChange(IrStatementOrigin.DIVEQ, "/=", "div", "*=", "times"),
-    ArithmeticChange(IrStatementOrigin.PERCEQ, "%=", "rem", "*=", "times"),
-)
+private val assignmentChanges =
+    listOf(
+        ArithmeticChange(IrStatementOrigin.PLUSEQ, "+=", "plus", "-=", "minus"),
+        ArithmeticChange(IrStatementOrigin.MINUSEQ, "-=", "minus", "+=", "plus"),
+        ArithmeticChange(IrStatementOrigin.MULTEQ, "*=", "times", "/=", "div"),
+        ArithmeticChange(IrStatementOrigin.DIVEQ, "/=", "div", "*=", "times"),
+        ArithmeticChange(IrStatementOrigin.PERCEQ, "%=", "rem", "*=", "times"),
+    )
 
-internal val incrementOperator = MutantFinder(
-    find = { expression -> listOfNotNull((expression as? IrCall)?.let(::incrementMutant)) },
-)
+internal val incrementOperator =
+    MutantFinder(
+        find = { expression -> listOfNotNull((expression as? IrCall)?.let(::incrementMutant)) },
+    )
 
 private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
     fun mutant(
@@ -40,10 +44,19 @@ private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
         val changedFunction = counterpartOf(call, change.changedFunction) ?: return null
         val assignment = assignmentAround(call)
         // The range of the operation in `i++` covers only `++`, but an element around it covers all of `i++`
-        val ranges = assignment.mapNotNull(source::rangeOf).ifEmpty { return null }
+        val ranges =
+            assignment.mapNotNull(source::rangeOf).ifEmpty {
+                return null
+            }
         val range = SourceRange(ranges.minOf { it.start }, ranges.maxOf { it.end })
-        val replacement = source.replaceToken(range, searchedRange(range), change.token, change.changedToken) ?: return null
-        return Mutant(mutatorName, range, replacement, Rewrite.ChangeCall(call, changedFunction, assignment = assignment))
+        val replacement =
+            source.replaceToken(range, searchedRange(range), change.token, change.changedToken) ?: return null
+        return Mutant(
+            mutatorName,
+            range,
+            replacement,
+            Rewrite.ChangeCall(call, changedFunction, assignment = assignment),
+        )
     }
     return mutant(MutatorName.UpdateOperator, prefixChanges) { it.copy(end = it.start + 2) }
         ?: mutant(MutatorName.UpdateOperator, postfixChanges) { it.copy(start = it.end - 2) }
@@ -51,22 +64,22 @@ private fun MutationContext.incrementMutant(call: IrCall): Mutant? {
 }
 
 private fun MutationContext.assignmentAround(call: IrCall): List<IrElement> =
-    selfAndAncestorsOf(call)
-        .takeWhile { it.assignmentOrigin == call.origin || it.coercedToUnit() != null }
-        .toList()
+    selfAndAncestorsOf(call).takeWhile { it.assignmentOrigin == call.origin || it.coercedToUnit() != null }.toList()
 
 internal var IrElement.assignmentOrigin: IrStatementOrigin?
-    get() = when (this) {
-        is IrContainerExpression -> origin
-        is IrSetValue -> origin
-        is IrSetField -> origin
-        is IrCall -> origin
-        else -> null
-    }
-    set(value) = when (this) {
-        is IrContainerExpression -> origin = value
-        is IrSetValue -> origin = value
-        is IrSetField -> origin = value
-        is IrCall -> origin = value
-        else -> Unit
-    }
+    get() =
+        when (this) {
+            is IrContainerExpression -> origin
+            is IrSetValue -> origin
+            is IrSetField -> origin
+            is IrCall -> origin
+            else -> null
+        }
+    set(value) =
+        when (this) {
+            is IrContainerExpression -> origin = value
+            is IrSetValue -> origin = value
+            is IrSetField -> origin = value
+            is IrCall -> origin = value
+            else -> Unit
+        }

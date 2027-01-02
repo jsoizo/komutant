@@ -10,9 +10,10 @@ import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isBoolean
 
-internal val booleanReturnOperator = MutantFinder(
-    find = { expression -> booleanReturnMutants(expression).orEmpty() },
-)
+internal val booleanReturnOperator =
+    MutantFinder(
+        find = { expression -> booleanReturnMutants(expression).orEmpty() },
+    )
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.booleanReturnMutants(expression: IrExpression): List<Mutant>? {
@@ -28,9 +29,16 @@ private fun MutationContext.booleanReturnMutants(expression: IrExpression): List
     if (skipsRequiredCode && function.declaresContract()) return null
 
     val constant = (expression as? IrConst)?.value
-    return listOf(true, false).filter { it != constant }.map { replacement ->
-        Mutant(MutatorName.BooleanReturn, range, replacement.toString(), Rewrite.UseConstant(expression, replacement, storesTarget = true))
-    }
+    return listOf(true, false)
+        .filter { it != constant }
+        .map { replacement ->
+            Mutant(
+                MutatorName.BooleanReturn,
+                range,
+                replacement.toString(),
+                Rewrite.UseConstant(expression, replacement, storesTarget = true),
+            )
+        }
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)

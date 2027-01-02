@@ -1,7 +1,8 @@
 package com.jsoizo.komutant.configuration
 
 internal data class KotlinMinorVersion(val major: Int, val minor: Int) : Comparable<KotlinMinorVersion> {
-    val supportsWeb: Boolean get() = this >= KotlinMinorVersion(2, 5)
+    val supportsWeb: Boolean
+        get() = this >= KotlinMinorVersion(2, 5)
 
     override fun compareTo(other: KotlinMinorVersion): Int = compareValuesBy(this, other, { it.major }, { it.minor })
 

@@ -47,9 +47,9 @@ internal fun MutationContext.losesRequiredExit(call: IrCall): Boolean {
 private fun List<IrStatement>.after(child: IrElement): List<IrStatement> = dropWhile { it !== child }.drop(1)
 
 /**
- * Whether [statements] always end the function with a value.
- * After a jump to a loop or a lambda around them, the function can still end without one. The compiler also accepts a read of
- * a variable without a value here, if the removed call never completes.
+ * Whether [statements] always end the function with a value. After a jump to a loop or a lambda around them, the
+ * function can still end without one. The compiler also accepts a read of a variable without a value here, if the
+ * removed call never completes.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.leaveFunction(statements: List<IrStatement>): Boolean {
@@ -58,9 +58,10 @@ private fun MutationContext.leaveFunction(statements: List<IrStatement>): Boolea
     return elements.none { element ->
         when (element) {
             is IrBreakContinue -> element.loop !in elements
-            is IrReturn -> element.returnTargetSymbol.owner.let { it !in elements && parentOf(it) is IrFunctionExpression }
-            is IrGetValue -> (element.symbol.owner as? IrVariable)
-                ?.let { it !in elements && it.needsAssignmentBeforeRead } == true
+            is IrReturn ->
+                element.returnTargetSymbol.owner.let { it !in elements && parentOf(it) is IrFunctionExpression }
+            is IrGetValue ->
+                (element.symbol.owner as? IrVariable)?.let { it !in elements && it.needsAssignmentBeforeRead } == true
             else -> false
         }
     }
@@ -69,29 +70,31 @@ private fun MutationContext.leaveFunction(statements: List<IrStatement>): Boolea
 private fun IrCall.containsExit(): Boolean {
     var found = false
     val localFunctions = mutableSetOf<IrFunctionSymbol>()
-    acceptChildrenVoid(object : IrVisitorVoid() {
-        override fun visitElement(element: IrElement) {
-            if (!found) element.acceptChildrenVoid(this)
-        }
-
-        override fun visitFunction(declaration: IrFunction) {
-            localFunctions += declaration.symbol
-            super.visitFunction(declaration)
-            localFunctions -= declaration.symbol
-        }
-
-        override fun visitReturn(expression: IrReturn) {
-            if (expression.returnTargetSymbol !in localFunctions) found = true
-            visitElement(expression)
-        }
-
-        override fun visitExpression(expression: IrExpression) {
-            if (expression.type.isNothing() || expression is IrLoop && expression.hasConstantTrueCondition()) {
-                found = true
+    acceptChildrenVoid(
+        object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                if (!found) element.acceptChildrenVoid(this)
             }
-            super.visitExpression(expression)
-        }
-    })
+
+            override fun visitFunction(declaration: IrFunction) {
+                localFunctions += declaration.symbol
+                super.visitFunction(declaration)
+                localFunctions -= declaration.symbol
+            }
+
+            override fun visitReturn(expression: IrReturn) {
+                if (expression.returnTargetSymbol !in localFunctions) found = true
+                visitElement(expression)
+            }
+
+            override fun visitExpression(expression: IrExpression) {
+                if (expression.type.isNothing() || expression is IrLoop && expression.hasConstantTrueCondition()) {
+                    found = true
+                }
+                super.visitExpression(expression)
+            }
+        },
+    )
     return found
 }
 

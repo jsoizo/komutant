@@ -1,16 +1,15 @@
 package com.jsoizo.komutant.result
 
-import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import org.junit.jupiter.api.io.TempDir
 
 class TestResultsTest {
-    @TempDir
-    lateinit var directory: Path
+    @TempDir lateinit var directory: Path
 
     @Test
     fun combinesSuitesAndCountsRepeatedTests() {
@@ -27,11 +26,12 @@ class TestResultsTest {
 
         assertEquals(
             TestResults(
-                tests = mapOf(
-                    TestCase("C", "broken", skipped = false) to 1,
-                    TestCase("B", "repeated", skipped = false) to 2,
-                    TestCase("B", "ignored", skipped = true) to 1,
-                ),
+                tests =
+                    mapOf(
+                        TestCase("C", "broken", skipped = false) to 1,
+                        TestCase("B", "repeated", skipped = false) to 2,
+                        TestCase("B", "ignored", skipped = true) to 1,
+                    ),
                 failedTests = listOf("B.repeated", "C.broken"),
             ),
             readValidResults(failFast = false),
@@ -40,7 +40,8 @@ class TestResultsTest {
 
     @Test
     fun rejectsSuiteCountsThatDifferFromTheTestCases() {
-        val testCases = """
+        val testCases =
+            """
             <testcase classname="A" name="failed"><failure/></testcase>
             <testcase classname="A" name="broken"><error/></testcase>
             <testcase classname="A" name="ignored"><skipped/></testcase>
@@ -51,26 +52,35 @@ class TestResultsTest {
             writeSuite("A", attributes, testCases)
 
             assertEquals(
-                TestResultFiles.Invalid("mismatched suite counts in TEST-A.xml"), readTestResults(directory, failFast = false), name,
+                TestResultFiles.Invalid("mismatched suite counts in TEST-A.xml"),
+                readTestResults(directory, failFast = false),
+                name,
             )
         }
     }
 
     @Test
     fun rejectsDoctypeDeclarations() {
-        directory.resolve("TEST-A.xml").writeText(
-            """<!DOCTYPE testsuite><testsuite tests="1"><testcase classname="A" name="a"/></testsuite>""",
-        )
+        directory
+            .resolve("TEST-A.xml")
+            .writeText(
+                """<!DOCTYPE testsuite><testsuite tests="1"><testcase classname="A" name="a"/></testsuite>""",
+            )
 
-        assertContains(assertIs<TestResultFiles.Invalid>(readTestResults(directory, failFast = false)).message, "DOCTYPE")
+        assertContains(
+            assertIs<TestResultFiles.Invalid>(readTestResults(directory, failFast = false)).message,
+            "DOCTYPE",
+        )
     }
 
     @Test
     fun omitsTheTestThatFailFastInterruptedUnlessNoOtherTestFailed() {
-        val failuresByKotlinLine = mapOf(
-            "2.3 and 2.4" to """<failure message="Unknown" type="Unknown"/>""",
-            "2.5" to """<failure message="java.lang.Error: Test running process exited unexpectedly.&#10;Current test: b" type="java.lang.Error"/>""",
-        )
+        val failuresByKotlinLine =
+            mapOf(
+                "2.3 and 2.4" to """<failure message="Unknown" type="Unknown"/>""",
+                "2.5" to
+                    """<failure message="java.lang.Error: Test running process exited unexpectedly.&#10;Current test: b" type="java.lang.Error"/>""",
+            )
         for ((kotlin, failure) in failuresByKotlinLine) {
             writeSuite("A", """tests="1"""", """<testcase classname="A" name="a"/>""")
             writeSuite("B", """tests="1" failures="1"""", """<testcase classname="B" name="b">$failure</testcase>""")

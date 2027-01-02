@@ -6,8 +6,7 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.io.TempDir
 
 class SmartCastTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @Test
     fun keepsTheSideOfAnIfThatDoesNotNeedTheCheck() {
@@ -24,9 +23,11 @@ class SmartCastTest {
     fun includesTheCodeAfterABranchThatLeavesOrAssigns() {
         assertChanges(
             "condition",
-            "fun f(x: String?): Int { if (x == null) { println(); return 0 }; return 1 }" to listOf("x == null" to "false"),
+            "fun f(x: String?): Int { if (x == null) { println(); return 0 }; return 1 }" to
+                listOf("x == null" to "false"),
             "fun f(x: String?, y: Int): Int { if (y == 1) return 0; return x!!.length }" to listOf("y == 1" to "false"),
-            "fun f(x: String?): Int { if (x != null) println() else error(\"\"); return x.length }" to listOf("x != null" to "false"),
+            "fun f(x: String?): Int { if (x != null) println() else error(\"\"); return x.length }" to
+                listOf("x != null" to "false"),
             "fun f(x: String?): Int { if (x == null) println(); return x!!.length }" to listOf("x == null" to "false"),
             "fun f(l: List<String?>) = l.map { if (it == null) return@map 0; it.length }" to emptyList(),
             "fun f(x: String?, y: Boolean): Int { if (x == null) { while (true) { if (y) return 0 } }; return x.length }" to
@@ -40,7 +41,8 @@ class SmartCastTest {
     fun includesTheLaterBranchesOfAWhen() {
         assertChanges(
             "condition",
-            "fun f(x: String?) = when { x == null -> 0; x.length > 1 -> 1; else -> 2 }" to listOf("x.length > 1" to "false"),
+            "fun f(x: String?) = when { x == null -> 0; x.length > 1 -> 1; else -> 2 }" to
+                listOf("x.length > 1" to "false"),
         )
     }
 
@@ -49,7 +51,8 @@ class SmartCastTest {
         assertChanges(
             "logical-operand",
             "fun f(x: Int?) = x != null && x > 0" to listOf("x != null && x > 0" to "x != null"),
-            "fun f(x: String?, a: Boolean) = if (a && x != null) x.length else 0" to listOf("a && x != null" to "x != null"),
+            "fun f(x: String?, a: Boolean) = if (a && x != null) x.length else 0" to
+                listOf("a && x != null" to "x != null"),
             "fun f(x: String?, a: Boolean): Int { if (x == null || a) return 0; return x.length }" to
                 listOf("x == null || a" to "x == null"),
         )
@@ -83,7 +86,8 @@ class SmartCastTest {
         )
         assertChanges(
             "logical-operand",
-            "class Q(val n: Int?); fun f(q: Q) = q.n != null && q.n < 3" to listOf("q.n != null && q.n < 3" to "q.n != null"),
+            "class Q(val n: Int?); fun f(q: Q) = q.n != null && q.n < 3" to
+                listOf("q.n != null && q.n < 3" to "q.n != null"),
             "class Q(val n: Int?); fun f(q: Q) = q.n != null && q.n == 3" to
                 listOf("q.n != null && q.n == 3" to "q.n != null", "q.n != null && q.n == 3" to "q.n == 3"),
         )
@@ -112,8 +116,10 @@ class SmartCastTest {
             "condition",
             "fun f(x: String?, l: List<String?>): Int { if (l.contains(x)) return 0; if (x == null) return 1; return x.length }" to
                 listOf("l.contains(x)" to "false"),
-            "fun f(x: String?, l: List<String?>): Int { if (x.isNullOrEmpty() || x in l) return 0; return x.length }" to emptyList(),
-            "fun f(n: Int?): Int { requireNotNull(n); if (n < 3) return 0; return n + 1 }" to listOf("n < 3" to "false"),
+            "fun f(x: String?, l: List<String?>): Int { if (x.isNullOrEmpty() || x in l) return 0; return x.length }" to
+                emptyList(),
+            "fun f(n: Int?): Int { requireNotNull(n); if (n < 3) return 0; return n + 1 }" to
+                listOf("n < 3" to "false"),
         )
         assertChanges(
             "logical-operand",
@@ -128,10 +134,12 @@ class SmartCastTest {
 
     @Test
     fun protectsSmartCastsFromBooleanContractArguments() {
-        val isTrue = "@OptIn(kotlin.contracts.ExperimentalContracts::class) fun isTrue(b: Boolean): Boolean " +
-            "{ kotlin.contracts.contract { returns(true) implies b }; return b }"
-        val isFalse = "@OptIn(kotlin.contracts.ExperimentalContracts::class) fun isFalse(b: Boolean): Boolean " +
-            "{ kotlin.contracts.contract { returns(true) implies (!b) }; return !b }"
+        val isTrue =
+            "@OptIn(kotlin.contracts.ExperimentalContracts::class) fun isTrue(b: Boolean): Boolean " +
+                "{ kotlin.contracts.contract { returns(true) implies b }; return b }"
+        val isFalse =
+            "@OptIn(kotlin.contracts.ExperimentalContracts::class) fun isFalse(b: Boolean): Boolean " +
+                "{ kotlin.contracts.contract { returns(true) implies (!b) }; return !b }"
         assertChanges(
             "condition",
             "$isTrue; fun f(x: String?, l: List<String?>) = if (l.contains(x) && isTrue(x != null)) x.length else 0" to
@@ -174,7 +182,8 @@ class SmartCastTest {
                 listOf("x != null" to "false"),
             "fun f(a: String?, b: String?): Int { var x = a; val y = x; if (y == null) return 0; " +
                 "x = b; if (x != null) return y.length + x.length; return 1 }" to listOf("x != null" to "false"),
-            "fun f(a: String?): Int { var x = a; x = x?.trim(); return when (x) { null -> 0; else -> x.length } }" to emptyList(),
+            "fun f(a: String?): Int { var x = a; x = x?.trim(); return when (x) { null -> 0; else -> x.length } }" to
+                emptyList(),
         )
     }
 
@@ -182,21 +191,26 @@ class SmartCastTest {
     fun preservesANullCheckBeforeANullableTypeCheck() {
         assertChanges(
             "logical-operand",
-            "fun f(x: Any?) = x != null && x is CharSequence? && x.hashCode() > 0" to listOf(
-                "x != null && x is CharSequence?" to "x != null",
-                "x != null && x is CharSequence? && x.hashCode() > 0" to "x != null && x is CharSequence?",
-            ),
+            "fun f(x: Any?) = x != null && x is CharSequence? && x.hashCode() > 0" to
+                listOf(
+                    "x != null && x is CharSequence?" to "x != null",
+                    "x != null && x is CharSequence? && x.hashCode() > 0" to "x != null && x is CharSequence?",
+                ),
         )
     }
 
     private fun assertChanges(operator: String, vararg cases: Pair<String, List<Pair<String, String>>>) {
         val source = cases.withIndex().joinToString("\n") { (index, case) -> "object Case$index { ${case.first} }" }
-        val changesByLine = compile(directory, operators = listOf(operator), jvm = source).manifest
-            .groupBy({ it.text("line").toInt() }, { it.text("original") to it.text("replacement") })
+        val changesByLine =
+            compile(directory, operators = listOf(operator), jvm = source)
+                .manifest
+                .groupBy({ it.text("line").toInt() }, { it.text("original") to it.text("replacement") })
 
         assertEquals(
             cases.joinToString("\n") { (code, changes) -> "$code: $changes" },
-            cases.withIndex().joinToString("\n") { (index, case) -> "${case.first}: ${changesByLine[index + 1].orEmpty()}" },
+            cases.withIndex().joinToString("\n") { (index, case) ->
+                "${case.first}: ${changesByLine[index + 1].orEmpty()}"
+            },
         )
     }
 }

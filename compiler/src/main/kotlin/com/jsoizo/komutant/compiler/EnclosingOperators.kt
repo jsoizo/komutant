@@ -16,8 +16,7 @@ internal fun MutationContext.isLeftOfNullOperator(expression: IrExpression): Boo
 
 /** Returns the `a ?: b` whose `b` is [expression]. */
 internal fun MutationContext.elvisAround(expression: IrExpression): IrBlock? =
-    elementsWithResultOf(expression).firstNotNullOfOrNull { it.elvis() }
-        ?.takeIf { expression === it.whenNull }?.block
+    elementsWithResultOf(expression).firstNotNullOfOrNull { it.elvis() }?.takeIf { expression === it.whenNull }?.block
 
 internal fun MutationContext.logicalOperatorOf(branch: IrBranch): LogicalOperator? =
     (parentOf(branch) as? IrWhen)?.logicalOperator()
@@ -27,12 +26,13 @@ private fun MutationContext.elementsWithResultOf(expression: IrExpression): Sequ
     var current: IrElement = expression
     while (true) {
         val parent = parentOf(current) ?: break
-        val carriesResult = when (parent) {
-            is IrBranch -> parent.result === current
-            is IrContainerExpression -> parent.statements.lastOrNull() === current
-            is IrWhen -> parent.origin == null || parent.origin == IrStatementOrigin.ELVIS
-            else -> false
-        }
+        val carriesResult =
+            when (parent) {
+                is IrBranch -> parent.result === current
+                is IrContainerExpression -> parent.statements.lastOrNull() === current
+                is IrWhen -> parent.origin == null || parent.origin == IrStatementOrigin.ELVIS
+                else -> false
+            }
         if (!carriesResult) break
         yield(parent)
         current = parent

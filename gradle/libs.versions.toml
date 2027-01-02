@@ -12,6 +12,8 @@ kotlinx-html = "0.12.0"
 kotlinx-serialization = "1.10.0"
 mutation = "0.2.0-SNAPSHOT"
 maven-publish = "0.37.0"
+spotless = "8.12.0"
+ktfmt = "0.65.1"
 
 [libraries]
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
@@ -34,3 +36,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kover = { id = "org.jetbrains.kotlinx.kover", version = "0.9.8" }
 mutation = { id = "com.jsoizo.komutant", version.ref = "mutation" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

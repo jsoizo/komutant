@@ -7,7 +7,6 @@ import com.jsoizo.komutant.protocol.InvocationFiles
 import com.jsoizo.komutant.protocol.RunMode
 import com.jsoizo.komutant.protocol.WorkerConfiguration
 import com.jsoizo.komutant.protocol.write
-import org.gradle.api.logging.Logging
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -15,6 +14,7 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
+import org.gradle.api.logging.Logging
 
 @OptIn(ExperimentalPathApi::class)
 internal fun <T> runGradle(
@@ -33,24 +33,28 @@ internal fun <T> runGradle(
     val directory = Files.createTempDirectory(logDirectory, "run-").toAbsolutePath()
     try {
         val files = InvocationFiles(directory.toFile())
-        val hits = when (mode) {
-            RunMode.Preparation -> null
-            is RunMode.Tests -> Files.createDirectory(files.hits)
-        }
+        val hits =
+            when (mode) {
+                RunMode.Preparation -> null
+                is RunMode.Tests -> Files.createDirectory(files.hits)
+            }
         val deadline = mode.deadline(files.hits)
         val arguments = tasks + "-P$INVOCATION_DIR_PROPERTY=$directory"
-        val run = when (command) {
-            is GradleCommand.Cli -> {
-                files.write(WorkerConfiguration(command.settings, mode))
-                val builder = ProcessBuilder(command.command + arguments).redirectErrorStream(true).redirectOutput(log)
-                builder.environment().keys.removeAll(mutationEnvironmentKeys)
-                awaitExit(builder.start(), files.daemonPid, hits, log, deadline)
+        val run =
+            when (command) {
+                is GradleCommand.Cli -> {
+                    files.write(WorkerConfiguration(command.settings, mode))
+                    val builder =
+                        ProcessBuilder(command.command + arguments).redirectErrorStream(true).redirectOutput(log)
+                    builder.environment().keys.removeAll(mutationEnvironmentKeys)
+                    awaitExit(builder.start(), files.daemonPid, hits, log, deadline)
+                }
+                is GradleCommand.Tooling ->
+                    command.testProcessCleanup.track(hits) { windowsJob, stopTests ->
+                        files.write(WorkerConfiguration(command.settings, mode, windowsJob))
+                        runToolingBuild(command, arguments, log, files.daemonPid, hits, deadline, stopTests)
+                    }
             }
-            is GradleCommand.Tooling -> command.testProcessCleanup.track(hits) { windowsJob, stopTests ->
-                files.write(WorkerConfiguration(command.settings, mode, windowsJob))
-                runToolingBuild(command, arguments, log, files.daemonPid, hits, deadline, stopTests)
-            }
-        }
         return consume(run, files)
     } finally {
         try {

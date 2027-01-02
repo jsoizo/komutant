@@ -20,27 +20,34 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 
 /**
- * Finds the operator [name] that can be called with the arguments of [call]: it is declared in the same class or package,
- * takes the same parameters, and returns the same type. Only the extension receiver may have a supertype, because
- * `Collection<T>.plus(T)` pairs with `Iterable<T>.minus(T)`.
+ * Finds the operator [name] that can be called with the arguments of [call]: it is declared in the same class or
+ * package, takes the same parameters, and returns the same type. Only the extension receiver may have a supertype,
+ * because `Collection<T>.plus(T)` pairs with `Iterable<T>.minus(T)`.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun MutationContext.counterpartOf(call: IrCall, name: String): IrSimpleFunctionSymbol? {
     val original = call.symbol.owner
     // A lambda is inlined only as a direct argument, and it can contain a `return` that works only when inlined
     if (original.parameters.any { it.isInlineParameter() }) return null
-    val declared = when (val parent = original.parent) {
-        is IrClass -> parent.declarations.filterIsInstance<IrSimpleFunction>().filter { it.name.asString() == name }
-        is IrPackageFragment ->
-            functionsNamed(CallableId(parent.packageFqName, Name.identifier(name))).map { it.owner }.filter { !it.isExpect }
-        else -> return null
-    }
-    val receiverTypes = declared
-        .filter { it.isOperator && accepts(original, it) && canCall(it, call) }
-        .associateWith { it.receiverTypeFor(original) }
-    return receiverTypes.entries.singleOrNull { (_, type) ->
-        type == null || receiverTypes.values.all { it != null && type.isSubtypeOf(it, typeSystem) }
-    }?.key?.symbol
+    val declared =
+        when (val parent = original.parent) {
+            is IrClass -> parent.declarations.filterIsInstance<IrSimpleFunction>().filter { it.name.asString() == name }
+            is IrPackageFragment ->
+                functionsNamed(CallableId(parent.packageFqName, Name.identifier(name)))
+                    .map { it.owner }
+                    .filter { !it.isExpect }
+            else -> return null
+        }
+    val receiverTypes =
+        declared
+            .filter { it.isOperator && accepts(original, it) && canCall(it, call) }
+            .associateWith { it.receiverTypeFor(original) }
+    return receiverTypes.entries
+        .singleOrNull { (_, type) ->
+            type == null || receiverTypes.values.all { it != null && type.isSubtypeOf(it, typeSystem) }
+        }
+        ?.key
+        ?.symbol
 }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -49,24 +56,29 @@ private fun MutationContext.accepts(original: IrSimpleFunction, changed: IrSimpl
     if (changed.parameters.map { it.kind } != original.parameters.map { it.kind }) return false
     if (changed.typeParameters.size != original.typeParameters.size) return false
     val typeParameters = makeTypeParameterSubstitutionMap(changed, original)
-    val hasFittingBounds = changed.typeParameters.zip(original.typeParameters).all { (own, given) ->
-        (given.isReified || !own.isReified) &&
-            own.superTypes.all { given.defaultType.isSubtypeOf(it.substitute(typeParameters), typeSystem) }
-    }
-    return hasFittingBounds && changed.returnType.substitute(typeParameters) == original.returnType &&
+    val hasFittingBounds =
+        changed.typeParameters.zip(original.typeParameters).all { (own, given) ->
+            (given.isReified || !own.isReified) &&
+                own.superTypes.all { given.defaultType.isSubtypeOf(it.substitute(typeParameters), typeSystem) }
+        }
+    return hasFittingBounds &&
+        changed.returnType.substitute(typeParameters) == original.returnType &&
         changed.parameters.zip(original.parameters).all { (own, given) ->
             val type = own.type.substitute(typeParameters)
             when (own.kind) {
                 IrParameterKind.DispatchReceiver -> true
                 IrParameterKind.ExtensionReceiver -> given.type.isSubtypeOf(type, typeSystem)
-                IrParameterKind.Context, IrParameterKind.Regular -> type == given.type
+                IrParameterKind.Context,
+                IrParameterKind.Regular -> type == given.type
             }
         }
 }
 
 private fun IrSimpleFunction.receiverTypeFor(original: IrSimpleFunction): IrType? =
-    parameters.singleOrNull { it.kind == IrParameterKind.ExtensionReceiver }
-        ?.type?.substitute(makeTypeParameterSubstitutionMap(this, original))
+    parameters
+        .singleOrNull { it.kind == IrParameterKind.ExtensionReceiver }
+        ?.type
+        ?.substitute(makeTypeParameterSubstitutionMap(this, original))
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.canCall(changed: IrSimpleFunction, call: IrCall): Boolean {

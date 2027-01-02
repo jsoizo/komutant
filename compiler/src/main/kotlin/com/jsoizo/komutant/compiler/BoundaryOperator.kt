@@ -19,19 +19,22 @@ private val lessOrEqual = Comparison(IrStatementOrigin.LTEQ, "<=", IrBuiltIns::l
 private val greater = Comparison(IrStatementOrigin.GT, ">", IrBuiltIns::greaterFunByOperandType)
 private val greaterOrEqual = Comparison(IrStatementOrigin.GTEQ, ">=", IrBuiltIns::greaterOrEqualFunByOperandType)
 
-private val boundaryChanges = listOf(
-    less to lessOrEqual,
-    lessOrEqual to less,
-    greater to greaterOrEqual,
-    greaterOrEqual to greater,
-)
+private val boundaryChanges =
+    listOf(
+        less to lessOrEqual,
+        lessOrEqual to less,
+        greater to greaterOrEqual,
+        greaterOrEqual to greater,
+    )
 
-internal val boundaryOperator = MutantFinder(
-    find = { expression -> listOfNotNull((expression as? IrCall)?.let(::boundaryMutant)) },
-)
+internal val boundaryOperator =
+    MutantFinder(
+        find = { expression -> listOfNotNull((expression as? IrCall)?.let(::boundaryMutant)) },
+    )
 
 private fun MutationContext.boundaryMutant(call: IrCall): Mutant? {
-    val (original, changed) = boundaryChanges.firstOrNull { (original) -> original.origin == call.origin } ?: return null
+    val (original, changed) =
+        boundaryChanges.firstOrNull { (original) -> original.origin == call.origin } ?: return null
     val operandType = original.functions(builtIns).entries.firstOrNull { it.value == call.symbol }?.key ?: return null
     val changedFunction = changed.functions(builtIns).getValue(operandType)
 

@@ -12,20 +12,23 @@ internal class SourceFilter(includes: List<String> = emptyList(), excludes: List
 }
 
 private class PathPattern(val text: String) {
-    private val regex = (if (text.endsWith('/') || text.endsWith('\\')) "$text**" else text)
-        .split('/', '\\').filter { it.isNotEmpty() }
-        .joinToString("") { segment -> if (segment == "**") "(?:[^/]+/)*" else segmentRegex(segment) + "/" }
-        .toRegex()
+    private val regex =
+        (if (text.endsWith('/') || text.endsWith('\\')) "$text**" else text)
+            .split('/', '\\')
+            .filter { it.isNotEmpty() }
+            .joinToString("") { segment -> if (segment == "**") "(?:[^/]+/)*" else segmentRegex(segment) + "/" }
+            .toRegex()
 
     fun matches(path: String): Boolean = regex.matches("$path/")
 }
 
 private val wildcardOrText = Regex("""[*?]|[^*?]+""")
 
-private fun segmentRegex(segment: String): String = wildcardOrText.replace(segment) { part ->
-    when (part.value) {
-        "*" -> "[^/]*"
-        "?" -> "[^/]"
-        else -> Regex.escape(part.value)
+private fun segmentRegex(segment: String): String =
+    wildcardOrText.replace(segment) { part ->
+        when (part.value) {
+            "*" -> "[^/]*"
+            "?" -> "[^/]"
+            else -> Regex.escape(part.value)
+        }
     }
-}

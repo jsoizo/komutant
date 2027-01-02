@@ -1,10 +1,10 @@
 package com.jsoizo.komutant.configuration
 
+import java.util.Properties
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
-import java.util.Properties
 
 private val compilerPublication by lazy {
     Properties().apply {
@@ -13,8 +13,12 @@ private val compilerPublication by lazy {
 }
 
 internal fun supportedKotlinVersion(version: String): KotlinMinorVersion =
-    KotlinMinorVersion.ofStableRelease(version)?.takeIf { "$it" in compilerPublication.getProperty("kotlinLines").split(',') }
-        ?: throw GradleException("Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.")
+    KotlinMinorVersion.ofStableRelease(version)?.takeIf {
+        "$it" in compilerPublication.getProperty("kotlinLines").split(',')
+    }
+        ?: throw GradleException(
+            "Unsupported Kotlin version $version. Use a stable release from a supported Kotlin minor version.",
+        )
 
 internal fun compilerCoordinates(version: String): String {
     val kotlin = supportedKotlinVersion(version)

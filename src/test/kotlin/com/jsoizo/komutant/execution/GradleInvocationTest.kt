@@ -6,14 +6,14 @@ import com.jsoizo.komutant.configuration.NativePlatform
 import com.jsoizo.komutant.configuration.WebRunner
 import com.jsoizo.komutant.process.TestProcessCleanup
 import com.jsoizo.komutant.protocol.WorkerSettings
-import org.gradle.api.logging.LogLevel
-import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import org.gradle.api.logging.LogLevel
+import org.gradle.testfixtures.ProjectBuilder
 
 class GradleInvocationTest {
     @Test
@@ -24,30 +24,40 @@ class GradleInvocationTest {
         shared.tasks.register("integrationTest")
         val output = shared.projectDir.resolve("build/komutant")
         root.gradle.startParameter.apply {
-            projectProperties = linkedMapOf(
-                "sample.kotlinVersion" to "2.3.21",
-                "komutant.invocationDir" to "stale",
-                "komutant.timeoutSeconds" to "60",
-                "komutant.unknownOption" to "keep out of the child build",
-                "kotlin.incremental" to "true",
-                "komutant" to "spaces = kept",
-            )
-            systemPropertiesArgs = linkedMapOf(
-                "komutant.example" to "also kept",
-                "kotlin.incremental" to "true",
-            )
+            projectProperties =
+                linkedMapOf(
+                    "sample.kotlinVersion" to "2.3.21",
+                    "komutant.invocationDir" to "stale",
+                    "komutant.timeoutSeconds" to "60",
+                    "komutant.unknownOption" to "keep out of the child build",
+                    "kotlin.incremental" to "true",
+                    "komutant" to "spaces = kept",
+                )
+            systemPropertiesArgs =
+                linkedMapOf(
+                    "komutant.example" to "also kept",
+                    "kotlin.incremental" to "true",
+                )
             isOffline = true
             logLevel = LogLevel.INFO
             setGradleUserHomeDir(File("user home").absoluteFile)
             addInitScript(File("company.gradle.kts").absoluteFile)
             includeBuild(File("included").absoluteFile)
             setExcludedTaskNames(
-                listOf(":shared:lint", "desktopTest", "integrationTest", "integT", ":shared:integrationTest", "shared:integrationTest"),
+                listOf(
+                    ":shared:lint",
+                    "desktopTest",
+                    "integrationTest",
+                    "integT",
+                    ":shared:integrationTest",
+                    "shared:integrationTest",
+                ),
             )
         }
 
         val filters = MutationFilters(includedFiles = listOf("**/100%, \"quoted\"\\Logic.kt"))
-        val invocation = GradleInvocation(gradleHome, shared, output, filters, selectRelevantTests = true, daemonEnabled = true)
+        val invocation =
+            GradleInvocation(gradleHome, shared, output, filters, selectRelevantTests = true, daemonEnabled = true)
 
         val target = MutationTarget.Jvm("desktop", "integrationTest")
 
@@ -59,7 +69,8 @@ class GradleInvocationTest {
         assertEquals(WorkerSettings(":shared", target, filters, selectRelevantTests = true), command.settings)
         assertEquals(
             listOf(
-                "--project-cache-dir", output.resolve("cache").absolutePath,
+                "--project-cache-dir",
+                output.resolve("cache").absolutePath,
                 "--no-build-cache",
                 "--no-configuration-cache",
                 "-Pkotlin.incremental=false",
@@ -70,10 +81,14 @@ class GradleInvocationTest {
                 "-Dkotlin.incremental=true",
                 "-Dorg.gradle.logging.level=info",
                 "--offline",
-                "--init-script", File("company.gradle.kts").absolutePath,
-                "--include-build", File("included").absolutePath,
-                "--exclude-task", ":shared:lint",
-                "--exclude-task", "desktopTest",
+                "--init-script",
+                File("company.gradle.kts").absolutePath,
+                "--include-build",
+                File("included").absolutePath,
+                "--exclude-task",
+                ":shared:lint",
+                "--exclude-task",
+                "desktopTest",
             ),
             command.arguments,
         )
@@ -91,11 +106,29 @@ class GradleInvocationTest {
         root.gradle.startParameter.apply {
             setCurrentDir(app.projectDir)
             setExcludedTaskNames(
-                listOf("jT", "shaC", "shared:jvmTest", "sha:jvmTest", ":app:shared:jT", "other:jvmTest", ":shared:jvmTest", "shared:lint"),
+                listOf(
+                    "jT",
+                    "shaC",
+                    "shared:jvmTest",
+                    "sha:jvmTest",
+                    ":app:shared:jT",
+                    "other:jvmTest",
+                    ":shared:jvmTest",
+                    "shared:lint",
+                ),
             )
         }
 
-        val invocation = GradleInvocation(File("Gradle home"), shared, shared.projectDir.resolve("build"), MutationFilters(), selectRelevantTests = false, daemonEnabled = false, windows = false)
+        val invocation =
+            GradleInvocation(
+                File("Gradle home"),
+                shared,
+                shared.projectDir.resolve("build"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = false,
+                windows = false,
+            )
         val command = assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("jvm", "jvmTest")))
 
         assertEquals(
@@ -109,7 +142,16 @@ class GradleInvocationTest {
         val gradleHome = File("Gradle home")
         val root = ProjectBuilder.builder().build()
         val rootDir = root.rootDir
-        val invocation = GradleInvocation(gradleHome, root, rootDir.resolve("build/komutant"), MutationFilters(), selectRelevantTests = false, daemonEnabled = true, windows = false)
+        val invocation =
+            GradleInvocation(
+                gradleHome,
+                root,
+                rootDir.resolve("build/komutant"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = true,
+                windows = false,
+            )
 
         val nativeTarget = MutationTarget.Native("host", NativePlatform.MACOS_ARM64, "hostTest")
         val jvmTarget = MutationTarget.Jvm("desktop", "desktopTest")
@@ -119,7 +161,10 @@ class GradleInvocationTest {
 
         assertEquals(gradleHome.resolve("bin/gradle").absolutePath, native.first())
         assertContains(native.zipWithNext(), "-p" to rootDir.absolutePath)
-        assertContains(native.zipWithNext(), "--gradle-user-home" to root.gradle.startParameter.gradleUserHomeDir.absolutePath)
+        assertContains(
+            native.zipWithNext(),
+            "--gradle-user-home" to root.gradle.startParameter.gradleUserHomeDir.absolutePath,
+        )
         assertFalse("--offline" in native || "--offline" in jvmCommand.arguments)
         for ((target, command) in mapOf(jvmTarget to jvmCommand, nativeTarget to nativeCommand)) {
             assertEquals(WorkerSettings(":", target, MutationFilters(), selectRelevantTests = false), command.settings)
@@ -129,9 +174,16 @@ class GradleInvocationTest {
     @Test
     fun avoidsTheGradleScriptOnWindowsEvenWhenTheDaemonIsDisabled() {
         val root = ProjectBuilder.builder().build()
-        val invocation = GradleInvocation(
-            File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), selectRelevantTests = false, daemonEnabled = false, windows = true,
-        )
+        val invocation =
+            GradleInvocation(
+                File("Gradle home"),
+                root,
+                root.rootDir.resolve("build"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = false,
+                windows = true,
+            )
 
         assertIs<GradleCommand.Tooling>(invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")))
     }
@@ -139,13 +191,21 @@ class GradleInvocationTest {
     @Test
     fun selectsTheWindowsJobCleanupOnlyForNativeWindowsTargets() {
         val root = ProjectBuilder.builder().build()
-        val invocation = GradleInvocation(
-            File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), selectRelevantTests = false, daemonEnabled = true, windows = true,
-        )
-        val targets = listOf(
-            MutationTarget.Jvm("desktop", "desktopTest"),
-            MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest"),
-        )
+        val invocation =
+            GradleInvocation(
+                File("Gradle home"),
+                root,
+                root.rootDir.resolve("build"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = true,
+                windows = true,
+            )
+        val targets =
+            listOf(
+                MutationTarget.Jvm("desktop", "desktopTest"),
+                MutationTarget.Native("windows", NativePlatform.MINGW_X64, "windowsTest"),
+            )
 
         assertEquals(
             listOf(TestProcessCleanup.HITS_PATH, TestProcessCleanup.WINDOWS_JOB),
@@ -158,12 +218,20 @@ class GradleInvocationTest {
         val project = ProjectBuilder.builder().build()
         val properties = listOf("kotlin.incremental.js", "kotlin.incremental.js.klib")
         project.gradle.startParameter.projectProperties = properties.associateWith { "true" }
-        val invocation = GradleInvocation(
-            File("Gradle home"), project, project.rootDir.resolve("build"), MutationFilters(), selectRelevantTests = false, daemonEnabled = true, windows = false,
-        )
-        val command = assertIs<GradleCommand.Cli>(
-            invocation.commandFor(MutationTarget.Web("web", WebRunner.MOCHA)),
-        )
+        val invocation =
+            GradleInvocation(
+                File("Gradle home"),
+                project,
+                project.rootDir.resolve("build"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = true,
+                windows = false,
+            )
+        val command =
+            assertIs<GradleCommand.Cli>(
+                invocation.commandFor(MutationTarget.Web("web", WebRunner.MOCHA)),
+            )
 
         for (property in properties) {
             assertEquals("-P$property=false", command.command.last { it.startsWith("-P$property=") })
@@ -173,7 +241,16 @@ class GradleInvocationTest {
     @Test
     fun usesTheCommandLineForJvmTargetsWhenTheDaemonIsDisabled() {
         val root = ProjectBuilder.builder().build()
-        val invocation = GradleInvocation(File("Gradle home"), root, root.rootDir.resolve("build"), MutationFilters(), selectRelevantTests = false, daemonEnabled = false, windows = false)
+        val invocation =
+            GradleInvocation(
+                File("Gradle home"),
+                root,
+                root.rootDir.resolve("build"),
+                MutationFilters(),
+                selectRelevantTests = false,
+                daemonEnabled = false,
+                windows = false,
+            )
 
         assertIs<GradleCommand.Cli>(invocation.commandFor(MutationTarget.Jvm("desktop", "desktopTest")))
     }

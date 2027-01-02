@@ -23,7 +23,10 @@ public data class MutationManifest(
     }
 }
 
-/** A place where the compiler plugin skipped one or more mutations because it did not recognize the compiled operator shape. */
+/**
+ * A place where the compiler plugin skipped one or more mutations because it did not recognize the compiled operator
+ * shape.
+ */
 @Serializable
 public data class SkippedMutation(public val file: String, public val line: Int, public val column: Int) {
     init {
@@ -32,8 +35,7 @@ public data class SkippedMutation(public val file: String, public val line: Int,
     }
 }
 
-@Serializable
-public data class ManifestEntry(public val id: Int, public val mutation: Mutation)
+@Serializable public data class ManifestEntry(public val id: Int, public val mutation: Mutation)
 
 @Serializable
 public data class Mutation(
@@ -48,8 +50,8 @@ public data class Mutation(
 )
 
 /**
- * Mutation operator categories in reports. A mutation operator can use several categories,
- * and several mutation operators can share one.
+ * Mutation operator categories in reports. A mutation operator can use several categories, and several mutation
+ * operators can share one.
  */
 public enum class MutatorName {
     ArithmeticOperator,

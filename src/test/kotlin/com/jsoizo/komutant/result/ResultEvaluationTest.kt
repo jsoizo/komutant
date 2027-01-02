@@ -29,9 +29,10 @@ class ResultEvaluationTest {
 
         names.clear()
 
-        val outcome = assertIs<MutantOutcome.Killed>(
-            evaluateMutant(execution, baseline, 1, mutantListUnchanged = true, failFast = false),
-        )
+        val outcome =
+            assertIs<MutantOutcome.Killed>(
+                evaluateMutant(execution, baseline, 1, mutantListUnchanged = true, failFast = false),
+            )
         assertEquals(listOf("Boundary.equal", "Boundary.different"), outcome.failedTests())
     }
 
@@ -61,7 +62,8 @@ class ResultEvaluationTest {
         val run = TestExecution.Failed(baseline.log, setOf(1), emptyMap(), KillCause.TestTaskFailure)
 
         assertEquals(
-            BaselineResult.Error(Reason.TestTaskFailed, baseline.log), evaluateBaseline(run, setOf(1), mutantListUnchanged = true),
+            BaselineResult.Error(Reason.TestTaskFailed, baseline.log),
+            evaluateBaseline(run, setOf(1), mutantListUnchanged = true),
         )
     }
 
@@ -85,7 +87,10 @@ class ResultEvaluationTest {
         val reached = TestExecution.Timeout(log, setOf(1), 4)
         val unreached = TestExecution.Timeout(log, emptySet(), 4)
 
-        assertEquals(MutantOutcome.Timeout(log, 4), evaluateMutant(reached, baseline, 1, mutantListUnchanged = true, failFast = false))
+        assertEquals(
+            MutantOutcome.Timeout(log, 4),
+            evaluateMutant(reached, baseline, 1, mutantListUnchanged = true, failFast = false),
+        )
         assertEquals(
             MutantOutcome.Error(
                 Reason.TimedOut(4),
@@ -108,7 +113,10 @@ class ResultEvaluationTest {
         )
         assertEquals(
             MutantOutcome.Error(
-                Reason.TestInventoryChanged, listOf(Reason.MutantListChangedAfterBaseline), log, failures,
+                Reason.TestInventoryChanged,
+                listOf(Reason.MutantListChangedAfterBaseline),
+                log,
+                failures,
             ),
             evaluateMutant(run, baseline, 1, mutantListUnchanged = false, failFast = false),
         )
@@ -120,15 +128,18 @@ class ResultEvaluationTest {
 
     @Test
     fun requiresExactlyTheActiveMutantHit() {
-        val runs = mapOf(
-            TestExecution.Passed(log, emptySet(), tests) to emptyList(),
-            TestExecution.Passed(log, setOf(3), tests) to emptyList(),
-            TestExecution.Failed(log, emptySet(), tests, KillCause.TestTaskFailure) to listOf(Reason.TestTaskFailed),
-        )
-        for ((run, reasons) in runs) {
-            val outcome = assertIs<MutantOutcome.Error>(
-                evaluateMutant(run, baseline, 1, mutantListUnchanged = true, failFast = false),
+        val runs =
+            mapOf(
+                TestExecution.Passed(log, emptySet(), tests) to emptyList(),
+                TestExecution.Passed(log, setOf(3), tests) to emptyList(),
+                TestExecution.Failed(log, emptySet(), tests, KillCause.TestTaskFailure) to
+                    listOf(Reason.TestTaskFailed),
             )
+        for ((run, reasons) in runs) {
+            val outcome =
+                assertIs<MutantOutcome.Error>(
+                    evaluateMutant(run, baseline, 1, mutantListUnchanged = true, failFast = false),
+                )
             assertEquals(
                 reasons + Reason.UnexpectedHits(1, run.hits),
                 outcome.reasons(),

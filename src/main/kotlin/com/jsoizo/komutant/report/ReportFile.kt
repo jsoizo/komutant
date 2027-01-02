@@ -1,6 +1,5 @@
 package com.jsoizo.komutant.report
 
-import org.gradle.api.GradleException
 import java.io.File
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -10,6 +9,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE_NEW
+import org.gradle.api.GradleException
 
 internal fun rejectSymbolicLink(path: Path, content: String) {
     if (Files.isSymbolicLink(path)) throw GradleException("Cannot write $content through a symbolic link: $path")
@@ -17,7 +17,10 @@ internal fun rejectSymbolicLink(path: Path, content: String) {
 
 internal fun writeReportFile(output: File, text: String) {
     val file = output.toPath()
-    val parent = requireNotNull(file.parent ?: file.toAbsolutePath().parent) { "Cannot write ${output.name} to root path: $file" }
+    val parent =
+        requireNotNull(file.parent ?: file.toAbsolutePath().parent) {
+            "Cannot write ${output.name} to root path: $file"
+        }
     rejectSymbolicLink(parent, output.name)
     rejectSymbolicLink(file, output.name)
     val directory = Files.createDirectories(parent)

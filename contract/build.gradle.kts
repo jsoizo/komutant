@@ -12,6 +12,7 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
+
 kotlin.compilerOptions {
     jvmTarget.set(JvmTarget.JVM_17)
     allWarningsAsErrors.set(true)
@@ -21,6 +22,7 @@ kotlin.compilerOptions {
     languageVersion.set(KotlinVersion.KOTLIN_2_3)
     apiVersion.set(KotlinVersion.KOTLIN_2_3)
 }
+
 kotlin.explicitApi()
 
 dependencies { implementation(libs.kotlinx.serialization.core) }

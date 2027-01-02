@@ -1,6 +1,5 @@
 package com.jsoizo.komutant.result
 
-import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -8,10 +7,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 class TestSelectionTest {
-    @TempDir
-    lateinit var directory: Path
+    @TempDir lateinit var directory: Path
 
     @Test
     fun matchesTaskPrefixedAndNestedClassNames() {
@@ -42,7 +41,13 @@ class TestSelectionTest {
     fun selectsOnlyWhenAllOwnersMatchSomeButNotAllBaselineTests() {
         val alpha = TestCase("probe.AlphaTest", "alpha", false)
         val beta = TestCase("probe.BetaTest", "beta", false)
-        val baseline = BaselineResult.Passed("baseline.log", mapOf(alpha to 1, beta to 1), setOf(1), testClassesByHit = mapOf(1 to setOf("probe.Helper", "probe.AlphaTest")))
+        val baseline =
+            BaselineResult.Passed(
+                "baseline.log",
+                mapOf(alpha to 1, beta to 1),
+                setOf(1),
+                testClassesByHit = mapOf(1 to setOf("probe.Helper", "probe.AlphaTest")),
+            )
 
         assertNull(baseline.selectTests(1))
         val verified = baseline.copy(testClassesByHit = mapOf(1 to setOf("probe.AlphaTest")))

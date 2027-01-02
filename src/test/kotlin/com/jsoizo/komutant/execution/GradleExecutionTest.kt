@@ -2,7 +2,6 @@ package com.jsoizo.komutant.execution
 
 import com.jsoizo.komutant.protocol.RunMode
 import com.jsoizo.komutant.protocol.TimeLimit
-import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.createFile
@@ -12,10 +11,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 class GradleExecutionTest {
-    @TempDir
-    lateinit var hits: Path
+    @TempDir lateinit var hits: Path
 
     @Test
     fun recordsHitsAtEachDeadlineBeforeCancellation() {
@@ -45,14 +44,15 @@ class GradleExecutionTest {
         var calls = 0
 
         val deadline = deadline(TimeLimit(secondsToReachMutant = 60, secondsAfterReachingMutant = 1))
-        val timedOut = awaitGradleTimeout(deadline, hits, onTimeout = {}) {
-            calls++
-            if (calls == 1) {
-                Thread.sleep(1_200)
-                reachMutant()
+        val timedOut =
+            awaitGradleTimeout(deadline, hits, onTimeout = {}) {
+                calls++
+                if (calls == 1) {
+                    Thread.sleep(1_200)
+                    reachMutant()
+                }
+                calls == 2
             }
-            calls == 2
-        }
 
         assertNull(timedOut)
     }
@@ -63,7 +63,10 @@ class GradleExecutionTest {
 
         assertEquals(GradleDeadline.None, RunMode.Preparation.deadline(hits))
         assertEquals(GradleDeadline.Fixed(900), RunMode.Baseline(timeoutSeconds = 900).deadline(hits))
-        assertEquals(GradleDeadline.TwoStage(limit, hits.resolve("7")), RunMode.Mutant(7, limit, failFast = false).deadline(hits))
+        assertEquals(
+            GradleDeadline.TwoStage(limit, hits.resolve("7")),
+            RunMode.Mutant(7, limit, failFast = false).deadline(hits),
+        )
     }
 
     @Test
@@ -79,7 +82,8 @@ class GradleExecutionTest {
         val interruption = InterruptedException()
         val failure = IllegalStateException("Could not list the processes")
 
-        val thrown = assertFailsWith<InterruptedException> { cancelOnInterruption({ throw failure }) { throw interruption } }
+        val thrown =
+            assertFailsWith<InterruptedException> { cancelOnInterruption({ throw failure }) { throw interruption } }
 
         assertSame(interruption, thrown)
         assertEquals(listOf<Throwable>(failure), thrown.suppressedExceptions)

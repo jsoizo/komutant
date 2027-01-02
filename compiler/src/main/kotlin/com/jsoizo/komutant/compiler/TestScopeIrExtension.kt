@@ -36,10 +36,10 @@ private val sourceOrigins = setOf("DEFINED", "LOCAL_FUNCTION", "LOCAL_FUNCTION_F
 private val jsFunction = FqName("kotlin.js.js")
 
 /**
- * Wraps the functions of a test compilation so that the runtime knows which test classes or files are running.
- * Every wrapped function records its owners as Gradle test filter patterns, such as `sample.LimitsTest`,
- * `sample.Outer*Inner` or `sample.LimitsTestKt`. A function of a base class is also owned by the subclasses that
- * inherit it, because a test runner calls it on behalf of the subclass.
+ * Wraps the functions of a test compilation so that the runtime knows which test classes or files are running. Every
+ * wrapped function records its owners as Gradle test filter patterns, such as `sample.LimitsTest`, `sample.Outer*Inner`
+ * or `sample.LimitsTestKt`. A function of a base class is also owned by the subclasses that inherit it, because a test
+ * runner calls it on behalf of the subclass.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class TestScopeIrExtension : IrGenerationExtension {
@@ -55,9 +55,12 @@ internal class TestScopeIrExtension : IrGenerationExtension {
     // The replacement of referenceFunctions does not exist in Kotlin 2.3.10
     @Suppress("DEPRECATION")
     private fun runtimeFunction(pluginContext: IrPluginContext, name: String): IrSimpleFunctionSymbol {
-        val symbol = pluginContext.referenceFunctions(
-            CallableId(FqName("com.jsoizo.komutant.runtime"), Name.identifier(name)),
-        ).singleOrNull() ?: error("Komutant requires exactly one com.jsoizo.komutant.runtime.$name(String)")
+        val symbol =
+            pluginContext
+                .referenceFunctions(
+                    CallableId(FqName("com.jsoizo.komutant.runtime"), Name.identifier(name)),
+                )
+                .singleOrNull() ?: error("Komutant requires exactly one com.jsoizo.komutant.runtime.$name(String)")
         if (symbol.owner.parameters.singleOrNull()?.type != pluginContext.irBuiltIns.stringType) {
             error("Komutant requires com.jsoizo.komutant.runtime.$name(String)")
         }
@@ -70,12 +73,14 @@ internal class TestScopeIrExtension : IrGenerationExtension {
 private fun moduleSubclasses(moduleFragment: IrModuleFragment): Map<IrClass, List<IrClass>> {
     val classes = buildList {
         for (file in moduleFragment.files) {
-            file.acceptVoid(object : IrVisitorVoid() {
-                override fun visitElement(element: IrElement) {
-                    if (element is IrClass && element.isTestClass()) add(element)
-                    element.acceptChildrenVoid(this)
-                }
-            })
+            file.acceptVoid(
+                object : IrVisitorVoid() {
+                    override fun visitElement(element: IrElement) {
+                        if (element is IrClass && element.isTestClass()) add(element)
+                        element.acceptChildrenVoid(this)
+                    }
+                },
+            )
         }
     }
     val declared = classes.toSet()
@@ -169,46 +174,61 @@ private class TestScopeVisitor(
         val body = checkNotNull(function.body)
         val builder = DeclarationIrBuilder(pluginContext, function.symbol, function.startOffset, function.endOffset)
         val unit = pluginContext.irBuiltIns.unitType
-        val statements = builder.irBlock(resultType = unit) {
-            when (body) {
-                is IrBlockBody -> body.statements.forEach { +it }
-                is IrExpressionBody -> +irReturn(body.expression)
-                else -> error("Unsupported body of ${function.name}")
+        val statements =
+            builder.irBlock(resultType = unit) {
+                when (body) {
+                    is IrBlockBody -> body.statements.forEach { +it }
+                    is IrExpressionBody -> +irReturn(body.expression)
+                    else -> error("Unsupported body of ${function.name}")
+                }
             }
-        }
         function.body = builder.irBlockBody {
             owners.forEach { owner -> +irCall(enter).apply { arguments[0] = irString(owner) } }
-            +irTry(unit, statements, emptyList(), builder.irBlock(resultType = unit) {
-                owners.forEach { owner -> +irCall(exit).apply { arguments[0] = irString(owner) } }
-            })
+            +irTry(
+                unit,
+                statements,
+                emptyList(),
+                builder.irBlock(resultType = unit) {
+                    owners.forEach { owner -> +irCall(exit).apply { arguments[0] = irString(owner) } }
+                },
+            )
         }
     }
 }
 
-/** Kotlin/Wasm compiles a call to `js` only as the single expression of a function body, so such a body must stay as it is. */
+/**
+ * Kotlin/Wasm compiles a call to `js` only as the single expression of a function body, so such a body must stay as it
+ * is.
+ */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrSimpleFunction.isJavaScript(): Boolean {
-    val statement = when (val body = body) {
-        is IrBlockBody -> body.statements.singleOrNull()
-        is IrExpressionBody -> body.expression
-        else -> null
-    }
+    val statement =
+        when (val body = body) {
+            is IrBlockBody -> body.statements.singleOrNull()
+            is IrExpressionBody -> body.expression
+            else -> null
+        }
     val call = ((statement as? IrReturn)?.value ?: statement) as? IrCall
     return call?.symbol?.owner?.fqNameWhenAvailable == jsFunction
 }
 
-/** A class that a test runner can name: a class declared in a file or in another class, but not a local or anonymous one. */
-private fun IrClass.isTestClass(): Boolean = !isCompanion && fqNameWhenAvailable != null && (parent is IrClass || parent is IrFile)
+/**
+ * A class that a test runner can name: a class declared in a file or in another class, but not a local or anonymous
+ * one.
+ */
+private fun IrClass.isTestClass(): Boolean =
+    !isCompanion && fqNameWhenAvailable != null && (parent is IrClass || parent is IrFile)
 
 /** The pattern of the nearest named class, or null for local and anonymous classes. */
 private fun classOwner(clazz: IrClass): String? {
     val fqName = clazz.fqNameWhenAvailable?.asString()?.takeIf { it.isNotEmpty() } ?: return null
     val packageName = clazz.fileOrNull?.packageFqName?.asString() ?: return null
-    val nestedName = when {
-        packageName.isEmpty() -> fqName
-        fqName.startsWith("$packageName.") -> fqName.removePrefix("$packageName.")
-        else -> return null
-    }
+    val nestedName =
+        when {
+            packageName.isEmpty() -> fqName
+            fqName.startsWith("$packageName.") -> fqName.removePrefix("$packageName.")
+            else -> return null
+        }
     val pattern = nestedName.replace('.', '*')
     return if (packageName.isEmpty()) pattern else "$packageName.$pattern"
 }
@@ -223,7 +243,10 @@ private fun facadeOwner(file: IrFile): String? {
 /** The name of the file class, as the Kotlin/JVM and Kotlin/Native backends derive it from the file name. */
 private fun facadeName(file: IrFile): String {
     val name = file.fileEntry.name.substringAfterLast('/').substringBefore('#').removeSuffix(".kt")
-    val identifier = name.map { if (it.isJavaIdentifierPart()) it else '_' }.joinToString("")
-        .let { if (it.isEmpty() || !it.first().isJavaIdentifierStart()) "_$it" else it }
+    val identifier =
+        name
+            .map { if (it.isJavaIdentifierPart()) it else '_' }
+            .joinToString("")
+            .let { if (it.isEmpty() || !it.first().isJavaIdentifierStart()) "_$it" else it }
     return identifier.replaceFirstChar(Char::uppercaseChar) + "Kt"
 }

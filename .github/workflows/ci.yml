@@ -16,6 +16,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  format:
+    name: Format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check Kotlin formatting
+        run: ./gradlew spotlessCheck
+
   jvm:
     name: JVM (Kotlin ${{ matrix.kotlin }}, Gradle ${{ matrix.gradle }}, JDK ${{ matrix.java }})
     runs-on: ubuntu-24.04
@@ -320,19 +341,20 @@ jobs:
     name: CI Result
     # A skipped job satisfies a required check, so evaluate the results even when a dependency fails
     if: always()
-    needs: [jvm, integration, windows-native]
+    needs: [format, jvm, integration, windows-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
     steps:
-      - name: Require JVM, integration, and Windows jobs to succeed
+      - name: Require format, JVM, integration, and Windows jobs to succeed
         env:
+          FORMAT_RESULT: ${{ needs.format.result }}
           JVM_RESULT: ${{ needs.jvm.result }}
           INTEGRATION_RESULT: ${{ needs.integration.result }}
           WINDOWS_RESULT: ${{ needs.windows-native.result }}
         run: |
-          if [[ "$JVM_RESULT" != success || "$INTEGRATION_RESULT" != success || "$WINDOWS_RESULT" != success ]]; then
-            echo "::error::JVM jobs finished with '$JVM_RESULT', integration with '$INTEGRATION_RESULT', and Windows with '$WINDOWS_RESULT'"
+          if [[ "$FORMAT_RESULT" != success || "$JVM_RESULT" != success || "$INTEGRATION_RESULT" != success || "$WINDOWS_RESULT" != success ]]; then
+            echo "::error::Format finished with '$FORMAT_RESULT', JVM jobs with '$JVM_RESULT', integration with '$INTEGRATION_RESULT', and Windows with '$WINDOWS_RESULT'"
             exit 1
           fi
 

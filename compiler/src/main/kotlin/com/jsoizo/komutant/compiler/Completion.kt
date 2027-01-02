@@ -31,21 +31,29 @@ internal fun IrElement.neverCompletes(omitting: IrElement? = null, includeInline
     fun exits(element: IrElement?): Boolean {
         if (element === omitting) return false
         return when (element) {
-            is IrLoop -> element.hasConstantTrueCondition() &&
-                element.selfAndDescendants().none { it is IrBreak && it.loop == element }
+            is IrLoop ->
+                element.hasConstantTrueCondition() &&
+                    element.selfAndDescendants().none { it is IrBreak && it.loop == element }
             is IrBlockBody -> element.statements.any(::exits)
             is IrContainerExpression -> element.statements.any(::exits)
             is IrTypeOperatorCall -> exits(element.argument)
             is IrVariable -> exits(element.initializer)
             is IrWhen -> element.branches.last() is IrElseBranch && element.branches.all { exits(it.result) }
-            is IrTry -> exits(element.finallyExpression) || exits(element.tryResult) && element.catches.all { exits(it.result) }
-            is IrCall -> element.type.isNothing() || includeInlineCalls &&
-                (element.arguments.any(::exits) || element.requiredInlineLambdas().any { lambda ->
-                    val body = lambda.function.body ?: return@any false
-                    exits(body) && body.selfAndDescendants().none {
-                        it is IrReturn && it.returnTargetSymbol == lambda.function.symbol && !exits(it.value)
-                    }
-                })
+            is IrTry ->
+                exits(element.finallyExpression) || exits(element.tryResult) && element.catches.all { exits(it.result) }
+            is IrCall ->
+                element.type.isNothing() ||
+                    includeInlineCalls &&
+                        (element.arguments.any(::exits) ||
+                            element.requiredInlineLambdas().any { lambda ->
+                                val body = lambda.function.body ?: return@any false
+                                exits(body) &&
+                                    body.selfAndDescendants().none {
+                                        it is IrReturn &&
+                                            it.returnTargetSymbol == lambda.function.symbol &&
+                                            !exits(it.value)
+                                    }
+                            })
             is IrExpression -> element.type.isNothing()
             else -> false
         }
@@ -57,8 +65,9 @@ internal fun IrElement.neverCompletes(omitting: IrElement? = null, includeInline
 private fun IrCall.requiredInlineLambdas(): List<IrFunctionExpression> {
     val function = symbol.owner
     if (!function.isInline || arguments.none { it is IrFunctionExpression }) return emptyList()
-    val contract = (firDeclaration() as? FirContractDescriptionOwner)?.contractDescription as? FirResolvedContractDescription
-        ?: return emptyList()
+    val contract =
+        (firDeclaration() as? FirContractDescriptionOwner)?.contractDescription as? FirResolvedContractDescription
+            ?: return emptyList()
     val parameters = function.parameters.filter { it.kind == IrParameterKind.Regular }
     return contract.effects.mapNotNull { effect ->
         val calls = effect.effect as? KtCallsEffectDeclaration<*, *> ?: return@mapNotNull null
@@ -68,8 +77,7 @@ private fun IrCall.requiredInlineLambdas(): List<IrFunctionExpression> {
     }
 }
 
-@OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrCall.firDeclaration() = symbol.owner.firDeclaration()
+@OptIn(UnsafeDuringIrConstructionAPI::class) internal fun IrCall.firDeclaration() = symbol.owner.firDeclaration()
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrSimpleFunction.firDeclaration() = let { function ->

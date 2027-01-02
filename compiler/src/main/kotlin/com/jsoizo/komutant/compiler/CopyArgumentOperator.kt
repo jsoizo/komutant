@@ -8,9 +8,10 @@ import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.renderer.render
 
-internal val copyArgumentOperator = MutantFinder(
-    find = { expression -> (expression as? IrCall)?.let(::copyArgumentMutants).orEmpty() },
-)
+internal val copyArgumentOperator =
+    MutantFinder(
+        find = { expression -> (expression as? IrCall)?.let(::copyArgumentMutants).orEmpty() },
+    )
 
 private class WrittenArgument(val index: Int, val name: String, val range: SourceRange, val isNamed: Boolean)
 
@@ -22,13 +23,22 @@ private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
     val arguments = writtenArguments(call, list) ?: return emptyList()
 
     return arguments.map { omitted ->
-        val kept = arguments.filter { it !== omitted }.map { argument ->
-            val text = source.textOf(argument.range)
-            if (argument.isNamed || argument.range.start < omitted.range.start) text else " ${argument.name} = ${text.trimStart()}"
-        }
+        val kept =
+            arguments
+                .filter { it !== omitted }
+                .map { argument ->
+                    val text = source.textOf(argument.range)
+                    if (argument.isNamed || argument.range.start < omitted.range.start) text
+                    else " ${argument.name} = ${text.trimStart()}"
+                }
         val written = if (omitted === arguments.first()) kept.joinToString(",").trimStart() else kept.joinToString(",")
         val replacement = source.textOf(range.copy(end = list.start)) + written + ")"
-        Mutant(MutatorName.CopyArgument, range, replacement, Rewrite.ChangeCall(call, call.symbol, omittedParameterIndex = omitted.index))
+        Mutant(
+            MutatorName.CopyArgument,
+            range,
+            replacement,
+            Rewrite.ChangeCall(call, call.symbol, omittedParameterIndex = omitted.index),
+        )
     }
 }
 
@@ -36,7 +46,8 @@ private fun MutationContext.copyArgumentMutants(call: IrCall): List<Mutant> {
 private fun IrCall.copiesDataClass(): Boolean {
     val function = symbol.owner
     val copied = (function.parent as? IrClass)?.takeIf { it.isData } ?: return false
-    return function.name.asString() == "copy" && copied.functions.count { it.name == function.name } == 1 &&
+    return function.name.asString() == "copy" &&
+        copied.functions.count { it.name == function.name } == 1 &&
         // A private `copy` of a library is missing in the class, so the only one can still be another function
         function.parameters.drop(1).all { it.defaultValue != null }
 }
@@ -52,9 +63,13 @@ private fun MutationContext.argumentListOf(call: IrCall, range: SourceRange): So
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.writtenArguments(call: IrCall, list: SourceRange): List<WrittenArgument>? {
-    val values = call.arguments.withIndex().drop(1).mapNotNull { (index, argument) -> argument?.let { index to it } }
-        .map { (index, argument) -> index to (source.rangeOf(argument) ?: return null) }
-        .sortedBy { (_, value) -> value.start }
+    val values =
+        call.arguments
+            .withIndex()
+            .drop(1)
+            .mapNotNull { (index, argument) -> argument?.let { index to it } }
+            .map { (index, argument) -> index to (source.rangeOf(argument) ?: return null) }
+            .sortedBy { (_, value) -> value.start }
     val commas = values.zipWithNext { (_, value), (_, next) ->
         source.findToken(SourceRange(value.end, next.start), ",") ?: return null
     }
@@ -64,7 +79,6 @@ private fun MutationContext.writtenArguments(call: IrCall, list: SourceRange): L
         val name = call.symbol.owner.parameters[index].name
         val isNamed = source.textAfterToken(SourceRange(start, value.start), name.asString())?.startsWith("=") == true
         // The replacement of Name.render does not exist in Kotlin 2.3
-        @Suppress("DEPRECATION")
-        WrittenArgument(index, name.render(), SourceRange(start, end), isNamed)
+        @Suppress("DEPRECATION") WrittenArgument(index, name.render(), SourceRange(start, end), isNamed)
     }
 }

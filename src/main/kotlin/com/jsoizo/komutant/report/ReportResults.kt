@@ -17,9 +17,19 @@ import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-internal enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
+internal enum class BaselineStatus {
+    PASSED,
+    ERROR,
+    TIMEOUT,
+}
 
-internal enum class MutantStatus { KILLED, SURVIVED, NO_COVERAGE, ERROR, TIMEOUT }
+internal enum class MutantStatus {
+    KILLED,
+    SURVIVED,
+    NO_COVERAGE,
+    ERROR,
+    TIMEOUT,
+}
 
 @Serializable
 internal data class Report(
@@ -36,8 +46,7 @@ internal data class Report(
     val targets: Map<String, ReportTarget>,
 )
 
-@Serializable
-internal data class ReportDiff(val base: String, val mergeBase: String)
+@Serializable internal data class ReportDiff(val base: String, val mergeBase: String)
 
 @Serializable(with = ReportTargetSerializer::class)
 internal sealed interface ReportTarget {
@@ -53,7 +62,8 @@ internal sealed interface ReportTarget {
 
     @Serializable
     @ConsistentCopyVisibility
-    data class ManifestUnavailable private constructor(
+    data class ManifestUnavailable
+    private constructor(
         override val mutants: List<ReportMutant>,
         val manifestError: ReportManifestError,
     ) : ReportTarget {
@@ -61,7 +71,8 @@ internal sealed interface ReportTarget {
     }
 }
 
-// ClassDiscriminatorMode would also omit the discriminator, but a root project can bring a kotlinx-serialization that lacks it
+// ClassDiscriminatorMode would also omit the discriminator, but a root project can bring a kotlinx-serialization that
+// lacks it
 internal object ReportTargetSerializer : JsonContentPolymorphicSerializer<ReportTarget>(ReportTarget::class) {
     override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ReportTarget> {
         val target = element as? JsonObject ?: throw SerializationException("Expected a JSON object for report target")
@@ -73,8 +84,7 @@ internal object ReportTargetSerializer : JsonContentPolymorphicSerializer<Report
     }
 }
 
-@Serializable
-internal data class ReportManifestError(val summary: String, val cause: String, val log: String)
+@Serializable internal data class ReportManifestError(val summary: String, val cause: String, val log: String)
 
 @Serializable
 internal data class ReportBaseline(
@@ -101,56 +111,82 @@ internal data class ReportMutant(
     val failedTests: List<String>? = null,
 )
 
-internal fun TargetResult.toReport(): ReportTarget = when (this) {
-    is TargetOutcome.ManifestUnavailable -> ReportTarget.ManifestUnavailable(ReportManifestError(summary, cause, log))
-    is TargetResult.ManifestLoaded -> ReportTarget.ManifestLoaded(
-        baseline = baseline.toReport(),
-        mutants = mutants.map { it.toReport() },
-        finalBaseline = finalBaseline?.toReport(),
-        skippedSources = skippedSources,
-    )
-}
+internal fun TargetResult.toReport(): ReportTarget =
+    when (this) {
+        is TargetOutcome.ManifestUnavailable ->
+            ReportTarget.ManifestUnavailable(ReportManifestError(summary, cause, log))
+        is TargetResult.ManifestLoaded ->
+            ReportTarget.ManifestLoaded(
+                baseline = baseline.toReport(),
+                mutants = mutants.map { it.toReport() },
+                finalBaseline = finalBaseline?.toReport(),
+                skippedSources = skippedSources,
+            )
+    }
 
-internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline = when (this) {
-    is BaselineResult.Passed -> ReportBaseline(status, log = log)
-    is BaselineResult.Timeout -> ReportBaseline(
-        status, "Gradle exceeded ${timeoutSeconds}s; if the tests need more time, increase baselineTimeoutSeconds", log,
-    )
-    is BaselineResult.Error -> ReportBaseline(status, reason.describe(), log, reason.failedTests())
-}
+internal fun BaselineResult.toReport(log: String = this.log): ReportBaseline =
+    when (this) {
+        is BaselineResult.Passed -> ReportBaseline(status, log = log)
+        is BaselineResult.Timeout ->
+            ReportBaseline(
+                status,
+                "Gradle exceeded ${timeoutSeconds}s; if the tests need more time, increase baselineTimeoutSeconds",
+                log,
+            )
+        is BaselineResult.Error -> ReportBaseline(status, reason.describe(), log, reason.failedTests())
+    }
 
-private fun Reason.Baseline.failedTests(): List<String>? = when (this) {
-    is Reason.BaselineTestsFailed -> failures.tests
-    Reason.HitsMissingFromManifest, Reason.MutantListChangedDuringBaseline, Reason.TestTaskFailed, is Reason.Execution -> null
-}
+private fun Reason.Baseline.failedTests(): List<String>? =
+    when (this) {
+        is Reason.BaselineTestsFailed -> failures.tests
+        Reason.HitsMissingFromManifest,
+        Reason.MutantListChangedDuringBaseline,
+        Reason.TestTaskFailed,
+        is Reason.Execution -> null
+    }
 
-private fun MutantResult.toReport(): ReportMutant = with(mutation) {
-    ReportMutant(
-        id, file, line, column, endLine, endColumn, mutatorName, original, replacement,
-        outcome.status, outcome.reasonText(), outcome.log(), outcome.failedTests(),
-    )
-}
+private fun MutantResult.toReport(): ReportMutant =
+    with(mutation) {
+        ReportMutant(
+            id,
+            file,
+            line,
+            column,
+            endLine,
+            endColumn,
+            mutatorName,
+            original,
+            replacement,
+            outcome.status,
+            outcome.reasonText(),
+            outcome.log(),
+            outcome.failedTests(),
+        )
+    }
 
 internal val BaselineResult.status: BaselineStatus
-    get() = when (this) {
-        is BaselineResult.Passed -> BaselineStatus.PASSED
-        is BaselineResult.Timeout -> BaselineStatus.TIMEOUT
-        is BaselineResult.Error -> BaselineStatus.ERROR
-    }
+    get() =
+        when (this) {
+            is BaselineResult.Passed -> BaselineStatus.PASSED
+            is BaselineResult.Timeout -> BaselineStatus.TIMEOUT
+            is BaselineResult.Error -> BaselineStatus.ERROR
+        }
 
 internal val MutantOutcome.status: MutantStatus
-    get() = when (this) {
-        MutantOutcome.NotReached -> MutantStatus.NO_COVERAGE
-        is MutantOutcome.Survived -> MutantStatus.SURVIVED
-        is MutantOutcome.Killed -> MutantStatus.KILLED
-        is MutantOutcome.Timeout -> MutantStatus.TIMEOUT
-        is MutantOutcome.Error -> MutantStatus.ERROR
-    }
+    get() =
+        when (this) {
+            MutantOutcome.NotReached -> MutantStatus.NO_COVERAGE
+            is MutantOutcome.Survived -> MutantStatus.SURVIVED
+            is MutantOutcome.Killed -> MutantStatus.KILLED
+            is MutantOutcome.Timeout -> MutantStatus.TIMEOUT
+            is MutantOutcome.Error -> MutantStatus.ERROR
+        }
 
-private fun MutantOutcome.log(): String? = when (this) {
-    MutantOutcome.NotReached -> null
-    is MutantOutcome.Survived -> log
-    is MutantOutcome.Killed -> log
-    is MutantOutcome.Timeout -> log
-    is MutantOutcome.Error -> log
-}
+private fun MutantOutcome.log(): String? =
+    when (this) {
+        MutantOutcome.NotReached -> null
+        is MutantOutcome.Survived -> log
+        is MutantOutcome.Killed -> log
+        is MutantOutcome.Timeout -> log
+        is MutantOutcome.Error -> log
+    }

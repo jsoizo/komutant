@@ -41,14 +41,17 @@ internal fun MutationContext.breaksSmartCastByRemoving(call: IrCall): Boolean {
     var child: IrElement = call
     for (parent in ancestorsOf(call)) {
         if (parent is IrClass || (parent is IrFunction && parentOf(parent) !is IrFunctionExpression)) break
-        if (parent is IrBranch && parent.result === child &&
-            parent.result.neverCompletes(includeInlineCalls = true) &&
-            !parent.result.neverCompletes(omitting = call, includeInlineCalls = true)
+        if (
+            parent is IrBranch &&
+                parent.result === child &&
+                parent.result.neverCompletes(includeInlineCalls = true) &&
+                !parent.result.neverCompletes(omitting = call, includeInlineCalls = true)
         ) {
             val conditional = parentOf(parent) as? IrWhen ?: break
             val otherBranches = conditional.branches.filterNot { it === parent }
-            val narrowed = conditionNarrowings(parent.condition, false) +
-                otherBranches.flatMap { conditionNarrowings(it.condition, true) }
+            val narrowed =
+                conditionNarrowings(parent.condition, false) +
+                    otherBranches.flatMap { conditionNarrowings(it.condition, true) }
             val assigned = otherBranches.flatMap { it.result.assignmentNarrowings() }
             if ((narrowed + assigned).any { runsCastAfter(it, conditional) }) return true
         }
@@ -72,7 +75,8 @@ private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpress
         operator != null -> {
             val evaluatesRight = operator.left === expression && outcome == operator.isAnd
             val narrowedAgain = evaluatesRight && narrowings(operator.right, outcome).any { it.implies(narrowing) }
-            (evaluatesRight && hasCast(narrowing, operator.right)) || (!narrowedAgain && runsCast(narrowing, conditional, outcome))
+            (evaluatesRight && hasCast(narrowing, operator.right)) ||
+                (!narrowedAgain && runsCast(narrowing, conditional, outcome))
         }
         parent.condition !== expression -> runsCastAfter(narrowing, expression)
         else -> {
@@ -91,12 +95,15 @@ private fun MutationContext.runsCast(narrowing: Narrowing, expression: IrExpress
 private fun MutationContext.runsCastAfter(narrowing: Narrowing, element: IrElement): Boolean {
     val parent = parentOf(element) ?: return false
     if (parent is IrFunction || parent is IrClass || parent is IrReturn || parent is IrThrow) return false
-    val runs = when (parent) {
-        is IrBranch -> parent.condition === element && (hasCast(narrowing, parent.result) || hasCast(narrowing, laterBranches(parent)))
-        is IrWhen -> false
-        is IrLoop -> parent.condition === element && hasCast(narrowing, parent.body)
-        else -> parent.children().dropWhile { it !== element }.drop(1).any { hasCast(narrowing, it) }
-    }
+    val runs =
+        when (parent) {
+            is IrBranch ->
+                parent.condition === element &&
+                    (hasCast(narrowing, parent.result) || hasCast(narrowing, laterBranches(parent)))
+            is IrWhen -> false
+            is IrLoop -> parent.condition === element && hasCast(narrowing, parent.body)
+            else -> parent.children().dropWhile { it !== element }.drop(1).any { hasCast(narrowing, it) }
+        }
     return runs || runsCastAfter(narrowing, parent)
 }
 
@@ -104,9 +111,13 @@ private fun MutationContext.laterBranches(branch: IrBranch): List<IrBranch> =
     (parentOf(branch) as? IrWhen)?.branches.orEmpty().dropWhile { it !== branch }.drop(1)
 
 private fun IrElement.children(): List<IrElement> = buildList {
-    acceptChildrenVoid(object : IrVisitorVoid() {
-        override fun visitElement(element: IrElement) { add(element) }
-    })
+    acceptChildrenVoid(
+        object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                add(element)
+            }
+        },
+    )
 }
 
 private fun IrElement.leavesLoop(): Boolean = this is IrBreak || children().any { it.leavesLoop() }
@@ -125,29 +136,33 @@ private fun MutationContext.hasCast(narrowing: Narrowing, branches: List<IrBranc
 
 private fun MutationContext.hasCast(narrowing: Narrowing, element: IrElement?): Boolean {
     var found = false
-    element?.acceptVoid(object : IrVisitorVoid() {
-        override fun visitElement(element: IrElement) {
-            if (!found) element.acceptChildrenVoid(this)
-        }
+    element?.acceptVoid(
+        object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                if (!found) element.acceptChildrenVoid(this)
+            }
 
-        override fun visitWhen(expression: IrWhen) {
-            found = found || hasCast(narrowing, expression.branches)
-        }
+            override fun visitWhen(expression: IrWhen) {
+                found = found || hasCast(narrowing, expression.branches)
+            }
 
-        override fun visitTypeOperator(expression: IrTypeOperatorCall) {
-            // `null is T` is false, so the implicit cast to `Any` in a later type check cannot fail
-            val isSafeCheck = narrowing.type == null && isCast(expression.argument, narrowing) &&
-                expression.operator in setOf(IrTypeOperator.INSTANCEOF, IrTypeOperator.NOT_INSTANCEOF)
-            if (isSafeCheck) return
-            found = found || isCast(expression, narrowing)
-            super.visitTypeOperator(expression)
-        }
+            override fun visitTypeOperator(expression: IrTypeOperatorCall) {
+                // `null is T` is false, so the implicit cast to `Any` in a later type check cannot fail
+                val isSafeCheck =
+                    narrowing.type == null &&
+                        isCast(expression.argument, narrowing) &&
+                        expression.operator in setOf(IrTypeOperator.INSTANCEOF, IrTypeOperator.NOT_INSTANCEOF)
+                if (isSafeCheck) return
+                found = found || isCast(expression, narrowing)
+                super.visitTypeOperator(expression)
+            }
 
-        override fun visitCall(expression: IrCall) {
-            found = found || expression.unboxedArguments().any { it.stableValue() == narrowing.value }
-            super.visitCall(expression)
-        }
-    })
+            override fun visitCall(expression: IrCall) {
+                found = found || expression.unboxedArguments().any { it.stableValue() == narrowing.value }
+                super.visitCall(expression)
+            }
+        },
+    )
     return found
 }
 
@@ -162,7 +177,9 @@ private fun MutationContext.isPassedAsNullable(cast: IrTypeOperatorCall): Boolea
         is IrMemberAccessExpression<*> -> {
             val parameter = (user.symbol.owner as? IrFunction)?.parameters?.getOrNull(user.arguments.indexOf(cast))
             // Java code can reject `null` even if its parameter type allows it
-            parameter?.type?.let { it.isMarkedNullable() && !it.hasAnnotation(StandardClassIds.Annotations.FlexibleNullability) } == true
+            parameter?.type?.let {
+                it.isMarkedNullable() && !it.hasAnnotation(StandardClassIds.Annotations.FlexibleNullability)
+            } == true
         }
         is IrReturn -> (user.returnTargetSymbol.owner as? IrFunction)?.returnType?.isMarkedNullable() == true
         else -> false
@@ -170,11 +187,14 @@ private fun MutationContext.isPassedAsNullable(cast: IrTypeOperatorCall): Boolea
 }
 
 private fun MutationContext.isCast(expression: IrExpression, narrowing: Narrowing): Boolean {
-    if (expression !is IrTypeOperatorCall || expression.operator != IrTypeOperator.IMPLICIT_CAST ||
-        expression.argument.stableValue() != narrowing.value
-    ) return false
-    val onlyExcludesNull = expression.argument.type.makeNotNull()
-        .isSubtypeOf(expression.typeOperand.makeNotNull(), typeSystem)
+    if (
+        expression !is IrTypeOperatorCall ||
+            expression.operator != IrTypeOperator.IMPLICIT_CAST ||
+            expression.argument.stableValue() != narrowing.value
+    )
+        return false
+    val onlyExcludesNull =
+        expression.argument.type.makeNotNull().isSubtypeOf(expression.typeOperand.makeNotNull(), typeSystem)
     if (!onlyExcludesNull) return true
     return narrowing.excludesNull && !(narrowing.type == null && isPassedAsNullable(expression))
 }

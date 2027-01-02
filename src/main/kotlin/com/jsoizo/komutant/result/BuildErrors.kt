@@ -11,7 +11,8 @@ internal fun buildErrors(log: File): List<String> =
         .ifEmpty { log.useLines { firstFailure(it) } }
 
 private fun firstFailure(lines: Sequence<String>): List<String> =
-    lines.dropWhile { it != FAILURE_HEADER }
+    lines
+        .dropWhile { it != FAILURE_HEADER }
         .drop(1)
         .takeWhile { !it.startsWith("* ") }
         .take(MAX_FAILURE_LINES)

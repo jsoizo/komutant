@@ -1,8 +1,8 @@
 import com.jsoizo.komutant.checks.readReport
 import com.vanniktech.maven.publish.DeploymentValidation
+import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugin.compatibility.compatibility
 import org.gradle.plugins.signing.SigningExtension
-import org.gradle.api.tasks.compile.JavaCompile
 
 buildscript {
     repositories { mavenCentral() }
@@ -13,12 +13,15 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.maven.publish.base)
+    alias(libs.plugins.spotless)
     id("com.gradle.plugin-publish") version "2.2.1"
     id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "com.jsoizo"
+
 version = libs.versions.mutation.get()
+
 val isSnapshot = version.toString().endsWith("-SNAPSHOT")
 
 repositories { mavenCentral() }
@@ -27,6 +30,7 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
+
 kotlin {
     explicitApi()
     compilerOptions {
@@ -39,6 +43,20 @@ kotlin {
 
 tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+spotless {
+    kotlin {
+        target("**/*.kt", "**/*.kts")
+        targetExclude(
+            "**/build/**",
+            // Coding agents keep worktrees of other branches here
+            ".claude/**",
+            // The lists of mutants next to these files name lines and columns
+            "compiler/src/test/examples/**",
+        )
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure { it.setMaxWidth(120) }
+    }
 }
 
 gradlePlugin {
@@ -97,9 +115,10 @@ publishing {
     }
 }
 
-val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent ||
-    providers.gradleProperty("signing.keyId").isPresent ||
-    providers.gradleProperty("signing.secretKeyRingFile").isPresent
+val hasSigningKey =
+    providers.gradleProperty("signingInMemoryKey").isPresent ||
+        providers.gradleProperty("signing.keyId").isPresent ||
+        providers.gradleProperty("signing.secretKeyRingFile").isPresent
 
 mavenPublishing {
     // The release workflow waits for Maven Central in a job that can be rerun. Uploading the same version again fails.
@@ -116,12 +135,16 @@ extensions.configure<SigningExtension>("signing") {
 if (isSnapshot) {
     val publishPlugin = "publishPluginMavenPublicationToMavenCentralRepository"
     val publishMarker = "publishKotlinMutationPluginMarkerMavenPublicationToMavenCentralRepository"
-    tasks.matching { it.name == publishPlugin }.configureEach {
-        mustRunAfter(":compiler:publishToMavenCentral")
-    }
-    tasks.matching { it.name == publishMarker }.configureEach {
-        mustRunAfter(publishPlugin)
-    }
+    tasks
+        .matching { it.name == publishPlugin }
+        .configureEach {
+            mustRunAfter(":compiler:publishToMavenCentral")
+        }
+    tasks
+        .matching { it.name == publishMarker }
+        .configureEach {
+            mustRunAfter(publishPlugin)
+        }
 }
 
 if (!isSnapshot) {
@@ -136,13 +159,17 @@ if (!isSnapshot) {
     }
 }
 
-val bundled = configurations.create("bundled") {
-    isTransitive = false
-    isCanBeConsumed = false
-    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
-}
+val bundled =
+    configurations.create("bundled") {
+        isTransitive = false
+        isCanBeConsumed = false
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+
 configurations.compileOnly { extendsFrom(bundled) }
+
 configurations.testImplementation { extendsFrom(bundled) }
+
 // Shadow publishes only the dependencies of its own configuration by default
 configurations.shadowRuntimeElements { extendsFrom(configurations.implementation.get()) }
 
@@ -169,20 +196,26 @@ tasks.shadowJar {
     relocate("kotlinx.html", "com.jsoizo.komutant.shaded.html")
     minimize()
 }
+
 java.withSourcesJar()
+
 tasks.named<Jar>("sourcesJar") { from(project(":contract").file("src/main/kotlin")) }
+
 tasks.test {
     useJUnitPlatform()
     inputs.dir("schemas").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.processResources {
-    val metadata = mapOf(
-        "group" to project.group.toString(),
-        "version" to project.version.toString(),
-        "kotlinLines" to listOf(libs.versions.kotlin23, libs.versions.kotlin24, libs.versions.kotlin)
-            .joinToString(",") { it.get().substringBeforeLast('.') },
-    )
+    val metadata =
+        mapOf(
+            "group" to project.group.toString(),
+            "version" to project.version.toString(),
+            "kotlinLines" to
+                listOf(libs.versions.kotlin23, libs.versions.kotlin24, libs.versions.kotlin).joinToString(",") {
+                    it.get().substringBeforeLast('.')
+                },
+        )
     inputs.properties(metadata)
     filesMatching("com/jsoizo/komutant/configuration/compiler.properties") { expand(metadata) }
 }
@@ -202,11 +235,20 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         commandLine(gradle.gradleHomeDir!!.resolve("bin/$launcher"), "-p", directory, "testMutant")
         if (gradle.startParameter.isOffline) args("--offline")
         listOf(
-            "komutant.targets", "komutant.baselineTimeoutSeconds", "komutant.timeoutSeconds", "komutant.failFast", "komutant.diffBase",
-            "komutant.failOnSurvivors", "sample.kotlinVersion", "sample.agpVersion", "sample.androidFirst", "sample.existingHostTests",
-        ).forEach { key ->
-            providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
-        }
+                "komutant.targets",
+                "komutant.baselineTimeoutSeconds",
+                "komutant.timeoutSeconds",
+                "komutant.failFast",
+                "komutant.diffBase",
+                "komutant.failOnSurvivors",
+                "sample.kotlinVersion",
+                "sample.agpVersion",
+                "sample.androidFirst",
+                "sample.existingHostTests",
+            )
+            .forEach { key ->
+                providers.gradleProperty(key).orNull?.let { args("-P$key=$it") }
+            }
     }
 
     tasks.register(checkTask) {
@@ -218,18 +260,21 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
         val requested = providers.gradleProperty("komutant.targets").orNull?.split(',')?.map(String::trim)
         doLast {
             val results = readReport(reportFile).targets
-            val actual = results.flatMap { (target, result) ->
-                result.mutants.map { mutant ->
-                    val change = "${mutant.original} → ${mutant.replacement}".replace("\n", "\\n")
-                    "$target ${mutant.file}:${mutant.line}:${mutant.column} ${mutant.status} $change"
-                }
-            }.sorted()
+            val actual =
+                results
+                    .flatMap { (target, result) ->
+                        result.mutants.map { mutant ->
+                            val change = "${mutant.original} → ${mutant.replacement}".replace("\n", "\\n")
+                            "$target ${mutant.file}:${mutant.line}:${mutant.column} ${mutant.status} $change"
+                        }
+                    }
+                    .sorted()
             val targets = requested ?: results.keys
             val expected = expectedFile.readLines().filter { it.substringBefore(' ') in targets }.sorted()
             if (actual.isEmpty() || actual != expected) {
                 throw GradleException(
                     (listOf("Sample results differ from $expectedFile", "Expected:") + expected + "Actual:" + actual)
-                        .joinToString("\n")
+                        .joinToString("\n"),
                 )
             }
         }
@@ -237,7 +282,9 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
 }
 
 registerSample("samples/kmp", "KMP", runTask = "testMutant", checkTask = "checkSample")
+
 registerSample("samples/android", "Android", runTask = "testMutantAndroid", checkTask = "checkAndroidSample")
+
 registerSample("samples/ios", "Apple simulator", runTask = "testMutantIos", checkTask = "checkIosSample")
 
 apply(from = "gradle/check-integration.gradle.kts")

@@ -8,14 +8,15 @@ import org.junit.jupiter.api.io.TempDir
 
 @UsesTestPlugin
 class SkippedMutantsTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @TestFactory
     fun skipsOnlyChangesThatBreakTheProgram(): List<DynamicTest> =
-        examples().filter { it.skippedList.exists() }.map { example ->
-            dynamicTest(example.name) { checkSkipped(example, directory.resolve(example.name)) }
-        }
+        examples()
+            .filter { it.skippedList.exists() }
+            .map { example ->
+                dynamicTest(example.name) { checkSkipped(example, directory.resolve(example.name)) }
+            }
 }
 
 private fun checkSkipped(example: Example, directory: File) {
@@ -24,21 +25,25 @@ private fun checkSkipped(example: Example, directory: File) {
     val plugin = testPlugin(subdirectory("plugin"), RequiredCodeRegistrar::class)
     val all = compile(subdirectory("all"), jvm = example.source, operators = example.operators, plugin = plugin)
     val skipped = all.manifest.filter { it - "id" !in kept.map { mutant -> mutant - "id" } }
-    val variants = compileVariants(
-        subdirectory("variants"), listOf(example.source) + skipped.map { example.source.withReplacement(it) },
-    )
-    val lines = ProgramRunner().use { runner ->
-        fun run(id: Int) = runner.run(MainFunction(all.classes, "JvmKt"), "The skipped mutant $id", id).output
-        val original = run(BASELINE)
-        skipped.zip(variants.drop(1)) { mutant, variant ->
-            val mark = when {
-                run(mutant.id).newFailure(original) != null -> ""
-                variant != null -> "  [could be kept: the change compiles and runs]"
-                else -> "  [could be kept: the mutant runs]"
+    val variants =
+        compileVariants(
+            subdirectory("variants"),
+            listOf(example.source) + skipped.map { example.source.withReplacement(it) },
+        )
+    val lines =
+        ProgramRunner().use { runner ->
+            fun run(id: Int) = runner.run(MainFunction(all.classes, "JvmKt"), "The skipped mutant $id", id).output
+            val original = run(BASELINE)
+            skipped.zip(variants.drop(1)) { mutant, variant ->
+                val mark =
+                    when {
+                        run(mutant.id).newFailure(original) != null -> ""
+                        variant != null -> "  [could be kept: the change compiles and runs]"
+                        else -> "  [could be kept: the mutant runs]"
+                    }
+                mutant.describe() + mark
             }
-            mutant.describe() + mark
         }
-    }
     if (updatesExamples) example.skippedList.writeText(lines.joinToString("") { "$it\n" })
     assertListed(lines, example.skippedList)
 }

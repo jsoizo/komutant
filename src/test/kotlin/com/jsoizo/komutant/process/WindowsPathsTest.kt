@@ -11,9 +11,10 @@ class WindowsPathsTest {
 
     @Test
     fun rejectsPathsOutsideTheSystemCodePage() {
-        val error = assertFailsWith<IOException> {
-            WindowsTestJob.requireEncodable(path, Charset.forName("windows-1252"), "Set TEMP.")
-        }
+        val error =
+            assertFailsWith<IOException> {
+                WindowsTestJob.requireEncodable(path, Charset.forName("windows-1252"), "Set TEMP.")
+            }
 
         assertContains(error.message.orEmpty(), path)
         assertContains(error.message.orEmpty(), "Set TEMP.")

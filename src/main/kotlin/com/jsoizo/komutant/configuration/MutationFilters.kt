@@ -14,11 +14,12 @@ internal data class MutationFilters(
     val excludedTests: List<String> = emptyList(),
 )
 
-internal fun MutationExtension.resolveFilters(): MutationFilters = MutationFilters(
-    includedFiles = includedFiles.get().sorted(),
-    excludedFiles = excludedFiles.get().sorted(),
-    includedOperators = includedOperators.get().sorted(),
-    excludedOperators = excludedOperators.get().sorted(),
-    excludedCalls = excludedCalls.get().sorted(),
-    excludedTests = excludedTests.get().sorted(),
-)
+internal fun MutationExtension.resolveFilters(): MutationFilters =
+    MutationFilters(
+        includedFiles = includedFiles.get().sorted(),
+        excludedFiles = excludedFiles.get().sorted(),
+        includedOperators = includedOperators.get().sorted(),
+        excludedOperators = excludedOperators.get().sorted(),
+        excludedCalls = excludedCalls.get().sorted(),
+        excludedTests = excludedTests.get().sorted(),
+    )

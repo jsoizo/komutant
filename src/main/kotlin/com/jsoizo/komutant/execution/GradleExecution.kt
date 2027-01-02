@@ -25,21 +25,27 @@ internal fun awaitGradleTimeout(
     }
 }
 
-internal fun <T> cancelOnInterruption(cancelBuild: () -> Unit, awaitBuild: () -> T): T = try {
-    awaitBuild()
-} catch (interrupted: InterruptedException) {
+internal fun <T> cancelOnInterruption(cancelBuild: () -> Unit, awaitBuild: () -> T): T =
     try {
-        cancelBuild()
-    } catch (error: Exception) {
-        interrupted.addSuppressed(error)
+        awaitBuild()
+    } catch (interrupted: InterruptedException) {
+        try {
+            cancelBuild()
+        } catch (error: Exception) {
+            interrupted.addSuppressed(error)
+        }
+        throw interrupted
     }
-    throw interrupted
-}
 
 /** [hits] is null for a build that runs no tests. */
-internal fun readHitIds(hits: Path?): Set<Int> = if (hits == null) emptySet() else Files.newDirectoryStream(hits).use { paths ->
-    paths.map { path ->
-        val name = path.fileName.toString()
-        name.toIntOrNull() ?: throw IOException("Unexpected file in the hits directory: $name")
-    }.toSet()
-}
+internal fun readHitIds(hits: Path?): Set<Int> =
+    if (hits == null) emptySet()
+    else
+        Files.newDirectoryStream(hits).use { paths ->
+            paths
+                .map { path ->
+                    val name = path.fileName.toString()
+                    name.toIntOrNull() ?: throw IOException("Unexpected file in the hits directory: $name")
+                }
+                .toSet()
+        }

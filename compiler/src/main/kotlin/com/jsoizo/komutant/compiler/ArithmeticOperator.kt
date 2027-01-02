@@ -7,25 +7,28 @@ import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
 
-private val binaryChanges = listOf(
-    ArithmeticChange(IrStatementOrigin.PLUS, "+", "plus", "-", "minus"),
-    ArithmeticChange(IrStatementOrigin.MINUS, "-", "minus", "+", "plus"),
-    ArithmeticChange(IrStatementOrigin.MUL, "*", "times", "/", "div"),
-    ArithmeticChange(IrStatementOrigin.DIV, "/", "div", "*", "times"),
-    ArithmeticChange(IrStatementOrigin.PERC, "%", "rem", "*", "times"),
-)
+private val binaryChanges =
+    listOf(
+        ArithmeticChange(IrStatementOrigin.PLUS, "+", "plus", "-", "minus"),
+        ArithmeticChange(IrStatementOrigin.MINUS, "-", "minus", "+", "plus"),
+        ArithmeticChange(IrStatementOrigin.MUL, "*", "times", "/", "div"),
+        ArithmeticChange(IrStatementOrigin.DIV, "/", "div", "*", "times"),
+        ArithmeticChange(IrStatementOrigin.PERC, "%", "rem", "*", "times"),
+    )
 
-internal val arithmeticOperator = MutantFinder(
-    find = { expression ->
-        listOfNotNull((expression as? IrCall)?.let { binaryMutant(it) ?: unaryMinusMutant(it) })
-    },
-)
+internal val arithmeticOperator =
+    MutantFinder(
+        find = { expression ->
+            listOfNotNull((expression as? IrCall)?.let { binaryMutant(it) ?: unaryMinusMutant(it) })
+        },
+    )
 
 private fun MutationContext.binaryMutant(call: IrCall): Mutant? {
     val change = binaryChanges.changeOf(call) ?: return null
     val changedFunction = counterpartOf(call, change.changedFunction) ?: return null
     val range = source.rangeOf(call) ?: return null
-    val replacement = source.replaceToken(range, betweenOperands(call), change.token, change.changedToken) ?: return null
+    val replacement =
+        source.replaceToken(range, betweenOperands(call), change.token, change.changedToken) ?: return null
     return Mutant(MutatorName.ArithmeticOperator, range, replacement, Rewrite.ChangeCall(call, changedFunction))
 }
 

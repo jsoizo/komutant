@@ -3,9 +3,10 @@ package com.jsoizo.komutant.compiler
 import com.jsoizo.komutant.contract.MutatorName
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 
-internal val elvisOperator = MutantFinder(
-    find = { expression -> listOfNotNull(elvisMutant(expression)) },
-)
+internal val elvisOperator =
+    MutantFinder(
+        find = { expression -> listOfNotNull(elvisMutant(expression)) },
+    )
 
 private fun MutationContext.elvisMutant(expression: IrExpression): Mutant? {
     val elvis = expression.elvis() ?: return null

@@ -9,8 +9,7 @@ import kotlin.wasm.unsafe.withScopedMemoryAllocator
 @WasmImport("wasi_snapshot_preview1", "environ_sizes_get")
 private external fun environSizesGet(count: Int, bufferSize: Int): Int
 
-@WasmImport("wasi_snapshot_preview1", "environ_get")
-private external fun environGet(entries: Int, buffer: Int): Int
+@WasmImport("wasi_snapshot_preview1", "environ_get") private external fun environGet(entries: Int, buffer: Int): Int
 
 @WasmImport("wasi_snapshot_preview1", "path_open")
 private external fun pathOpen(
@@ -25,8 +24,7 @@ private external fun pathOpen(
     openedFd: Int,
 ): Int
 
-@WasmImport("wasi_snapshot_preview1", "fd_close")
-private external fun fdClose(fd: Int): Int
+@WasmImport("wasi_snapshot_preview1", "fd_close") private external fun fdClose(fd: Int): Int
 
 @WasmImport("wasi_snapshot_preview1", "fd_write")
 private external fun fdWrite(fd: Int, iovs: Int, iovsLength: Int, written: Int): Int
@@ -64,17 +62,18 @@ internal fun recordHit(directory: String, id: Int) = withScopedMemoryAllocator {
     val path = memory.allocate(name.size)
     for (index in name.indices) (path + index).storeByte(name[index])
     val openedFd = memory.allocate(Int.SIZE_BYTES)
-    val status = pathOpen(
-        directoryFd = directory.toInt(),
-        lookupFlags = 0,
-        path = path.address.toInt(),
-        pathLength = name.size,
-        openFlags = CREATE,
-        baseRights = 0,
-        inheritedRights = 0,
-        fdFlags = 0,
-        openedFd = openedFd.address.toInt(),
-    )
+    val status =
+        pathOpen(
+            directoryFd = directory.toInt(),
+            lookupFlags = 0,
+            path = path.address.toInt(),
+            pathLength = name.size,
+            openFlags = CREATE,
+            baseRights = 0,
+            inheritedRights = 0,
+            fdFlags = 0,
+            openedFd = openedFd.address.toInt(),
+        )
     check(status == 0) { "Komutant WASI could not create hit $id (errno $status)" }
     val closeStatus = fdClose(openedFd.loadInt())
     check(closeStatus == 0) { "Komutant WASI could not close hit $id (errno $closeStatus)" }
@@ -106,17 +105,18 @@ internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
                 val path = memory.allocate(name.size)
                 for (index in name.indices) (path + index).storeByte(name[index])
                 val openedFd = memory.allocate(Int.SIZE_BYTES)
-                val openStatus = pathOpen(
-                    directoryFd = hitDirectory.toInt(),
-                    lookupFlags = 0,
-                    path = path.address.toInt(),
-                    pathLength = name.size,
-                    openFlags = CREATE,
-                    baseRights = FD_WRITE,
-                    inheritedRights = 0,
-                    fdFlags = APPEND,
-                    openedFd = openedFd.address.toInt(),
-                )
+                val openStatus =
+                    pathOpen(
+                        directoryFd = hitDirectory.toInt(),
+                        lookupFlags = 0,
+                        path = path.address.toInt(),
+                        pathLength = name.size,
+                        openFlags = CREATE,
+                        baseRights = FD_WRITE,
+                        inheritedRights = 0,
+                        fdFlags = APPEND,
+                        openedFd = openedFd.address.toInt(),
+                    )
                 checkWasi("path_open hits.log", openStatus)
 
                 val line = "$id\t$owner\t\n".encodeToByteArray()
