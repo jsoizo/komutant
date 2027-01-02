@@ -9,14 +9,24 @@ internal data class ChangedLines(private val rangesByFile: Map<String, List<IntR
         rangesByFile[file].orEmpty().any { it.first <= lines.last && lines.first <= it.last }
 }
 
-/** Reads the output of `git diff --unified=0 --no-prefix`, where every line of a source file starts with `+` or `-`. */
-internal fun changedLinesByPath(patch: String): List<Pair<String, IntRange>> =
-    "\n$patch".split("\ndiff --git ").drop(1).flatMap { fileDiff ->
+/** The new content of a file as Git sees it: [blob] is its object ID, and [lines] are its changed lines. */
+internal class FileDiff(val path: String, val blob: String, val lines: List<IntRange>)
+
+/**
+ * Reads the output of `git diff --unified=0 --no-prefix --full-index`, where every line of a source file starts with
+ * `+` or `-`.
+ */
+internal fun fileDiffs(patch: String): List<FileDiff> =
+    "\n$patch".split("\ndiff --git ").drop(1).mapNotNull { fileDiff ->
         val lines = fileDiff.split('\n')
         val path = lines.firstOrNull { it.startsWith("+++ ") }?.removePrefix("+++ ")?.unquotedPath()
-        if (path == null) emptyList() else lines.mapNotNull(HUNK::find).map { path to it.changedLines() }
+        path?.let {
+            val (blob) = lines.firstNotNullOf(INDEX::find).destructured
+            FileDiff(it, blob, lines.mapNotNull(HUNK::find).map { hunk -> hunk.changedLines() })
+        }
     }
 
+private val INDEX = Regex("""^index \w+\.\.(\w+)""")
 private val HUNK = Regex("""^@@ -\S+ \+(\d+)(?:,(\d+))? @@""")
 
 private fun MatchResult.changedLines(): IntRange {

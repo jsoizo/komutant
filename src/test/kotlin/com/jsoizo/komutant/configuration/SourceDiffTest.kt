@@ -1,6 +1,8 @@
 package com.jsoizo.komutant.configuration
 
 import java.io.File
+import java.nio.file.Files
+import kotlin.io.path.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -179,10 +181,74 @@ class SourceDiffTest {
         createRepository("Logic.kt")
         writeLines(
             "Logic.kt",
-            listOf("++ Other.kt", "@@ -1 +40 @@", "diff --git Other.kt Other.kt", "text\r@@ -1 +50 @@"),
+            listOf("++ Other.kt", "@@ -1 +40 @@", "diff --git Other.kt Other.kt"),
         )
 
-        assertEquals(ChangedLines(mapOf("Logic.kt" to listOf(1..4))), diff().changedLines)
+        assertEquals(ChangedLines(mapOf("Logic.kt" to listOf(1..3))), diff().changedLines)
+    }
+
+    @Test
+    fun selectsTheWholeFileIfGitAndTheCompilerCountDifferentLines() {
+        createRepository()
+        git("config", "filter.header.clean", "sed 1d")
+        repository.resolve(".gitattributes").writeText("Filtered.kt filter=header\n")
+        val separators = mapOf("LoneCr.kt" to "\r", "DoubleCr.kt" to "\r\r\n", "Filtered.kt" to "\n")
+        fun write(edited: String) = separators.forEach { (file, separator) ->
+            module.resolve(file).writeText(listOf("header", "one", edited, "three", "").joinToString(separator))
+        }
+        module.mkdirs()
+        write("two")
+        commit()
+        git("branch", "-f", "base")
+        write("edited")
+
+        assertEquals(wholeFiles(*separators.keys.sorted().toTypedArray()), diff().changedLines)
+    }
+
+    @Test
+    fun countsOnlyTheEditedLinesOfAFileWithWindowsLineEndings() {
+        createRepository()
+        repository.resolve(".gitattributes").writeText("Attribute.kt text eol=crlf\nCommitted.kt -text\n")
+        git("config", "core.autocrlf", "true")
+        val files = listOf("Attribute.kt", "Committed.kt", "Configured.kt")
+        fun write(edited: String) = files.forEach { module.resolve(it).writeText("one\r\ntwo\r\n$edited\r\n") }
+        module.mkdirs()
+        write("three")
+        commit()
+        git("branch", "-f", "base")
+        write("edited")
+
+        assertEquals(ChangedLines(files.associateWith { listOf(3..3) }), diff().changedLines)
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    fun selectsTheWholeFileThatAChangedLinkPointsTo() {
+        createRepository("variants/A.kt", "variants/B.kt")
+        val link = module.resolve("src/Link.kt").apply { parentFile.mkdirs() }.toPath()
+        Files.createSymbolicLink(link, Path("../variants/A.kt"))
+        commit()
+        git("branch", "-f", "base")
+        Files.delete(link)
+        Files.createSymbolicLink(link, Path("../variants/B.kt"))
+
+        for (scope in DiffScope.entries) {
+            assertEquals(wholeFiles("variants/B.kt"), diff(scope = scope).changedLines, "$scope")
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    fun leavesOutLinksToFilesOutsideTheModule() {
+        createRepository("Logic.kt", "../other/Outside.kt")
+        Files.createSymbolicLink(module.resolve("Link.kt").toPath(), Path("../other/Outside.kt"))
+
+        for (state in listOf("untracked", "tracked")) {
+            for (scope in DiffScope.entries) {
+                assertTrue(diff(scope = scope).changedLines.isEmpty(), "$state, $scope")
+            }
+            git("add", ".")
+        }
     }
 
     @Test

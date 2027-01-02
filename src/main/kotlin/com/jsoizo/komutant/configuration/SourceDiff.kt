@@ -1,6 +1,8 @@
 package com.jsoizo.komutant.configuration
 
 import java.io.File
+import java.security.MessageDigest
+import java.util.HexFormat
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.process.ExecOutput
@@ -26,6 +28,7 @@ private val LINE_DIFF =
         "diff.relative=false",
         "diff",
         "--unified=0",
+        "--full-index",
         "--inter-hunk-context=0",
         "--find-renames",
         "-l1000",
@@ -78,12 +81,14 @@ internal fun sourceDiff(project: Project, base: String, scope: DiffScope): Sourc
     // The manifest has canonical paths, while Git can keep the old case of a renamed file on macOS
     val root = project.projectDir.canonicalFile
 
+    fun inModule(file: File): File? = file.canonicalFile.takeIf { it.startsWith(root) }
+
     fun wholeFiles(paths: ExecOutput): List<Pair<File, IntRange>> =
         paths
             .textOrFail()
             .split('\u0000')
             .filter { it.endsWith(".kt") }
-            .map { root.resolve(it).canonicalFile to WHOLE_FILE }
+            .mapNotNull { path -> inModule(root.resolve(path))?.let { it to WHOLE_FILE } }
 
     val tracked =
         when (scope) {
@@ -93,9 +98,12 @@ internal fun sourceDiff(project: Project, base: String, scope: DiffScope): Sourc
                 )
             DiffScope.LINE -> {
                 val repository = File(git("rev-parse", "--show-toplevel").textOrFail().removeSuffix("\n"))
-                changedLinesByPath(git(*LINE_DIFF, mergeBase, "--", KOTLIN_FILES).textOrFail())
-                    .map { (path, lines) -> repository.resolve(path).canonicalFile to lines }
-                    .filter { (file) -> file.startsWith(root) }
+                fileDiffs(git(*LINE_DIFF, mergeBase, "--", KOTLIN_FILES).textOrFail())
+                    .mapNotNull { diff -> inModule(repository.resolve(diff.path))?.let { it to diff } }
+                    .flatMap { (file, diff) ->
+                        val lines = if (file.hasTheLinesOf(diff.blob)) diff.lines else listOf(WHOLE_FILE)
+                        lines.map { file to it }
+                    }
             }
         }
     val untracked = wholeFiles(git("ls-files", "-z", "--others", "--exclude-standard"))
@@ -105,4 +113,21 @@ internal fun sourceDiff(project: Project, base: String, scope: DiffScope): Sourc
             { (_, lines) -> lines },
         )
     return SourceDiff(base, mergeBase, scope, ChangedLines(rangesByFile))
+}
+
+/**
+ * Whether Git and the Kotlin compiler count the same lines. They do not if a clean filter changed the lines or the file
+ * is a link, and only the compiler ends a line at a CR without an LF.
+ */
+private fun File.hasTheLinesOf(blob: String): Boolean {
+    if (!isFile) return false
+    val text = readText(Charsets.ISO_8859_1)
+    val unixText = text.replace("\r\n", "\n")
+    return '\r' !in unixText && (text.hasObjectId(blob) || unixText.hasObjectId(blob))
+}
+
+private fun String.hasObjectId(id: String): Boolean {
+    val algorithm = if (id.length == 64) "SHA-256" else "SHA-1"
+    val digest = MessageDigest.getInstance(algorithm).digest("blob $length\u0000$this".toByteArray(Charsets.ISO_8859_1))
+    return HexFormat.of().formatHex(digest) == id
 }
