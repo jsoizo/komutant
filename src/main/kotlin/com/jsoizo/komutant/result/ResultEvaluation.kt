@@ -24,8 +24,23 @@ internal fun evaluateBaseline(run: TestExecution, manifestIds: Set<Int>, mutantL
         is TestExecution.Passed ->
             when {
                 !mutantListUnchanged -> BaselineResult.Error(Reason.MutantListChangedDuringBaseline, run.log)
-                !manifestIds.containsAll(run.hits) -> BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
-                else -> BaselineResult.Passed(run.log, run.tests, run.hits, run.testTimes, run.testClassesByHit)
+                run.hits.any { kotlin.math.abs(it) !in manifestIds } ->
+                    BaselineResult.Error(Reason.HitsMissingFromManifest, run.log)
+                else -> {
+                    val eligible = run.hits.filterTo(mutableSetOf()) { it > 0 }
+                    val nonDiverging =
+                        run.hits.mapNotNullTo(mutableSetOf()) { hit ->
+                            if (hit < 0 && -hit !in eligible) -hit else null
+                        }
+                    BaselineResult.Passed(
+                        run.log,
+                        run.tests,
+                        eligible,
+                        run.testTimes,
+                        run.testClassesByHit,
+                        nonDiverging,
+                    )
+                }
             }
         is TestExecution.Failed ->
             when (run.cause) {
@@ -74,6 +89,7 @@ internal fun evaluateMutant(
 internal fun MutantOutcome.reasons(): List<Reason.Mutant> =
     when (this) {
         MutantOutcome.NotReached -> emptyList()
+        MutantOutcome.NoDivergence -> listOf(Reason.NoDivergence)
         is MutantOutcome.Survived -> listOfNotNull(Reason.TestInventoryChanged.takeIf { testInventoryChanged })
         is MutantOutcome.Killed ->
             listOfNotNull(
@@ -92,5 +108,6 @@ private fun MutantOutcome.testFailures(): KillCause.TestFailures? =
         is MutantOutcome.Error -> testFailures
         is MutantOutcome.Survived,
         is MutantOutcome.Timeout,
+        MutantOutcome.NoDivergence,
         MutantOutcome.NotReached -> null
     }

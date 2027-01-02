@@ -43,7 +43,7 @@
         "baseline": { "$ref": "#/$defs/baseline" },
         "manifestError": { "$ref": "#/$defs/manifestError" },
         "mutantsByFile": {
-          "description": "Reachable mutant counts keyed by source file path relative to the module directory. Present after a passing baseline.",
+          "description": "Scheduled mutant counts keyed by source file path relative to the module directory. Present after a passing baseline.",
           "type": "object",
           "additionalProperties": { "type": "integer", "minimum": 1 }
         },
@@ -51,6 +51,11 @@
           "description": "Number of selected mutants that the baseline did not reach. Present after a passing baseline.",
           "type": "integer",
           "minimum": 0
+        },
+        "nonDivergingCount": {
+          "description": "Number of evaluated integer comparisons skipped because their results never changed. Omitted when zero.",
+          "type": "integer",
+          "minimum": 1
         },
         "suppressedCount": {
           "description": "Number of mutants that suppression comments removed. With komutant.diffBase, counts only those the run would have selected. Omitted if 0 or if the baseline did not pass.",

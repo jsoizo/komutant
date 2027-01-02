@@ -28,6 +28,7 @@ internal sealed interface Rewrite {
         val omittedParameterIndex: Int? = null,
         /** The elements of `a += b` or `a++` around the call, which lose their origin. */
         val assignment: List<IrElement> = emptyList(),
+        val checksBoundaryDivergence: Boolean = false,
     ) : Rewrite
 
     /** Uses an argument instead of the result. Moves the arguments of [target] to temporaries. */

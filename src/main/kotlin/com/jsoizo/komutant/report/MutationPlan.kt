@@ -7,6 +7,7 @@ import com.jsoizo.komutant.result.TargetPlan
 import com.jsoizo.komutant.result.TestTime
 import com.jsoizo.komutant.result.mutantsByFile
 import com.jsoizo.komutant.result.noCoverageCount
+import com.jsoizo.komutant.result.nonDivergingCount
 import com.jsoizo.komutant.result.slowestFirst
 import java.io.File
 import java.nio.file.Files
@@ -52,6 +53,7 @@ internal object MutationPlan {
                     log = "$LOG_DIRECTORY/${baseline.log}",
                     mutantsByFile = mutantsByFile(),
                     noCoverageCount = noCoverageCount,
+                    nonDivergingCount = nonDivergingCount,
                     suppressedCount = suppressedCount,
                     testTimes = testTimes.slowestFirst(),
                 )
@@ -76,6 +78,7 @@ internal sealed interface PlanTarget {
         val baseline: ReportBaseline,
         val mutantsByFile: Map<String, Int>,
         val noCoverageCount: Int,
+        val nonDivergingCount: Int = 0,
         val suppressedCount: Int = 0,
         val testTimes: List<TestTime>,
     ) : PlanTarget {
@@ -84,9 +87,10 @@ internal sealed interface PlanTarget {
             log: String,
             mutantsByFile: Map<String, Int>,
             noCoverageCount: Int,
+            nonDivergingCount: Int,
             suppressedCount: Int,
             testTimes: List<TestTime>,
-        ) : this(baseline.toReport(log), mutantsByFile, noCoverageCount, suppressedCount, testTimes)
+        ) : this(baseline.toReport(log), mutantsByFile, noCoverageCount, nonDivergingCount, suppressedCount, testTimes)
     }
 
     @Serializable

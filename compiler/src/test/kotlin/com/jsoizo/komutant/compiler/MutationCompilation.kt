@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
 import java.nio.file.Files
+import kotlin.math.abs
 import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
@@ -36,7 +37,7 @@ internal class CompiledProgram(
     val suppressedMutations: List<String>,
     val classes: File,
 ) {
-    fun run(mutationId: Int?): ProgramRun {
+    fun run(mutationId: Int?, testHits: File? = null): ProgramRun {
         val hits = Files.createTempDirectory(classes.toPath().parent, "hits").toFile()
         val process =
             ProcessBuilder(
@@ -47,7 +48,8 @@ internal class CompiledProgram(
                 )
                 .redirectErrorStream(true)
                 .apply {
-                    environment() -= listOf("KOMUTANT_ID", "KOMUTANT_HITS")
+                    environment() -= listOf("KOMUTANT_ID", "KOMUTANT_HITS", "KOMUTANT_TEST_HITS")
+                    if (testHits != null) environment()["KOMUTANT_TEST_HITS"] = testHits.path
                     if (mutationId != null) {
                         environment() += mapOf("KOMUTANT_ID" to "$mutationId", "KOMUTANT_HITS" to hits.path)
                     }
@@ -160,7 +162,7 @@ internal fun CompiledProgram.assertMutantOutputs(
     assertEquals(original, run(mutationId = null).output)
     val baseline = run(mutationId = 0)
     assertEquals(original, baseline.output)
-    assertEquals(manifest.map { it.id }.toSet(), baseline.hits)
+    assertEquals(manifest.map { it.id }.toSet(), baseline.hits.mapTo(mutableSetOf(), ::abs))
 
     fun changed(lines: List<String>): List<String> {
         val byFirstWord = lines.associateBy { it.substringBefore(' ') }

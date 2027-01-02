@@ -215,7 +215,8 @@ jobs:
             wasmWasi
           )
           for target in "${targets[@]}"; do
-            grep -Fx "$target: 3 mutants to run, 1 not reached by the baseline" "$plan_log"
+            grep -Fx "$target: 2 mutants to run, 1 not reached by the baseline" "$plan_log"
+            grep -Fx "$target: 1 skipped with unchanged comparison results" "$plan_log"
           done
 
           test_log="$RUNNER_TEMP/komutant-web-test.log"

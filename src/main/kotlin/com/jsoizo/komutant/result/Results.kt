@@ -45,6 +45,7 @@ internal sealed interface BaselineResult {
         val hits: Set<Int>,
         val testTimes: List<TestTime> = emptyList(),
         val testClassesByHit: Map<Int, Set<String>> = emptyMap(),
+        val nonDiverging: Set<Int> = emptySet(),
     ) : BaselineResult
 
     data class Timeout(override val log: String, val timeoutSeconds: Int) : Failed
@@ -54,6 +55,8 @@ internal sealed interface BaselineResult {
 
 internal sealed interface MutantOutcome {
     data object NotReached : MutantOutcome
+
+    data object NoDivergence : MutantOutcome
 
     data class Survived(val log: String, val testInventoryChanged: Boolean) : MutantOutcome
 
@@ -119,6 +122,8 @@ internal sealed interface Reason {
     data object BaselineDidNotPass : Mutant
 
     data object MutantListChangedAfterBaseline : Mutant
+
+    data object NoDivergence : Mutant
 
     data object TestInventoryChanged : Mutant
 
@@ -222,7 +227,10 @@ internal fun TargetPlan.Executable.mutantsByFile(): Map<String, Int> =
         .toMap()
 
 internal val TargetPlan.Executable.noCoverageCount: Int
-    get() = mutations.size - mutationsToRun.size
+    get() = mutations.size - mutationsToRun.size - nonDivergingCount
+
+internal val TargetPlan.Executable.nonDivergingCount: Int
+    get() = baseline.nonDiverging.count { it in mutations }
 
 internal sealed interface TargetResult : TargetOutcome {
     data class ManifestLoaded(

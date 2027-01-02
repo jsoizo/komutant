@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.ir.builders.irBoolean
 import org.jetbrains.kotlin.ir.builders.irBreak
 import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irContinue
+import org.jetbrains.kotlin.ir.builders.irEquals
 import org.jetbrains.kotlin.ir.builders.irFalse
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irIfThenElse
@@ -42,6 +43,7 @@ internal fun embedMutants(
     file: IrFile,
     rewrites: List<IdentifiedRewrite>,
     select: IrSimpleFunctionSymbol,
+    selectBoundary: () -> IrSimpleFunctionSymbol,
     pluginContext: IrPluginContext,
 ) {
     val rewritesByTarget = rewrites.sortedBy { it.rewrite.storesTarget }.groupBy { it.rewrite.target }
@@ -54,7 +56,7 @@ internal fun embedMutants(
                 val builder = DeclarationIrBuilder(pluginContext, owner, expression.startOffset, expression.endOffset)
                 return builder.irBlock(resultType = expression.type) {
                     +targetRewrites.fold(expression) { current, identified ->
-                        RewriteBuilder(this, select, identified.id).apply(identified.rewrite, current)
+                        RewriteBuilder(this, select, selectBoundary, identified.id).apply(identified.rewrite, current)
                     }
                 }
             }
@@ -66,6 +68,7 @@ internal fun embedMutants(
 private class RewriteBuilder(
     private val ir: IrBlockBuilder,
     private val select: IrSimpleFunctionSymbol,
+    private val selectBoundary: () -> IrSimpleFunctionSymbol,
     private val id: Int,
 ) {
     private val booleanType = ir.context.irBuiltIns.booleanType
@@ -105,7 +108,15 @@ private class RewriteBuilder(
                 }
                 call.typeArguments.forEachIndexed { index, type -> typeArguments[index] = type }
             }
-        return ir.irIfThenElse(call.type, select(), changedCall, current)
+        val selected =
+            if (rewrite.checksBoundaryDivergence) {
+                ir.irCall(selectBoundary()).apply {
+                    arguments[0] = ir.irInt(id)
+                    val (left, right) = operands
+                    arguments[1] = ir.irEquals(ir.irGet(checkNotNull(left)), ir.irGet(checkNotNull(right)))
+                }
+            } else select()
+        return ir.irIfThenElse(call.type, selected, changedCall, current)
     }
 
     private fun useArgument(rewrite: Rewrite.UseArgument, current: IrExpression): IrExpression {

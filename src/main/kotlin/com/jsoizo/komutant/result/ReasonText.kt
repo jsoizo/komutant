@@ -10,6 +10,7 @@ internal fun Reason.describe(): String =
         Reason.HitsMissingFromManifest -> "baseline recorded hit IDs absent from manifest"
         Reason.MutantListChangedDuringBaseline -> "mutant list changed during the baseline"
         Reason.MutantListChangedAfterBaseline -> "mutant list changed after the baseline"
+        Reason.NoDivergence -> "mutant run skipped because the mutation left every baseline comparison result unchanged"
         Reason.NoExecutedTests -> "test result XML is missing or has no executed tests"
         Reason.TestInventoryChanged -> "test inventory differs from baseline"
         Reason.TestTaskFailed -> "test task failed without reporting a failed test"

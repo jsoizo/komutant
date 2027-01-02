@@ -100,8 +100,11 @@ internal class MutationRunner(
         val mutants =
             plan.mutations.map { (id, mutation) ->
                 val outcome =
-                    if (id in plan.mutationsToRun) runMutant(manifest, baseline, id, mutantLimit)
-                    else MutantOutcome.NotReached
+                    when (id) {
+                        in plan.mutationsToRun -> runMutant(manifest, baseline, id, mutantLimit)
+                        in baseline.nonDiverging -> MutantOutcome.NoDivergence
+                        else -> MutantOutcome.NotReached
+                    }
                 MutantResult(id, mutation, outcome)
             }
         val detected = mutants.any { it.outcome is MutantOutcome.Killed || it.outcome is MutantOutcome.Timeout }

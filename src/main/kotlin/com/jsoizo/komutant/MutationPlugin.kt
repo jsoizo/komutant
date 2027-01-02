@@ -17,14 +17,15 @@ import com.jsoizo.komutant.execution.MutationRunner
 import com.jsoizo.komutant.protocol.OUTPUT_DIRECTORY
 import com.jsoizo.komutant.protocol.WorkerInvocation
 import com.jsoizo.komutant.protocol.workerInvocation
+import com.jsoizo.komutant.report.MutantStatus
 import com.jsoizo.komutant.report.MutationPlan
 import com.jsoizo.komutant.report.MutationReport
 import com.jsoizo.komutant.report.consoleLines
 import com.jsoizo.komutant.report.rejectSymbolicLink
+import com.jsoizo.komutant.report.status
 import com.jsoizo.komutant.report.summary
 import com.jsoizo.komutant.report.unmatchedIncludesWarning
 import com.jsoizo.komutant.report.warnings
-import com.jsoizo.komutant.result.MutantOutcome
 import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetResult
 import com.jsoizo.komutant.worker.configureWorker
@@ -123,7 +124,8 @@ public class MutationPlugin : Plugin<Project> {
         if (
             options.failOnSurvivors &&
                 results.any { result ->
-                    result is TargetResult.ManifestLoaded && result.mutants.any { it.outcome is MutantOutcome.Survived }
+                    result is TargetResult.ManifestLoaded &&
+                        result.mutants.any { it.outcome.status == MutantStatus.SURVIVED }
                 }
         ) {
             throw GradleException("Mutation testing found surviving mutants. See $output/report.json")

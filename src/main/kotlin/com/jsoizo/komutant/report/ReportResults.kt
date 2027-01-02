@@ -181,6 +181,7 @@ internal val MutantOutcome.status: MutantStatus
     get() =
         when (this) {
             MutantOutcome.NotReached -> MutantStatus.NO_COVERAGE
+            MutantOutcome.NoDivergence,
             is MutantOutcome.Survived -> MutantStatus.SURVIVED
             is MutantOutcome.Killed -> MutantStatus.KILLED
             is MutantOutcome.Timeout -> MutantStatus.TIMEOUT
@@ -189,6 +190,7 @@ internal val MutantOutcome.status: MutantStatus
 
 private fun MutantOutcome.log(): String? =
     when (this) {
+        MutantOutcome.NoDivergence,
         MutantOutcome.NotReached -> null
         is MutantOutcome.Survived -> log
         is MutantOutcome.Killed -> log

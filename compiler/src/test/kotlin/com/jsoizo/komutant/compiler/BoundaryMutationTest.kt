@@ -10,6 +10,42 @@ class BoundaryMutationTest {
     @TempDir lateinit var directory: File
 
     @Test
+    fun recordsOnlyTestsAtTheBoundaryAndEvaluatesEachOperandOnce() {
+        val program =
+            compile(
+                directory,
+                operators = listOf("boundary"),
+                jvm =
+                    """
+                    import com.jsoizo.komutant.runtime.enterScope
+                    import com.jsoizo.komutant.runtime.exitScope
+                    fun operand(value: Int): Int { print(value); return value }
+                    fun checkLimit(value: Int) = operand(value) < operand(10)
+                    fun main() {
+                        for (value in listOf(9, 10, 11)) {
+                            enterScope("Test" + value)
+                            println(checkLimit(value))
+                            exitScope("Test" + value)
+                        }
+                        println(operand(8).toLong() >= 10L)
+                        println(operand(2).toDouble() <= 5.0)
+                    }
+                    """
+                        .trimIndent(),
+            )
+        val journal = directory.resolve("journal").apply { mkdir() }
+        val baseline = program.run(0, journal)
+        assertEquals(listOf("910true", "1010false", "1110false", "8false", "2true"), baseline.output)
+        assertEquals(setOf(-1, 1, -2, 3), baseline.hits)
+        assertEquals(listOf("1\tTest10\t"), readJournal(journal, 1))
+        assertEquals(emptyList(), readJournal(journal, 2))
+        val selected = program.run(1)
+        assertEquals(listOf("910true", "1010true", "1110false", "8false", "2true"), selected.output)
+        assertEquals(setOf(1), selected.hits)
+        assertEquals(baseline.output, program.run(null).output)
+    }
+
+    @Test
     fun skipsConstantsAnnotationArgumentsAndGeneratedComparisons() {
         val manifest =
             compile(

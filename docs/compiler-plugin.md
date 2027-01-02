@@ -39,7 +39,7 @@ wasmtime --dir "$hits::/komutant-hits" --env KOMUTANT_HITS=3 --env KOMUTANT_ID=0
 
 Use a host path without `::` for `$hits`. Wasmtime uses that separator between the host and guest paths. The final `startUnitTests` fills the argument slot that the Kotlin test runner skips before reading test filters.
 
-Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, `mutatorName` (the mutation operator category), and `original` and `replacement` text. The runtime records a hit as an empty file named after the decimal mutation ID. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
+Each entry in the manifest's `mutations` array contains a positive `id` and a `mutation` object with the source location, `mutatorName` (the mutation operator category), and `original` and `replacement` text. The runtime records a hit as an empty file named after the decimal mutation ID. For an integer boundary comparison, baseline marker `-7` means the operands differed for mutant `7`. Marker `7` means they were equal at least once and takes precedence over `-7`. Only equal operands trigger test attribution. For mutation operator behavior and reachability rules, see the [mutation specification](mutations.md).
 
 If `?.`, `?:`, `&&`, or `||` was compiled to a form the plugin does not recognize, the plugin skips any mutation that depends on it and records the expression's `file`, `line`, `column`, and `endLine` in the manifest's `skippedMutations` array. The manifest omits `skippedMutations` when nothing was skipped.
 

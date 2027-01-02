@@ -16,7 +16,9 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.name.FqName
 
@@ -39,19 +41,21 @@ internal class MutationIrExtension(
 
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
         val builtIns = pluginContext.irBuiltIns
-        val select by lazy {
-            val name = FqName("com.jsoizo.komutant.runtime.select")
-            moduleFragment.files
+        fun runtimeSelector(name: String, vararg parameters: IrType): IrSimpleFunctionSymbol {
+            val fqName = FqName("com.jsoizo.komutant.runtime.$name")
+            return moduleFragment.files
                 .asSequence()
                 .flatMap { it.declarations }
                 .filterIsInstance<IrSimpleFunction>()
                 .singleOrNull { function ->
-                    function.fqNameWhenAvailable == name &&
+                    function.fqNameWhenAvailable == fqName &&
                         function.returnType == builtIns.booleanType &&
-                        function.parameters.singleOrNull()?.type == builtIns.intType
+                        function.parameters.map { it.type } == parameters.asList()
                 }
-                ?.symbol ?: error("Komutant requires a top-level com.jsoizo.komutant.runtime.select(Int): Boolean")
+                ?.symbol ?: error("Komutant requires $fqName")
         }
+        val select by lazy { runtimeSelector("select", builtIns.intType) }
+        val selectBoundary by lazy { runtimeSelector("selectBoundary", builtIns.intType, builtIns.booleanType) }
 
         val skippedSources = sortedSetOf<String>()
         val files =
@@ -115,7 +119,7 @@ internal class MutationIrExtension(
             .filter { it.rewrites.isNotEmpty() }
             .forEach { found ->
                 val rewrites = found.rewrites.map { IdentifiedRewrite(ids.getValue(it.mutation), it.rewrite) }
-                embedMutants(found.file, rewrites, select, pluginContext)
+                embedMutants(found.file, rewrites, select, { selectBoundary }, pluginContext)
             }
 
         manifest.parentFile.mkdirs()

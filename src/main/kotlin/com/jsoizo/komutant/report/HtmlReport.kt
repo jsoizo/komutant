@@ -111,9 +111,9 @@ internal object HtmlReport {
                     }
                     p {
                         inlineCode("SURVIVED")
-                        +": all tests passed with the mutation. "
+                        +": all tests passed with the mutation, or the mutation left every baseline comparison result unchanged. "
                         inlineCode("NO_COVERAGE")
-                        +": the baseline run (with no active mutant) never reached a state where the mutation could change behavior. "
+                        +": the baseline run never reached the mutant. "
                         inlineCode("ABSENT")
                         +": no matching entry in this target's manifest."
                     }

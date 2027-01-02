@@ -318,6 +318,14 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 requireOutcome(mutants.size == expected.size && actual == expected) {
                     "$scenario expected $expected, got $actual. See $reportFile."
                 }
+                if (scenario == "statuses") {
+                    val survivor = mutants.single { it.status == SURVIVED }
+                    requireOutcome(
+                        survivor.log == null && survivor.reason != null,
+                    ) {
+                        "Expected to skip the child age comparison and explain why. Got $survivor."
+                    }
+                }
                 if (scenario == "select-relevant-tests") {
                     val killed = mutants.single { it.status == KILLED }
                     val survived = mutants.single { it.status == SURVIVED }
@@ -641,8 +649,9 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                         successScenario,
                         0,
                         listOf(
-                            "jvm: 2 mutants to run, 1 not reached by the baseline",
-                            "  2 (100%)  src/commonMain/kotlin/Limits.kt",
+                            "jvm: 1 mutant to run, 1 not reached by the baseline",
+                            "jvm: 1 skipped with unchanged comparison results",
+                            "  1 (100%)  src/commonMain/kotlin/Limits.kt",
                             "jvm: slowest tests in the baseline",
                         ),
                     ),
@@ -680,7 +689,8 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                         }
                     check(
                         jvm.baseline?.status == BaselineStatus.PASSED &&
-                            jvm.mutantsByFile == mapOf("src/commonMain/kotlin/Limits.kt" to 2) &&
+                            jvm.mutantsByFile == mapOf("src/commonMain/kotlin/Limits.kt" to 1) &&
+                            jvm.nonDivergingCount == 1 &&
                             jvm.noCoverageCount == 1 &&
                             hasBoundaryTime,
                     ) {
@@ -903,7 +913,7 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
                 else emptyList()
             check(
                 exitCode == 0 &&
-                    "jvm: 2 mutants to run, 1 not reached by the baseline" in console &&
+                    "jvm: 1 mutant to run, 1 not reached by the baseline" in console &&
                     warnings == expected,
             ) {
                 "$option expected a successful JVM plan and warnings $expected. See $platformLog.\n" +
