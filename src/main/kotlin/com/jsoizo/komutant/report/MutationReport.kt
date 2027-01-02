@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 internal object MutationReport {
     private val json = Json { prettyPrint = true }
 
-    private fun files(output: File) = listOf(File(output, "report.json"), File(output, "report.html"))
+    private fun files(output: File) = listOf("report.json", "report.html", "summary.md").map { File(output, it) }
 
     fun delete(output: File) {
         rejectSymbolicLink(output.toPath(), "reports")
@@ -24,6 +24,7 @@ internal object MutationReport {
         requestedTargets: List<String>,
         filters: MutationFilters = MutationFilters(),
         diff: SourceDiff? = null,
+        module: String = projectDir.name,
     ) {
         val missingTargets = if (diff?.changedLines?.isEmpty() == true) emptyList() else requestedTargets - targets.keys
         val filterLabels =
@@ -49,14 +50,15 @@ internal object MutationReport {
                 diff = diff?.toReport(),
                 targets = targets.mapValues { (_, target) -> target.toReport() },
             )
-        val (jsonFile, htmlFile) = files(output)
+        val (jsonFile, htmlFile, summaryFile) = files(output)
         rejectSymbolicLink(output.toPath(), "reports")
-        rejectSymbolicLink(jsonFile.toPath(), jsonFile.name)
-        rejectSymbolicLink(htmlFile.toPath(), htmlFile.name)
+        files(output).forEach { rejectSymbolicLink(it.toPath(), it.name) }
         val jsonText = json.encodeToString(report) + "\n"
         val diffSummary = diff?.summary(targets.values, report.complete)
         val htmlText = HtmlReport.render(projectDir, targets, filterLabels, diffSummary, missingTargets)
+        val summaryText = MarkdownSummary.render(module, targets, diffSummary, missingTargets)
         writeReportFile(jsonFile, jsonText)
         writeReportFile(htmlFile, htmlText)
+        writeReportFile(summaryFile, summaryText)
     }
 }

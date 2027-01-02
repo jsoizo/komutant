@@ -107,7 +107,15 @@ public class MutationPlugin : Plugin<Project> {
                 MutationRunner::run,
                 describe = { target, result -> result.consoleLines(target, output) },
                 save = { targets, requestedTargets, filters, diff ->
-                    MutationReport.write(output, project.projectDir, targets, requestedTargets, filters, diff)
+                    MutationReport.write(
+                        output,
+                        project.projectDir,
+                        targets,
+                        requestedTargets,
+                        filters,
+                        diff,
+                        module = project.displayName,
+                    )
                 },
             )
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
