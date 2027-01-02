@@ -16,7 +16,7 @@ import org.junit.jupiter.api.io.TempDir
 class ReportFileTest {
     @TempDir lateinit var directory: File
 
-    private val files = listOf("report.json", "report.html", "plan.json")
+    private val files = listOf("report.json", "report.html", "summary.md", "plan.json")
 
     private fun writeAll(output: File, requestedTarget: String = "jvm") {
         MutationReport.write(output, directory, emptyMap(), listOf(requestedTarget))
@@ -132,22 +132,25 @@ class ReportFileTest {
     }
 
     @Test
-    fun doesNotOverwriteReportJsonWhenReportHtmlIsASymbolicLink() {
-        MutationReport.write(directory, directory, emptyMap(), listOf("first"))
-        val previousJson = directory.resolve("report.json").readText()
-        val outside = directory.resolve("outside").apply { writeText("keep") }
-        val html = directory.resolve("report.html")
-        Files.delete(html.toPath())
-        Files.createSymbolicLink(html.toPath(), outside.toPath())
+    fun doesNotOverwriteReportJsonWhenAnotherReportIsASymbolicLink() {
+        for (name in listOf("report.html", "summary.md")) {
+            val output = directory.resolve("output-$name")
+            MutationReport.write(output, directory, emptyMap(), listOf("first"))
+            val previousJson = output.resolve("report.json").readText()
+            val outside = directory.resolve("outside-$name").apply { writeText("keep") }
+            val link = output.resolve(name)
+            Files.delete(link.toPath())
+            Files.createSymbolicLink(link.toPath(), outside.toPath())
 
-        val failure =
-            assertFailsWith<GradleException> {
-                MutationReport.write(directory, directory, emptyMap(), listOf("second"))
-            }
+            val failure =
+                assertFailsWith<GradleException> {
+                    MutationReport.write(output, directory, emptyMap(), listOf("second"))
+                }
 
-        assertEquals("Cannot write report.html through a symbolic link: $html", failure.message)
-        assertEquals(previousJson, directory.resolve("report.json").readText())
-        assertEquals("keep", outside.readText())
+            assertEquals("Cannot write $name through a symbolic link: $link", failure.message)
+            assertEquals(previousJson, output.resolve("report.json").readText())
+            assertEquals("keep", outside.readText())
+        }
     }
 
     @Test

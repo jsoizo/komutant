@@ -599,12 +599,16 @@ tasks.register<CheckGradleIntegration>("checkGradleIntegration") {
         fun verifyPlan(successScenario: String) {
             val planFile = output.resolve("plan.json")
             fun lastRun(): Map<String, String> =
-                (listOf("report.json", "report.html").map(output::resolve) + output.resolve("jvm").walk())
+                (listOf("report.json", "report.html", "summary.md").map(output::resolve) + output.resolve("jvm").walk())
                     .filter { it.isFile }
                     .associate { it.relativeTo(output).path to it.readText() }
 
             val before = lastRun()
-            check(before.keys.containsAll(listOf("report.json", "report.html", "jvm/build.log", "jvm/baseline.log"))) {
+            check(
+                before.keys.containsAll(
+                    listOf("report.json", "report.html", "summary.md", "jvm/build.log", "jvm/baseline.log"),
+                ),
+            ) {
                 "Expected the previous mutation report and logs in $output."
             }
 

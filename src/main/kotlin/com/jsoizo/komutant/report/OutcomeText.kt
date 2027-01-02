@@ -2,9 +2,24 @@ package com.jsoizo.komutant.report
 
 import com.jsoizo.komutant.configuration.DiffScope
 import com.jsoizo.komutant.configuration.SourceDiff
+import com.jsoizo.komutant.contract.Mutation
 import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetPlan
 import com.jsoizo.komutant.result.TargetResult
+
+internal val mutationOrder: Comparator<Mutation> =
+    compareBy(
+        Mutation::file,
+        Mutation::line,
+        Mutation::column,
+        Mutation::endLine,
+        Mutation::endColumn,
+        { it.mutatorName.name },
+        Mutation::replacement,
+    )
+
+internal fun missingTargetsWarning(missingTargets: List<String>): String? =
+    "Incomplete run. Missing results for ${missingTargets.joinToString(", ")}.".takeIf { missingTargets.isNotEmpty() }
 
 internal fun TargetOutcome.headline(name: String): String =
     when (this) {

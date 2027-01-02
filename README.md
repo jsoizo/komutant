@@ -45,7 +45,7 @@ Preview the run with `planMutant`, then run `testMutant`:
 
 `planMutant` compiles the mutants and runs the baseline without testing any mutants, prints per-file mutant counts and the slowest baseline tests where timing data is available, and leaves the previous report unchanged. Use it to pick targets or exclude slow tests before a long `testMutant` run.
 
-The plan is written to `<module>/build/komutant/plan.json`. Reports are written to `<module>/build/komutant/report.html` and `report.json`.
+The plan is written to `<module>/build/komutant/plan.json`. Reports are written to `<module>/build/komutant/report.html`, `report.json`, and `summary.md`.
 
 To resolve the Gradle plugin from Maven Central, add `mavenCentral()` to `pluginManagement.repositories` in `settings.gradle.kts`.
 
@@ -173,7 +173,7 @@ Run in PowerShell:
 .\gradlew.bat testMutant '-Pkomutant.targets=mingwX64'
 ```
 
-For `mingwX64`, the paths of `TEMP`, `TMP`, and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After changing `TEMP` or `TMP`, run `.\gradlew.bat --stop` because on Windows mutation workers use a Gradle daemon even with `org.gradle.daemon=false`, so running daemons keep the old path. Avoid holding `report.html`, `report.json`, or `plan.json` open in a program that locks the file during a run, or the next report write can fail.
+For `mingwX64`, the paths of `TEMP`, `TMP`, and the Gradle user home can contain only characters in the Windows system code page. The project path has no such limit. After changing `TEMP` or `TMP`, run `.\gradlew.bat --stop` because on Windows mutation workers use a Gradle daemon even with `org.gradle.daemon=false`, so running daemons keep the old path. Avoid holding `report.html`, `report.json`, `summary.md`, or `plan.json` open in a program that locks the file during a run, or the next report write can fail.
 
 ### Apple simulators
 
@@ -220,7 +220,7 @@ komutant {
 - **`excludedCalls`:** Qualified names (`*` matches any text including dots), also matching overrides. Include the package for extension functions (`kotlin.collections.sort`), the object name for companion methods (`com.example.Service.Companion.audit`), and the underlying type name for typealiases (`java.lang.StringBuilder` on the JVM). Arguments are still mutated.
 - **`failFast`:** Stops mutant runs at the first failure; the baseline still runs all selected tests.
 - **`selectRelevantTests`:** Off by default. Tries the test classes or specs attributed to each mutant by Kotlin IR scope instrumentation on all supported targets. Use it for suites whose classes or specs can run independently, because shared state, fixtures, or execution order can change outcomes when tests are omitted. Every scope open on any thread counts as an owner, so parallel or suspended tests can expand the selection. Komutant falls back to the full suite when attribution is missing, ambiguous, or inconclusive; see [how mutants are tested](docs/mutations.md#how-mutants-are-tested) for the verification and timeout rules.
-- **`failOnSurvivors`:** Off by default. Fails `testMutant` after writing both reports if any selected target reports a `SURVIVED` mutant.
+- **`failOnSurvivors`:** Off by default. Fails `testMutant` after writing the reports if any selected target reports a `SURVIVED` mutant.
 
 ### Suppress mutants on a line
 
@@ -292,6 +292,19 @@ komutant {
 | `ABSENT` | Not present in this target's manifest (`report.html` only). |
 
 The task fails if the preparation build or manifest fails, either baseline fails, any mutant ends in `ERROR`, or a mutant survives while `failOnSurvivors` is enabled. See [docs/mutations.md](docs/mutations.md#how-mutants-are-tested) for execution flow and [status precedence](docs/mutations.md#status).
+
+### Show the results in GitHub Actions
+
+`summary.md` shows problems with the run, the number of mutants with each status per target, and the `NO_COVERAGE` and `SURVIVED` mutants with their file and line. It lists up to 50 mutants for each of the two statuses, or fewer if their text is long, and always stays below the 65,536 characters of a GitHub comment. `report.html` has all mutants.
+
+To show it in the job summary, add this step after the one that runs `testMutant`. The condition also runs it when `testMutant` fails:
+
+```yaml
+- if: ${{ !cancelled() }}
+  run: cat <module>/build/komutant/summary.md >> "$GITHUB_STEP_SUMMARY"
+```
+
+Pass several files to `cat` to show several modules. Each summary starts with the name of its module.
 
 ## Samples
 

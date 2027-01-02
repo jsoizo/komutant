@@ -1,6 +1,5 @@
 package com.jsoizo.komutant.report
 
-import com.jsoizo.komutant.contract.Mutation
 import com.jsoizo.komutant.result.MutantOutcome
 import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetResult
@@ -36,17 +35,6 @@ internal object HtmlReport {
         checkNotNull(javaClass.getResourceAsStream("report.css")).use { it.reader().readText() }
     }
 
-    private val mutationOrder =
-        compareBy(
-            Mutation::file,
-            Mutation::line,
-            Mutation::column,
-            Mutation::endLine,
-            Mutation::endColumn,
-            { it.mutatorName.name },
-            Mutation::replacement,
-        )
-
     fun render(
         projectDir: File,
         targets: Map<String, TargetResult>,
@@ -74,9 +62,7 @@ internal object HtmlReport {
                 }
                 body {
                     h1 { +"Komutant mutation report" }
-                    if (missingTargets.isNotEmpty()) {
-                        p { +"Incomplete run. Missing results for ${missingTargets.joinToString(", ")}." }
-                    }
+                    missingTargetsWarning(missingTargets)?.let { p { +it } }
                     p {
                         +targets.entries.joinToString(" · ") { (name, target) -> target.headline(name) }
                     }
