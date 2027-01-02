@@ -1,5 +1,6 @@
 package com.jsoizo.komutant.result
 
+import com.jsoizo.komutant.configuration.ChangedLines
 import com.jsoizo.komutant.contract.MutationManifest
 import java.io.File
 import java.io.IOException
@@ -13,10 +14,14 @@ internal sealed interface ManifestFile {
     data class Invalid(val summary: String, val cause: String) : ManifestFile
 }
 
-internal fun MutationManifest.skippedMutationsWarning(name: String, changedFiles: Set<String>?): String? {
-    val skipped = skippedMutations.filter { changedFiles == null || it.file in changedFiles }
+internal fun MutationManifest.skippedMutationsWarning(name: String, changedLines: ChangedLines?): String? {
+    val skipped =
+        skippedMutations
+            .filter { changedLines == null || changedLines.overlap(it.file, it.line..it.endLine) }
+            .map { "${it.file}:${it.line}:${it.column}" }
+            .distinct()
     if (skipped.isEmpty()) return null
-    val places = skipped.take(10).joinToString(", ") { "${it.file}:${it.line}:${it.column}" }
+    val places = skipped.take(10).joinToString(", ")
     val more = if (skipped.size > 10) ", and ${skipped.size - 10} more" else ""
     return "$name skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there: $places$more"
 }

@@ -1,5 +1,6 @@
 package com.jsoizo.komutant.result
 
+import com.jsoizo.komutant.configuration.ChangedLines
 import com.jsoizo.komutant.contract.MutationManifest
 import com.jsoizo.komutant.contract.SkippedMutation
 import java.io.File
@@ -26,21 +27,22 @@ class ManifestFileTest {
     fun readsAManifestWithSkippedMutations() {
         val file = directory.resolve("jvm.json")
         file.writeText(
-            """{"skippedSources":[],"mutations":[$first],"skippedMutations":[{"file":"Logic.kt","line":3,"column":9}]}""",
+            """{"skippedSources":[],"mutations":[$first],"skippedMutations":[{"file":"Logic.kt","line":3,"column":9,"endLine":3}]}""",
         )
 
         assertEquals(
-            listOf(SkippedMutation("Logic.kt", 3, 9)),
+            listOf(SkippedMutation("Logic.kt", 3, 9, 3)),
             assertIs<ManifestFile.Valid>(readManifest(file)).manifest.skippedMutations,
         )
     }
 
     @Test
     fun namesTheFirstPlacesWithSkippedMutations() {
-        fun warning(count: Int, changedFiles: Set<String>? = null): String? {
-            val skipped = List(count) { SkippedMutation("Logic.kt", it + 1, 5) } + SkippedMutation("Price.kt", 1, 1)
+        fun warning(count: Int, changedLines: ChangedLines? = null): String? {
+            val skipped =
+                List(count) { SkippedMutation("Logic.kt", it + 1, 5, it + 1) } + SkippedMutation("Price.kt", 1, 1, 1)
             return MutationManifest(emptyList(), skippedSources = emptyList(), skippedMutations = skipped)
-                .skippedMutationsWarning("jvm", changedFiles)
+                .skippedMutationsWarning("jvm", changedLines)
         }
         val reason =
             "jvm skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there: "
@@ -48,8 +50,25 @@ class ManifestFileTest {
 
         assertEquals(reason + "Logic.kt:1:5, Price.kt:1:1", warning(1))
         assertEquals("$reason$firstTen, and 2 more", warning(11))
-        assertEquals(reason + firstTen, warning(10, changedFiles = setOf("Logic.kt")))
-        assertEquals(null, warning(10, changedFiles = setOf("Audit.kt")))
+        assertEquals(reason + firstTen, warning(10, ChangedLines(mapOf("Logic.kt" to listOf(1..10)))))
+        assertEquals(null, warning(10, ChangedLines(mapOf("Audit.kt" to listOf(1..10)))))
+    }
+
+    @Test
+    fun warnsAboutASkippedMutationWithAChangeOnAnyOfItsLines() {
+        val file = directory.resolve("jvm.json")
+        file.writeText(
+            """{"skippedSources":[],"mutations":[],"skippedMutations":[
+                {"file":"Logic.kt","line":3,"column":9,"endLine":5},
+                {"file":"Logic.kt","line":3,"column":9,"endLine":4}
+            ]}""",
+        )
+        val manifest = assertIs<ManifestFile.Valid>(readManifest(file)).manifest
+        fun warning(line: Int) =
+            manifest.skippedMutationsWarning("jvm", ChangedLines(mapOf("Logic.kt" to listOf(line..line))))
+
+        for (line in 3..5) assertTrue(warning(line).orEmpty().endsWith("there: Logic.kt:3:9"), "$line")
+        for (line in listOf(2, 6)) assertEquals(null, warning(line), "$line")
     }
 
     @Test
@@ -78,10 +97,10 @@ class ManifestFileTest {
     fun rejectsInvalidSkippedMutations() {
         val cases =
             mapOf(
-                """{"file":"","line":3,"column":9}""" to "skipped mutation has an empty file",
-                """{"file":"Logic.kt","line":0,"column":9}""" to
+                """{"file":"","line":3,"column":9,"endLine":3}""" to "skipped mutation has an empty file",
+                """{"file":"Logic.kt","line":0,"column":9,"endLine":3}""" to
                     "skipped mutation in Logic.kt has a non-positive source position",
-                """{"file":"Logic.kt","line":3,"column":-1}""" to
+                """{"file":"Logic.kt","line":3,"column":-1,"endLine":3}""" to
                     "skipped mutation in Logic.kt has a non-positive source position",
             )
         for ((skipped, cause) in cases) {

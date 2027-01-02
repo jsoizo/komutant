@@ -3,6 +3,10 @@ package com.jsoizo.komutant.compiler
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
@@ -169,6 +173,43 @@ class UnfamiliarShapeTest {
                 "Jvm.kt:19:5", // The `true` in `true, null`
             ),
             program.skippedMutations,
+        )
+    }
+
+    @Test
+    fun recordsEveryLineOfASkippedMutation() {
+        compile(
+            directory,
+            operators = listOf("condition", "logical-operand", "elvis"),
+            jvm =
+                """
+                fun reshapedAnd(x: String?, y: Int, z: Int) =
+                    if (
+                        x != null &&
+                            y > 0 &&
+                            z > 0
+                    ) x.length else 0
+                fun reshapedElvis(x: Int?) =
+                    x
+                        ?: 0
+                """
+                    .trimIndent(),
+            plugin = testPlugin(directory, ReshapedOperatorsRegistrar::class),
+        )
+
+        val skipped =
+            Json.parseToJsonElement(directory.resolve("manifest.json").readText())
+                .jsonObject
+                .getValue("skippedMutations")
+                .jsonArray
+                .map { it.jsonObject }
+        assertEquals(
+            listOf(
+                "3" to "5", // x != null && y > 0 && z > 0
+                "3" to "4", // x != null && y > 0
+                "8" to "9", // x ?: 0
+            ),
+            skipped.map { it.text("line") to it["endLine"]?.jsonPrimitive?.content },
         )
     }
 }
