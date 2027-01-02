@@ -241,6 +241,7 @@ fun registerSample(directory: String, name: String, runTask: String, checkTask: 
                 "komutant.failFast",
                 "komutant.diffBase",
                 "komutant.failOnSurvivors",
+                "komutant.selectRelevantTests",
                 "sample.kotlinVersion",
                 "sample.agpVersion",
                 "sample.androidFirst",

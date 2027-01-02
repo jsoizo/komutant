@@ -37,7 +37,7 @@ function Test-WindowsSample {
             throw 'No runnable Windows mutants in the plan'
         }
 
-        Invoke-Gradle testMutant '-Psample.windowsProbe=true' '-Pkomutant.targets=mingwX64' '-Pkomutant.timeoutSeconds=20' '-Pkomutant.failFast=true'
+        Invoke-Gradle testMutant '-Psample.windowsProbe=true' '-Pkomutant.targets=mingwX64' '-Pkomutant.timeoutSeconds=20' '-Pkomutant.failFast=true' '-Pkomutant.selectRelevantTests=true'
         $target = (Get-Content build/komutant/report.json -Raw | ConvertFrom-Json).targets.mingwX64
         if ($target.baseline.status -ne 'PASSED' -or $target.finalBaseline.status -ne 'PASSED') {
             throw 'The Windows baselines did not both pass'
@@ -48,6 +48,10 @@ function Test-WindowsSample {
         if ('ERROR' -in $target.mutants.status) { throw 'The Windows report contains an ERROR status' }
         if (-not ($target.mutants | Where-Object { $_.status -eq 'KILLED' -and $_.failedTests.Count -eq 1 })) {
             throw 'Windows fail-fast did not report a failed test'
+        }
+        $signal = $target.mutants | Where-Object original -eq 'bars > 2'
+        if ($signal.status -ne 'KILLED' -or $signal.log -notlike '*-selected.log') {
+            throw 'The mutant reached from several threads was not killed by its selected tests'
         }
 
         $bin = (Resolve-Path build/komutant/work/bin/mingwX64).Path

@@ -2,12 +2,15 @@
 
 package com.jsoizo.komutant.runtime
 
+import kotlin.concurrent.AtomicInt
 import kotlin.concurrent.AtomicReference
 import kotlin.native.concurrent.ThreadLocal
 import kotlinx.cinterop.toKString
 import platform.posix.fclose
 import platform.posix.fopen
+import platform.posix.fputs
 import platform.posix.getenv
+import platform.posix.getpid
 
 internal fun environment(name: String): String? = getenv(name)?.toKString()
 
@@ -17,6 +20,10 @@ internal fun environment(name: String): String? = getenv(name)?.toKString()
 private val scopes = AtomicReference(mapOf<String, Int>())
 
 @ThreadLocal private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
+
+private val threadCount = AtomicInt(0)
+
+@ThreadLocal private val threadNumber = threadCount.incrementAndGet()
 
 public fun enterScope(owner: String) {
     while (true) {
@@ -35,10 +42,7 @@ public fun exitScope(owner: String) {
 }
 
 internal fun recordHit(directory: String, id: Int) {
-    if (recorded.add(id)) {
-        val marker = checkNotNull(fopen("$directory/$id", "w"))
-        check(fclose(marker) == 0)
-    }
+    if (recorded.add(id)) createMarker("$directory/$id")
 }
 
 internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
@@ -46,12 +50,19 @@ internal fun testHitRecorder(hitDirectory: String): ((Int) -> Unit)? = { id ->
     val attributed = owners.ifEmpty { listOf("") }
     attributed.forEach { owner ->
         if (recordedTestHits.add(id to owner)) {
-            val marker = checkNotNull(fopen("$hitDirectory/hits.log", "a"))
-            val line = "$id\t$owner\t\n"
-            marker.let { file ->
-                line.forEach { ch -> platform.posix.fputc(ch.code, file) }
-                check(fclose(file) == 0)
-            }
+            val journal = "$hitDirectory/hits-${getpid()}-$threadNumber.log"
+            if (!append(journal, "$id\t$owner\t\n")) createMarker("$hitDirectory/incomplete")
         }
     }
+}
+
+private fun createMarker(path: String) {
+    val marker = checkNotNull(fopen(path, "w"))
+    check(fclose(marker) == 0)
+}
+
+private fun append(path: String, line: String): Boolean {
+    val file = fopen(path, "a") ?: return false
+    val written = fputs(line, file) >= 0
+    return fclose(file) == 0 && written
 }

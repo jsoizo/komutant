@@ -173,6 +173,9 @@ macosArm64 src/commonMain/kotlin/Route.kt:7:31 KILLED numbers += row → Unit
 macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → latency <= 100
 macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → true
 macosArm64 src/nativeMain/kotlin/Connection.kt:3:54 SURVIVED latency < 100 → false
+macosArm64 src/nativeMain/kotlin/Connection.kt:5:42 KILLED bars > 2 → bars >= 2
+macosArm64 src/nativeMain/kotlin/Connection.kt:5:42 KILLED bars > 2 → true
+macosArm64 src/nativeMain/kotlin/Connection.kt:5:42 SURVIVED bars > 2 → false
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:55 KILLED false → true
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 KILLED member || guest → true
 linuxX64 src/commonMain/kotlin/Boarding.kt:10:73 NO_COVERAGE member || guest → guest
@@ -260,3 +263,6 @@ linuxX64 src/commonMain/kotlin/Route.kt:7:31 KILLED numbers += row → Unit
 linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → latency <= 100
 linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 KILLED latency < 100 → true
 linuxX64 src/nativeMain/kotlin/Connection.kt:3:54 SURVIVED latency < 100 → false
+linuxX64 src/nativeMain/kotlin/Connection.kt:5:42 KILLED bars > 2 → bars >= 2
+linuxX64 src/nativeMain/kotlin/Connection.kt:5:42 KILLED bars > 2 → true
+linuxX64 src/nativeMain/kotlin/Connection.kt:5:42 SURVIVED bars > 2 → false
