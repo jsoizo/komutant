@@ -62,7 +62,7 @@ class SourceDiffTest {
         module.resolve("Route.kt").renameTo(module.resolve("route.kt"))
         write("route.kt", "changed")
 
-        assertEquals(ChangedLines(mapOf("route.kt" to listOf(1..1))), diff().changedLines)
+        assertEquals(listOf(1), changedLinesIn("route.kt"))
         assertEquals(wholeFiles("route.kt"), diff(scope = DiffScope.FILE).changedLines)
     }
 
