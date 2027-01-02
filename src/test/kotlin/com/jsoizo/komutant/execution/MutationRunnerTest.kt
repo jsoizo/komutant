@@ -839,7 +839,10 @@ internal object RunnerTestProcess {
                         "\"id\":1,\"mutation\":{\"file\":\"Price.kt\"",
                     )
                 "skippedMutation" ->
-                    records.replaceFirst("{", """{"skippedMutations":[{"file":"Logic.kt","line":3,"column":9}],""")
+                    records.replaceFirst(
+                        "{",
+                        """{"skippedMutations":[{"file":"Logic.kt","line":3,"column":9,"endLine":3}],""",
+                    )
                 else -> records
             },
         )

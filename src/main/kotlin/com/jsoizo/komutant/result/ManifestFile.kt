@@ -15,9 +15,13 @@ internal sealed interface ManifestFile {
 }
 
 internal fun MutationManifest.skippedMutationsWarning(name: String, changedLines: ChangedLines?): String? {
-    val skipped = skippedMutations.filter { changedLines == null || changedLines.overlap(it.file, it.line..it.line) }
+    val skipped =
+        skippedMutations
+            .filter { changedLines == null || changedLines.overlap(it.file, it.line..it.endLine) }
+            .map { "${it.file}:${it.line}:${it.column}" }
+            .distinct()
     if (skipped.isEmpty()) return null
-    val places = skipped.take(10).joinToString(", ") { "${it.file}:${it.line}:${it.column}" }
+    val places = skipped.take(10).joinToString(", ")
     val more = if (skipped.size > 10) ", and ${skipped.size - 10} more" else ""
     return "$name skipped some mutations, because Komutant does not recognize how `?.`, `?:`, `&&`, or `||` was compiled there: $places$more"
 }
