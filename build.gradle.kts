@@ -184,7 +184,7 @@ tasks.processResources {
             .joinToString(",") { it.get().substringBeforeLast('.') },
     )
     inputs.properties(metadata)
-    filesMatching("com/jsoizo/komutant/compiler.properties") { expand(metadata) }
+    filesMatching("com/jsoizo/komutant/configuration/compiler.properties") { expand(metadata) }
 }
 
 tasks.register("publishLocalPlugins") {
