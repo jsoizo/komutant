@@ -37,8 +37,9 @@ internal fun readTestHits(directory: Path): Map<Int, Set<String>> =
 internal data class SelectedTests(val classes: Set<String>, val expected: Map<TestCase, Int>)
 
 internal fun BaselineResult.Passed.selectTests(id: Int): SelectedTests? {
-    val classes = testClassesByHit[id]?.takeIf { it.isNotEmpty() } ?: return null
-    if (classes.any { owner -> tests.keys.none { !it.skipped && it.belongsTo(owner) } }) return null
+    val classes =
+        testClassesByHit[id].orEmpty().filter { owner -> tests.keys.any { !it.skipped && it.belongsTo(owner) } }.toSet()
+    if (classes.isEmpty()) return null
     val expected = tests.filterKeys { test -> classes.any { test.belongsTo(it) } }
     if (expected == tests) return null
     return SelectedTests(classes, expected)

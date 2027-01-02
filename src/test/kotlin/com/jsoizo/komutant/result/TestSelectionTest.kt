@@ -38,22 +38,45 @@ class TestSelectionTest {
     }
 
     @Test
-    fun selectsOnlyWhenAllOwnersMatchSomeButNotAllBaselineTests() {
+    fun ignoresHelperOwnersNextToTestOwners() {
         val alpha = TestCase("probe.AlphaTest", "alpha", false)
+        val topLevel = TestCase("probe.TopLevelTestKt", "topLevel", false)
         val beta = TestCase("probe.BetaTest", "beta", false)
-        val baseline =
-            BaselineResult.Passed(
-                "baseline.log",
-                mapOf(alpha to 1, beta to 1),
-                setOf(1),
-                testClassesByHit = mapOf(1 to setOf("probe.Helper", "probe.AlphaTest")),
-            )
+        val tests = mapOf(alpha to 1, topLevel to 1, beta to 1)
+        val helpers = setOf("probe.AlphaTestKt", "probe.HelpersKt", "probe.Helper")
+
+        assertEquals(
+            SelectedTests(setOf("probe.AlphaTest"), mapOf(alpha to 1)),
+            baseline(tests, helpers + "probe.AlphaTest").selectTests(1),
+        )
+        assertEquals(
+            SelectedTests(setOf("probe.TopLevelTestKt"), mapOf(topLevel to 1)),
+            baseline(tests, helpers + "probe.TopLevelTestKt").selectTests(1),
+        )
+        assertNull(baseline(tests, helpers).selectTests(1))
+    }
+
+    @Test
+    fun ignoresOwnersWhoseBaselineTestsWereAllSkipped() {
+        val alpha = TestCase("probe.AlphaTest", "alpha", false)
+        val skippedAlpha = TestCase("probe.AlphaTest", "skipped", true)
+        val skipped = TestCase("probe.SkippedTest", "skipped", true)
+        val tests = mapOf(alpha to 1, skippedAlpha to 1, skipped to 1)
+
+        assertEquals(
+            SelectedTests(setOf("probe.AlphaTest"), mapOf(alpha to 1, skippedAlpha to 1)),
+            baseline(tests, setOf("probe.AlphaTest", "probe.SkippedTest")).selectTests(1),
+        )
+        assertNull(baseline(tests, setOf("probe.SkippedTest")).selectTests(1))
+    }
+
+    @Test
+    fun selectsNothingWhenOwnersCoverAllTestsOrAreMissing() {
+        val tests =
+            mapOf(TestCase("probe.AlphaTest", "alpha", false) to 1, TestCase("probe.BetaTest", "beta", false) to 1)
+        val baseline = baseline(tests, setOf("probe.AlphaTest", "probe.BetaTest"))
 
         assertNull(baseline.selectTests(1))
-        val verified = baseline.copy(testClassesByHit = mapOf(1 to setOf("probe.AlphaTest")))
-        assertEquals(SelectedTests(setOf("probe.AlphaTest"), mapOf(alpha to 1)), verified.selectTests(1))
-        val full = baseline.copy(testClassesByHit = mapOf(1 to setOf("probe.AlphaTest", "probe.BetaTest")))
-        assertNull(full.selectTests(1))
         assertNull(baseline.selectTests(999))
     }
 
@@ -63,4 +86,7 @@ class TestSelectionTest {
 
         assertEquals(emptyMap(), readTestHits(directory))
     }
+
+    private fun baseline(tests: Map<TestCase, Int>, owners: Set<String>) =
+        BaselineResult.Passed("baseline.log", tests, setOf(1), testClassesByHit = mapOf(1 to owners))
 }
