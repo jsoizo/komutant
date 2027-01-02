@@ -365,10 +365,10 @@ Some mutation operators skip sites handled by another mutation operator (see the
 
 When `selectRelevantTests` is enabled:
 
-- Komutant runs the test classes or specs attributed to the mutant by Kotlin IR scope instrumentation.
+- Komutant runs the test classes or specs attributed to the mutant by Kotlin IR scope instrumentation. It ignores owners that match no executed baseline test, such as helpers outside test classes.
 - It accepts a selected failure when the run reached the mutant and the executed test inventory matches the selection, or a subset of it under `failFast`.
 - It reports `TIMEOUT` if the selected Gradle build exceeds its deadline after reaching the mutant.
-- It runs the full configured suite when a hit has no recorded owner, an owner matches no baseline test, the selection covers the full suite, the selected tests pass, a selected failure cannot be verified, or the selected build times out before reaching the mutant.
+- It runs the full configured suite when a hit has no recorded owner, no owner matches an executed baseline test, the selection covers the full suite, the selected tests pass, a selected failure cannot be verified, or the selected build times out before reaching the mutant.
 
 Both baselines use the full configured suite. All runs of a target use the same test task from the same module and skip tests matched by [`excludedTests`](../README.md#configuration).
 

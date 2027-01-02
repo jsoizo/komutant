@@ -16,7 +16,7 @@ class LimitsTest {
                 else -> 10
             }
         if (scenario.startsWith("fail-fast")) Thread.sleep(2_000)
-        val fitsLimit = fits(value)
+        val fitsLimit = fitsThroughHelper(value)
         if (scenario == "timeout" && fitsLimit) Thread.sleep(60_000)
         while (scenario == "endless-output" && fitsLimit) println("retrying")
         if (scenario == "test-process-crash" && fitsLimit) Runtime.getRuntime().halt(1)
@@ -47,3 +47,6 @@ class LimitsTest {
         assertEquals("environment value", System.getenv("MUTATION_FIXTURE_VALUE"))
     }
 }
+
+// Adds an owner without tests (LimitsTestKt), which test selection has to ignore
+private fun fitsThroughHelper(value: Int): Boolean = fits(value)
