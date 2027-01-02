@@ -13,6 +13,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.maven.publish.base)
+    alias(libs.plugins.spotless)
     id("com.gradle.plugin-publish") version "2.2.1"
     id("com.gradleup.shadow") version "9.6.1"
 }
@@ -39,6 +40,20 @@ kotlin {
 
 tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+spotless {
+    kotlin {
+        target("**/*.kt", "**/*.kts")
+        targetExclude(
+            "**/build/**",
+            // Coding agents keep worktrees of other branches here
+            ".claude/**",
+            // The lists of mutants next to these files name lines and columns
+            "compiler/src/test/examples/**",
+        )
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure { it.setMaxWidth(120) }
+    }
 }
 
 gradlePlugin {
