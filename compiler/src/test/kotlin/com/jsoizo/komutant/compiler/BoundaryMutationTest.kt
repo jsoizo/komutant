@@ -7,46 +7,53 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.io.TempDir
 
 class BoundaryMutationTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @Test
     fun skipsConstantsAnnotationArgumentsAndGeneratedComparisons() {
-        val manifest = compile(
-            directory,
-            operators = listOf("boundary"),
-            jvm = """
-                annotation class Enabled(val value: Boolean, val nested: BooleanArray = [])
-                const val CONSTANT = 1 < 2
-                object Constants { const val MEMBER = 3 > 2 }
-                @Enabled(1 <= 2, [2 >= 1]) class Annotated(val a: Int)
-                data class Generated(val a: Int, val b: String)
-                fun loop(a: Int, range: IntRange) { for (i in 0..a) check(i in range) }
-                fun plain(a: Int, b: Int) = a < b
-            """.trimIndent(),
-        ).manifest
+        val manifest =
+            compile(
+                    directory,
+                    operators = listOf("boundary"),
+                    jvm =
+                        """
+                        annotation class Enabled(val value: Boolean, val nested: BooleanArray = [])
+                        const val CONSTANT = 1 < 2
+                        object Constants { const val MEMBER = 3 > 2 }
+                        @Enabled(1 <= 2, [2 >= 1]) class Annotated(val a: Int)
+                        data class Generated(val a: Int, val b: String)
+                        fun loop(a: Int, range: IntRange) { for (i in 0..a) check(i in range) }
+                        fun plain(a: Int, b: Int) = a < b
+                        """
+                            .trimIndent(),
+                )
+                .manifest
 
         assertEquals(listOf("a < b" to "a <= b"), manifest.changes())
     }
 
     @Test
     fun assignsIdsInRelativePathAndSourceOrder() {
-        val nested = directory.resolve("Ahead/Last.kt").apply {
-            parentFile.mkdirs()
-            writeText(
-                """
+        val nested =
+            directory.resolve("Ahead/Last.kt").apply {
+                parentFile.mkdirs()
+                writeText(
+                    """
                     fun first(a: Int, b: Int) = a < b
                     fun later(a: Int, b: Int) = b < a
-                """.trimIndent(),
-            )
-        }
-        val manifest = compile(
-            directory,
-            operators = listOf("boundary"),
-            common = "fun upper(a: Int, b: Int) = b < a",
-            jvm = "fun plain(a: Int, b: Int) = a < b",
-            extraSources = listOf(nested),
-        ).manifest
+                    """
+                        .trimIndent(),
+                )
+            }
+        val manifest =
+            compile(
+                    directory,
+                    operators = listOf("boundary"),
+                    common = "fun upper(a: Int, b: Int) = b < a",
+                    jvm = "fun plain(a: Int, b: Int) = a < b",
+                    extraSources = listOf(nested),
+                )
+                .manifest
 
         assertEquals(
             listOf(
@@ -61,15 +68,19 @@ class BoundaryMutationTest {
 
     @Test
     fun skipsCopiedExpectDefaultsEvenWhenActualSourceMatches() {
-        val manifest = compile(
-            directory,
-            operators = listOf("boundary"),
-            common = "expect fun early(hour: Int, limit: Int, early: Boolean = hour < limit): Boolean",
-            jvm = """
-                actual fun early(hour: Int, limit: Int, early: Boolean)/*hour < limit */: Boolean = early && hour < limit
-                fun ordinary(a: Int, b: Int, early: Boolean = a < b) = early
-            """.trimIndent(),
-        ).manifest
+        val manifest =
+            compile(
+                    directory,
+                    operators = listOf("boundary"),
+                    common = "expect fun early(hour: Int, limit: Int, early: Boolean = hour < limit): Boolean",
+                    jvm =
+                        """
+                        actual fun early(hour: Int, limit: Int, early: Boolean)/*hour < limit */: Boolean = early && hour < limit
+                        fun ordinary(a: Int, b: Int, early: Boolean = a < b) = early
+                        """
+                            .trimIndent(),
+                )
+                .manifest
 
         assertEquals(
             listOf(
@@ -89,13 +100,14 @@ class BoundaryMutationTest {
         val link = module.resolve("Link.kt")
         Files.createSymbolicLink(link.toPath(), linked.toPath())
 
-        val program = compile(
-            directory,
-            operators = listOf("boundary"),
-            jvm = "fun plain(a: Int, b: Int) = a < b",
-            sourceRoot = module,
-            extraSources = listOf(direct, link),
-        )
+        val program =
+            compile(
+                directory,
+                operators = listOf("boundary"),
+                jvm = "fun plain(a: Int, b: Int) = a < b",
+                sourceRoot = module,
+                extraSources = listOf(direct, link),
+            )
 
         assertEquals(listOf(record(1, 1, 29, 1, 34, "a < b", "a <= b")), program.manifest)
         assertEquals(listOf("../module-shared/Direct.kt", "../module-shared/Linked.kt"), program.skippedSources)

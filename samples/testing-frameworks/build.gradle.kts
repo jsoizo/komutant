@@ -27,10 +27,11 @@ subprojects {
     }
 
     plugins.withId("org.jetbrains.kotlin.jvm") {
-        val syncSharedMain = tasks.register<Sync>("syncSharedMain") {
-            from(sharedMain)
-            into(layout.projectDirectory.dir(".gradle/shared-main"))
-        }
+        val syncSharedMain =
+            tasks.register<Sync>("syncSharedMain") {
+                from(sharedMain)
+                into(layout.projectDirectory.dir(".gradle/shared-main"))
+            }
         extensions.configure<KotlinJvmProjectExtension> {
             sourceSets.named("main") {
                 kotlin.srcDir(syncSharedMain)
@@ -46,13 +47,14 @@ subprojects {
     }
 }
 
-val expectedFailedTests = mapOf(
-    ":junit4" to "rejectsOverweightCarryOn",
-    ":junit5" to "[1] 10",
-    ":kotest" to "rejectsOverweightCarryOn",
-    ":kotlin-test" to "rejectsOverweightCarryOn()",
-    ":testng" to "rejectsOverweightCarryOn[0](10)",
-)
+val expectedFailedTests =
+    mapOf(
+        ":junit4" to "rejectsOverweightCarryOn",
+        ":junit5" to "[1] 10",
+        ":kotest" to "rejectsOverweightCarryOn",
+        ":kotlin-test" to "rejectsOverweightCarryOn()",
+        ":testng" to "rejectsOverweightCarryOn[0](10)",
+    )
 val frameworkReports = expectedFailedTests.mapValues { (path, _) ->
     project(path).layout.buildDirectory.file("komutant/report.json")
 }
@@ -64,11 +66,12 @@ tasks.register("checkMutationResults") {
     dependsOn(frameworkReports.keys.map { "$it:testMutant" })
 
     doLast {
-        val expected = mapOf(
-            ("weight < 10" to "weight <= 10") to MutantStatus.KILLED,
-            ("minutes < 30" to "minutes <= 30") to MutantStatus.SURVIVED,
-            ("days < 7" to "days <= 7") to MutantStatus.NO_COVERAGE,
-        )
+        val expected =
+            mapOf(
+                ("weight < 10" to "weight <= 10") to MutantStatus.KILLED,
+                ("minutes < 30" to "minutes <= 30") to MutantStatus.SURVIVED,
+                ("days < 7" to "days <= 7") to MutantStatus.NO_COVERAGE,
+            )
         for ((framework, reportProvider) in frameworkReports) {
             val reportFile = reportProvider.get().asFile
             val report = readReport(reportFile)
@@ -93,15 +96,21 @@ tasks.register("checkMutationResults") {
                 "$framework expected the failed test $expectedFailure, got $failedTests. See $reportFile."
             }
             val selected = mutants.filter { it.log.orEmpty().endsWith("-selected.log") }.map { it.original }.toSet()
-            val expectedSelection = if (selectionEnabled.get()) {
-                when (framework) {
-                    // The other frameworks have a single test class, so selection would cover the entire suite.
-                    ":junit5", ":kotest" -> setOf("weight < 10")
-                    else -> emptySet()
-                }
-            } else emptySet()
-            check(selected == expectedSelection) { "$framework expected selection for $expectedSelection, got $selected." }
-            logger.lifecycle("$framework: both baselines passed, verified ${actual.values.joinToString()} ($failedTests)")
+            val expectedSelection =
+                if (selectionEnabled.get()) {
+                    when (framework) {
+                        // The other frameworks have a single test class, so selection would cover the entire suite.
+                        ":junit5",
+                        ":kotest" -> setOf("weight < 10")
+                        else -> emptySet()
+                    }
+                } else emptySet()
+            check(selected == expectedSelection) {
+                "$framework expected selection for $expectedSelection, got $selected."
+            }
+            logger.lifecycle(
+                "$framework: both baselines passed, verified ${actual.values.joinToString()} ($failedTests)",
+            )
         }
     }
 }

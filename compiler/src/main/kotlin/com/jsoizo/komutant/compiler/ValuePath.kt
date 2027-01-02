@@ -21,21 +21,29 @@ internal fun IrGetValue.immutableInitializer(): IrExpression? =
     (symbol.owner as? IrVariable)?.takeUnless { it.isVar }?.initializer
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrExpression.stableValue(followMutableCopies: Boolean = false): ValuePath? = when (this) {
-    is IrGetValue -> immutableInitializer()?.takeUnless { !followMutableCopies && isCopyOfVariable(it) }?.stableValue(followMutableCopies)
-        ?: ValuePath(symbol)
-    is IrGetField -> receiver?.stableValue(followMutableCopies)?.plus(symbol) ?: ValuePath(symbol)
-    is IrGetObjectValue -> ValuePath(symbol)
-    is IrTypeOperatorCall -> if (isImplicit()) argument.stableValue(followMutableCopies) else null
-    is IrCall -> symbol.owner.correspondingPropertySymbol?.takeIf { origin == IrStatementOrigin.GET_PROPERTY }?.let { property ->
-        if (arguments.isEmpty()) ValuePath(property) else arguments.singleOrNull()?.stableValue(followMutableCopies)?.plus(property)
+internal fun IrExpression.stableValue(followMutableCopies: Boolean = false): ValuePath? =
+    when (this) {
+        is IrGetValue ->
+            immutableInitializer()
+                ?.takeUnless { !followMutableCopies && isCopyOfVariable(it) }
+                ?.stableValue(followMutableCopies) ?: ValuePath(symbol)
+        is IrGetField -> receiver?.stableValue(followMutableCopies)?.plus(symbol) ?: ValuePath(symbol)
+        is IrGetObjectValue -> ValuePath(symbol)
+        is IrTypeOperatorCall -> if (isImplicit()) argument.stableValue(followMutableCopies) else null
+        is IrCall ->
+            symbol.owner.correspondingPropertySymbol
+                ?.takeIf { origin == IrStatementOrigin.GET_PROPERTY }
+                ?.let { property ->
+                    if (arguments.isEmpty()) ValuePath(property)
+                    else arguments.singleOrNull()?.stableValue(followMutableCopies)?.plus(property)
+                }
+        else -> null
     }
-    else -> null
-}
 
 /** After `val y = x`, a `var x` can change, but the subject of `when (x)` stands for `x` itself. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrGetValue.isCopyOfVariable(initializer: IrExpression): Boolean =
-    symbol.owner.origin.name != "IR_TEMPORARY_VARIABLE" && ((initializer as? IrGetValue)?.symbol?.owner as? IrVariable)?.isVar == true
+    symbol.owner.origin.name != "IR_TEMPORARY_VARIABLE" &&
+        ((initializer as? IrGetValue)?.symbol?.owner as? IrVariable)?.isVar == true
 
 internal fun IrTypeOperatorCall.isImplicit() = operator.name.startsWith("IMPLICIT_")

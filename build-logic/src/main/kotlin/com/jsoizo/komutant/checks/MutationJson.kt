@@ -1,9 +1,9 @@
 package com.jsoizo.komutant.checks
 
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.io.File
 
 private val json = Json { ignoreUnknownKeys = true }
 
@@ -11,15 +11,26 @@ fun readReport(file: File): MutationReport = read(file)
 
 fun readPlan(file: File): MutationPlan = read(file)
 
-private inline fun <reified T> read(file: File): T = try {
-    json.decodeFromString(file.readText())
-} catch (error: SerializationException) {
-    throw IllegalStateException("$file does not have the expected format.", error)
+private inline fun <reified T> read(file: File): T =
+    try {
+        json.decodeFromString(file.readText())
+    } catch (error: SerializationException) {
+        throw IllegalStateException("$file does not have the expected format.", error)
+    }
+
+enum class BaselineStatus {
+    PASSED,
+    ERROR,
+    TIMEOUT,
 }
 
-enum class BaselineStatus { PASSED, ERROR, TIMEOUT }
-
-enum class MutantStatus { KILLED, SURVIVED, NO_COVERAGE, ERROR, TIMEOUT }
+enum class MutantStatus {
+    KILLED,
+    SURVIVED,
+    NO_COVERAGE,
+    ERROR,
+    TIMEOUT,
+}
 
 /** The fields of report.json that the build checks. See schemas/report-v1.schema.json for the whole format. */
 @Serializable
@@ -82,11 +93,8 @@ data class Baseline(
     val failedTests: List<String>? = null,
 )
 
-@Serializable
-data class ManifestError(val log: String)
+@Serializable data class ManifestError(val log: String)
 
-@Serializable
-data class TestTime(val test: String, val milliseconds: Long)
+@Serializable data class TestTime(val test: String, val milliseconds: Long)
 
-@Serializable
-data class Diff(val base: String, val mergeBase: String)
+@Serializable data class Diff(val base: String, val mergeBase: String)

@@ -1,12 +1,12 @@
 package com.jsoizo.komutant.configuration
 
 import com.jsoizo.komutant.MutationPlatform
-import org.gradle.api.GradleException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.gradle.api.GradleException
 
 class RunOptionsTest {
     private val desktop = MutationTarget.Jvm("desktop", "desktopTest")
@@ -16,22 +16,30 @@ class RunOptionsTest {
     fun readsTheOptionsAndFallsBackToTheBuildScript() {
         assertEquals(
             RunOptions(
-                listOf(host), skippedPlatforms = emptySet(),
+                listOf(host),
+                skippedPlatforms = emptySet(),
                 RunPolicy(baselineTimeoutSeconds = 1200, fixedMutantTimeoutSeconds = 60, failFast = false),
-                failOnSurvivors = false, diffBase = "origin/main",
+                failOnSurvivors = false,
+                diffBase = "origin/main",
                 selectRelevantTests = true,
             ),
             options(
-                "komutant.targets" to " host ", "komutant.baselineTimeoutSeconds" to "1200",
-                "komutant.timeoutSeconds" to "60", "komutant.failFast" to "false", "komutant.diffBase" to "origin/main",
-                "komutant.failOnSurvivors" to "false", "komutant.selectRelevantTests" to "true",
+                "komutant.targets" to " host ",
+                "komutant.baselineTimeoutSeconds" to "1200",
+                "komutant.timeoutSeconds" to "60",
+                "komutant.failFast" to "false",
+                "komutant.diffBase" to "origin/main",
+                "komutant.failOnSurvivors" to "false",
+                "komutant.selectRelevantTests" to "true",
             ),
         )
         assertEquals(
             RunOptions(
-                listOf(desktop, host), skippedPlatforms = emptySet(),
+                listOf(desktop, host),
+                skippedPlatforms = emptySet(),
                 RunPolicy(baselineTimeoutSeconds = 300, fixedMutantTimeoutSeconds = null, failFast = true),
-                failOnSurvivors = true, diffBase = null,
+                failOnSurvivors = true,
+                diffBase = null,
                 selectRelevantTests = false,
             ),
             options("sample" to "1"),
@@ -65,7 +73,8 @@ class RunOptionsTest {
     @Test
     fun explainsWhenNoRunnableTargetsMatchThePlatforms() {
         val mac = setOf(MutationPlatform.MACOS_ARM64)
-        for ((available, description) in listOf(listOf(desktop) to "[desktop (JVM)]", emptyList<MutationTarget>() to "[]")) {
+        for ((available, description) in
+            listOf(listOf(desktop) to "[desktop (JVM)]", emptyList<MutationTarget>() to "[]")) {
             val error = assertFailsWith<GradleException> { options(platforms = { mac }, available = available) }
             assertEquals(
                 "No runnable mutation targets match komutant.platforms [MACOS_ARM64]. Available targets: $description.",
@@ -77,37 +86,45 @@ class RunOptionsTest {
     @Test
     fun explainsWhyTheRequestedAndroidTargetIsMissing() {
         val hint = "Add host tests."
-        val attempts = listOf(
-            { options(available = emptyList(), missingAndroidHint = hint) },
-            { options("komutant.targets" to "android", missingAndroidHint = hint) },
-            { options(platforms = { setOf(MutationPlatform.ANDROID) }, missingAndroidHint = hint) },
-        )
+        val attempts =
+            listOf(
+                { options(available = emptyList(), missingAndroidHint = hint) },
+                { options("komutant.targets" to "android", missingAndroidHint = hint) },
+                { options(platforms = { setOf(MutationPlatform.ANDROID) }, missingAndroidHint = hint) },
+            )
         for (attempt in attempts) {
             val message = assertFailsWith<GradleException> { attempt() }.message.orEmpty()
             assertTrue(message.endsWith(". $hint"), message)
         }
-        val typo = assertFailsWith<GradleException> { options("komutant.targets" to "desktpo", missingAndroidHint = hint) }
+        val typo =
+            assertFailsWith<GradleException> { options("komutant.targets" to "desktpo", missingAndroidHint = hint) }
         assertFalse(hint in typo.message.orEmpty(), typo.message)
     }
 
     @Test
     fun explainsInvalidOptions() {
-        val cases = listOf(
-            ("komutant.targets" to "js") to "Invalid value for -Pkomutant.targets: js. Available targets: [desktop, host].",
-            ("komutant.timeoutSeconds" to "abc") to
-                "Invalid value for -Pkomutant.timeoutSeconds: abc. Use a positive number of seconds.",
-            ("komutant.timeoutSeconds" to "0") to "Invalid value for -Pkomutant.timeoutSeconds: 0. Use a positive number of seconds.",
-            ("komutant.baselineTimeoutSeconds" to "0") to
-                "Invalid value for -Pkomutant.baselineTimeoutSeconds: 0. Use a positive number of seconds.",
-            ("komutant.baselineTimeoutSeconds" to "-1") to
-                "Invalid value for -Pkomutant.baselineTimeoutSeconds: -1. Use a positive number of seconds.",
-            ("komutant.failFast" to "yes") to "Invalid value for -Pkomutant.failFast: yes. Use true or false.",
-            ("komutant.failOnSurvivors" to "yes") to "Invalid value for -Pkomutant.failOnSurvivors: yes. Use true or false.",
-            ("komutant.selectRelevantTests" to "yes") to "Invalid value for -Pkomutant.selectRelevantTests: yes. Use true or false.",
-            ("komutant.target" to "desktop") to "Unknown options: [komutant.target]. " +
-                "Available options: [komutant.targets, komutant.baselineTimeoutSeconds, komutant.timeoutSeconds, komutant.failFast, " +
-                "komutant.failOnSurvivors, komutant.diffBase, komutant.selectRelevantTests]",
-        )
+        val cases =
+            listOf(
+                ("komutant.targets" to "js") to
+                    "Invalid value for -Pkomutant.targets: js. Available targets: [desktop, host].",
+                ("komutant.timeoutSeconds" to "abc") to
+                    "Invalid value for -Pkomutant.timeoutSeconds: abc. Use a positive number of seconds.",
+                ("komutant.timeoutSeconds" to "0") to
+                    "Invalid value for -Pkomutant.timeoutSeconds: 0. Use a positive number of seconds.",
+                ("komutant.baselineTimeoutSeconds" to "0") to
+                    "Invalid value for -Pkomutant.baselineTimeoutSeconds: 0. Use a positive number of seconds.",
+                ("komutant.baselineTimeoutSeconds" to "-1") to
+                    "Invalid value for -Pkomutant.baselineTimeoutSeconds: -1. Use a positive number of seconds.",
+                ("komutant.failFast" to "yes") to "Invalid value for -Pkomutant.failFast: yes. Use true or false.",
+                ("komutant.failOnSurvivors" to "yes") to
+                    "Invalid value for -Pkomutant.failOnSurvivors: yes. Use true or false.",
+                ("komutant.selectRelevantTests" to "yes") to
+                    "Invalid value for -Pkomutant.selectRelevantTests: yes. Use true or false.",
+                ("komutant.target" to "desktop") to
+                    "Unknown options: [komutant.target]. " +
+                        "Available options: [komutant.targets, komutant.baselineTimeoutSeconds, komutant.timeoutSeconds, komutant.failFast, " +
+                        "komutant.failOnSurvivors, komutant.diffBase, komutant.selectRelevantTests]",
+            )
         for ((option, message) in cases) {
             assertEquals(message, assertFailsWith<GradleException> { options(option) }.message)
         }
@@ -119,11 +136,16 @@ class RunOptionsTest {
         available: List<MutationTarget> = listOf(desktop, host),
         missingAndroidHint: String? = null,
         commandLineNames: Set<String> = properties.map { it.first }.toSet(),
-    ): RunOptions = runOptions(
-        HostTargets(available, missingAndroidHint),
-        BuildScriptOptions(
-            platforms, baselineTimeoutSeconds = 300, failFast = true, failOnSurvivors = true, selectRelevantTests = false,
-        ),
-        GradleProperties(commandLineNames, mapOf(*properties)::get),
-    )
+    ): RunOptions =
+        runOptions(
+            HostTargets(available, missingAndroidHint),
+            BuildScriptOptions(
+                platforms,
+                baselineTimeoutSeconds = 300,
+                failFast = true,
+                failOnSurvivors = true,
+                selectRelevantTests = false,
+            ),
+            GradleProperties(commandLineNames, mapOf(*properties)::get),
+        )
 }

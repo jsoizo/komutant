@@ -10,6 +10,9 @@ import com.jsoizo.komutant.protocol.InvocationFiles
 import com.jsoizo.komutant.protocol.RunMode
 import com.jsoizo.komutant.protocol.WorkerSettings
 import com.jsoizo.komutant.result.TestTimeRecorder
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import org.gradle.api.GradleException
 import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test
@@ -23,9 +26,6 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.Path
 
 private const val NO_MUTANT = 0
 
@@ -44,27 +44,38 @@ internal fun AbstractTestTask.configureMutationTest(
     val recording = (mode as? RunMode.Baseline)?.recording
     val recordTestHits = recording == BaselineRecording.TEST_HITS
     if (recordTestHits) Files.createDirectories(files.testHits)
-    val mutation = MutationEnvironment(
-        when (mode) {
-            is RunMode.Baseline -> NO_MUTANT
-            is RunMode.Mutant -> mode.id
-        },
-        files.hits,
-        files.testHits.takeIf { recordTestHits },
-    )
+    val mutation =
+        MutationEnvironment(
+            when (mode) {
+                is RunMode.Baseline -> NO_MUTANT
+                is RunMode.Mutant -> mode.id
+            },
+            files.hits,
+            files.testHits.takeIf { recordTestHits },
+        )
     val environment = mutation.host
     inputs.properties(environment)
     if (mode is RunMode.Mutant && mode.testClasses != null) {
         filter.isFailOnNoMatchingTests = false
     }
     when (val target = settings.target) {
-        is MutationTarget.Jvm, is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, mode.failFast)
+        is MutationTarget.Jvm,
+        is MutationTarget.Android -> requireType<Test>().configureJvmMutationTest(environment, mode.failFast)
         is MutationTarget.Native -> {
             val simulator = target.nativePlatform.simulator
-            val nativeTask = if (simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
-            nativeTask.configureNativeMutationTest(simulator, environment, files.hits, windowsJob, mode.failFast, failureRecorder)
+            val nativeTask =
+                if (simulator) requireType<KotlinNativeSimulatorTest>() else requireType<KotlinNativeHostTest>()
+            nativeTask.configureNativeMutationTest(
+                simulator,
+                environment,
+                files.hits,
+                windowsJob,
+                mode.failFast,
+                failureRecorder,
+            )
         }
-        is MutationTarget.Web -> requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, mode.failFast, failureRecorder)
+        is MutationTarget.Web ->
+            requireType<KotlinJsTest>().configureWebMutationTest(target, mutation, mode.failFast, failureRecorder)
     }
     if (settings.target.recordsTestTimes && recording == BaselineRecording.TEST_TIMES) {
         addTestListener(TestTimeRecorder(files.testTimes))
@@ -113,7 +124,9 @@ private fun KotlinJsTest.configureWebMutationTest(
     ignoreRunFailures = false
     environment.putAll(mutation.host)
     configureWebMutationRunner(target, mutation)
-    configureExternalMutationTest(mutation.host, failFast, failureRecorder, { environment }) { stopTestProcesses(mutation.hits) }
+    configureExternalMutationTest(mutation.host, failFast, failureRecorder, { environment }) {
+        stopTestProcesses(mutation.hits)
+    }
 }
 
 private fun KotlinTest.configureExternalMutationTest(
@@ -142,6 +155,7 @@ private class TestRunFailureRecorder(private val marker: File) : TestListener, K
     }
 
     override fun beforeTest(testDescriptor: TestDescriptor) = Unit
+
     override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = Unit
 
     override fun afterSuite(suite: TestDescriptor, result: TestResult) {
@@ -160,7 +174,9 @@ private class TestRunFailureRecorder(private val marker: File) : TestListener, K
 /** [KotlinTest] does not support Gradle's `failFast` ([KT-32108](https://youtrack.jetbrains.com/issue/KT-32108)). */
 private class ExternalFailFast(private val stopTests: () -> Unit) : TestListener {
     override fun beforeSuite(suite: TestDescriptor) = Unit
+
     override fun afterSuite(suite: TestDescriptor, result: TestResult) = Unit
+
     override fun beforeTest(testDescriptor: TestDescriptor) = Unit
 
     override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {

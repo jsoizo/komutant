@@ -19,16 +19,18 @@ internal val manifestPath = CompilerConfigurationKey.create<File>("Komutant mani
 internal val sourceRootPath = CompilerConfigurationKey.create<File>("Komutant source root")
 internal val buildRootPath = CompilerConfigurationKey.create<File>("Komutant build root")
 internal val selectedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant mutation operators")
-internal val excludedOperators = CompilerConfigurationKey.create<List<MutationOperator>>("Komutant excluded mutation operators")
+internal val excludedOperators =
+    CompilerConfigurationKey.create<List<MutationOperator>>("Komutant excluded mutation operators")
 internal val excludedCallPatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded calls")
 internal val includedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant included files")
 internal val excludedFilePatterns = CompilerConfigurationKey.create<List<String>>("Komutant excluded files")
 internal val testScopeEnabled = CompilerConfigurationKey.create<Boolean>("Komutant test scope")
 
 class MutationCommandLineProcessor : CommandLineProcessor {
-    private val options = CompilerOption.entries.associateBy {
-        CliOption(it.optionName, it.valueDescription, it.description, it.required, it.repeatable)
-    }
+    private val options =
+        CompilerOption.entries.associateBy {
+            CliOption(it.optionName, it.valueDescription, it.description, it.required, it.repeatable)
+        }
     override val pluginId = COMPILER_PLUGIN_ID
     override val pluginOptions = options.keys
 
@@ -36,12 +38,15 @@ class MutationCommandLineProcessor : CommandLineProcessor {
         process(options.getValue(option as CliOption), CompilerOption.unescape(value), configuration)
 
     private fun process(option: CompilerOption, value: String, configuration: CompilerConfiguration) {
-        fun path(): File = File(value).also {
-            if (!it.isAbsolute) throw CliOptionProcessingException("Komutant ${option.optionName} path must be absolute: $value")
-        }
+        fun path(): File =
+            File(value).also {
+                if (!it.isAbsolute)
+                    throw CliOptionProcessingException("Komutant ${option.optionName} path must be absolute: $value")
+            }
 
-        fun operator(): MutationOperator = MutationOperator.fromId(value)
-            ?: throw CliOptionProcessingException("Unknown Komutant mutation operator: $value")
+        fun operator(): MutationOperator =
+            MutationOperator.fromId(value)
+                ?: throw CliOptionProcessingException("Unknown Komutant mutation operator: $value")
 
         when (option) {
             CompilerOption.MANIFEST -> configuration.put(manifestPath, path())
@@ -69,14 +74,19 @@ class MutationCompilerPluginRegistrar : CompilerPluginRegistrar() {
         }
 
         val operators = configuration.get(selectedOperators) ?: MutationOperator.entries
-        val extension = MutationIrExtension(
-            configuration.getNotNull(manifestPath),
-            configuration.getNotNull(sourceRootPath),
-            configuration.getNotNull(buildRootPath),
-            (operators - configuration.getList(excludedOperators).toSet()).map { it.finder },
-            excludedCalls = configuration.getList(excludedCallPatterns),
-            sourceFilter = SourceFilter(configuration.getList(includedFilePatterns), configuration.getList(excludedFilePatterns)),
-        )
+        val extension =
+            MutationIrExtension(
+                configuration.getNotNull(manifestPath),
+                configuration.getNotNull(sourceRootPath),
+                configuration.getNotNull(buildRootPath),
+                (operators - configuration.getList(excludedOperators).toSet()).map { it.finder },
+                excludedCalls = configuration.getList(excludedCallPatterns),
+                sourceFilter =
+                    SourceFilter(
+                        configuration.getList(includedFilePatterns),
+                        configuration.getList(excludedFilePatterns),
+                    ),
+            )
         IrGenerationExtension.registerExtension(extension)
     }
 }

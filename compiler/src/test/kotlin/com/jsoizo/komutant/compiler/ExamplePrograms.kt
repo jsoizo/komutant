@@ -27,13 +27,22 @@ internal fun compileVariants(directory: File, sources: List<String>): List<MainF
 
     tailrec fun compiledIndices(candidates: Set<Int>): Set<Int> {
         val log = ByteArrayOutputStream()
-        val exitCode = K2JVMCompiler().exec(
-            PrintStream(log),
-            "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", testedStdlib, "-d", classes.path,
-            *candidates.map { files[it].path }.toTypedArray(),
-        )
+        val exitCode =
+            K2JVMCompiler()
+                .exec(
+                    PrintStream(log),
+                    "-no-stdlib",
+                    "-no-reflect",
+                    "-nowarn",
+                    "-classpath",
+                    testedStdlib,
+                    "-d",
+                    classes.path,
+                    *candidates.map { files[it].path }.toTypedArray(),
+                )
         if (exitCode == ExitCode.OK) return candidates
-        val failed = Regex("""\bV(\d+)\.kt:\d+:\d+: error: """).findAll(log.toString()).map { it.groupValues[1].toInt() }.toSet()
+        val failed =
+            Regex("""\bV(\d+)\.kt:\d+:\d+: error: """).findAll(log.toString()).map { it.groupValues[1].toInt() }.toSet()
         check(failed.isNotEmpty() && 0 !in failed) { log.toString() }
         return compiledIndices(candidates - failed)
     }
@@ -45,29 +54,41 @@ internal fun compileVariants(directory: File, sources: List<String>): List<MainF
 internal class MainFunction(val classes: File, val className: String)
 
 internal class ProgramRunner : AutoCloseable {
-    private val process = ProcessBuilder(
-        File(System.getProperty("java.home"), "bin/java").path,
-        "-classpath", listOf(ProgramWorker::class, Unit::class).joinToString(File.pathSeparator) { it.location },
-        ProgramWorker::class.java.name,
-    ).redirectError(ProcessBuilder.Redirect.INHERIT).apply {
-        environment() -= listOf(ID_PROPERTY, HITS_PROPERTY)
-    }.start()
+    private val process =
+        ProcessBuilder(
+                File(System.getProperty("java.home"), "bin/java").path,
+                "-classpath",
+                listOf(ProgramWorker::class, Unit::class).joinToString(File.pathSeparator) { it.location },
+                ProgramWorker::class.java.name,
+            )
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .apply {
+                environment() -= listOf(ID_PROPERTY, HITS_PROPERTY)
+            }
+            .start()
     private val requests = DataOutputStream(process.outputStream)
     private val responses = DataInputStream(process.inputStream)
 
     fun run(program: MainFunction, description: String, mutationId: Int? = null): ProgramRun {
         val hits = Files.createTempDirectory(program.classes.toPath().parent, "hits").toFile()
-        val output = try {
-            listOf(program.classes.path, testedStdlib, program.className, mutationId?.toString().orEmpty(), hits.path)
-                .forEach(requests::writeUTF)
-            requests.flush()
-            responses.readNBytes(responses.readInt()).decodeToString()
-        } catch (e: IOException) {
-            throw IllegalStateException(
-                "$description does not finish within $TIME_LIMIT_MILLIS ms and $MAX_OUTPUT_BYTES bytes of output, or exits",
-                e,
-            )
-        }
+        val output =
+            try {
+                listOf(
+                        program.classes.path,
+                        testedStdlib,
+                        program.className,
+                        mutationId?.toString().orEmpty(),
+                        hits.path,
+                    )
+                    .forEach(requests::writeUTF)
+                requests.flush()
+                responses.readNBytes(responses.readInt()).decodeToString()
+            } catch (e: IOException) {
+                throw IllegalStateException(
+                    "$description does not finish within $TIME_LIMIT_MILLIS ms and $MAX_OUTPUT_BYTES bytes of output, or exits",
+                    e,
+                )
+            }
         return ProgramRun(output.lines(), hits.list().orEmpty().map(String::toInt).toSet())
     }
 
@@ -76,9 +97,12 @@ internal class ProgramRunner : AutoCloseable {
     }
 }
 
-private val KClass<*>.location get() = File(java.protectionDomain.codeSource.location.toURI()).path
+private val KClass<*>.location
+    get() = File(java.protectionDomain.codeSource.location.toURI()).path
 
-/** The process of [ProgramRunner]. It ends itself when a program reaches a limit, because a thread cannot be stopped. */
+/**
+ * The process of [ProgramRunner]. It ends itself when a program reaches a limit, because a thread cannot be stopped.
+ */
 internal object ProgramWorker {
     @JvmStatic
     fun main(args: Array<String>) {

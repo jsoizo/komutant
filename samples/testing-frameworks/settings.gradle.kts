@@ -17,4 +17,5 @@ dependencyResolutionManagement {
 includeBuild("../../build-logic")
 
 rootProject.name = "testing-frameworks"
+
 include("junit4", "junit5", "kotest", "kotlin-test", "testng")

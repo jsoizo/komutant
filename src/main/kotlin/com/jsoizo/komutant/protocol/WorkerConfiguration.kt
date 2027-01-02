@@ -2,12 +2,14 @@ package com.jsoizo.komutant.protocol
 
 import com.jsoizo.komutant.configuration.MutationFilters
 import com.jsoizo.komutant.configuration.MutationTarget
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.gradle.api.Project
-import java.io.File
 
-/** The only Komutant property passed to a worker build on its command line. [WorkerConfiguration] holds everything else. */
+/**
+ * The only Komutant property passed to a worker build on its command line. [WorkerConfiguration] holds everything else.
+ */
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
 
 internal const val BUILD_TASK = "buildMutationTests"
@@ -16,8 +18,8 @@ internal const val BUILD_TASK = "buildMutationTests"
 private val json = Json { useAlternativeNames = false }
 
 /**
- * What a worker build needs to know from the build that starts it.
- * Only tests of a `mingwX64` target have a [windowsJob].
+ * What a worker build needs to know from the build that starts it. Only tests of a `mingwX64` target have a
+ * [windowsJob].
  */
 @Serializable
 internal data class WorkerConfiguration(
@@ -41,8 +43,7 @@ internal data class WorkerSettings(
 @Serializable
 internal sealed interface RunMode {
     /** Compiles the code and the tests without running them. */
-    @Serializable
-    data object Preparation : RunMode
+    @Serializable data object Preparation : RunMode
 
     sealed interface Tests : RunMode {
         val failFast: Boolean
@@ -50,7 +51,8 @@ internal sealed interface RunMode {
 
     @Serializable
     data class Baseline(val timeoutSeconds: Int, val recording: BaselineRecording? = null) : Tests {
-        override val failFast get() = false
+        override val failFast
+            get() = false
     }
 
     /** Runs every test if [testClasses] is null. */
@@ -63,8 +65,7 @@ internal sealed interface RunMode {
     ) : Tests
 }
 
-@Serializable
-internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterReachingMutant: Int)
+@Serializable internal data class TimeLimit(val secondsToReachMutant: Int, val secondsAfterReachingMutant: Int)
 
 internal enum class BaselineRecording {
     TEST_TIMES,
@@ -82,7 +83,9 @@ internal fun workerInvocation(project: Project): WorkerInvocation? {
     // Reading the start parameter makes every -P value an input of the configuration cache
     if (!project.hasProperty(INVOCATION_DIR_PROPERTY)) return null
     // The start parameter has only values from the command line, so gradle.properties cannot turn a build into a worker
-    return project.gradle.startParameter.projectProperties[INVOCATION_DIR_PROPERTY]?.let { WorkerInvocation(InvocationFiles(File(it))) }
+    return project.gradle.startParameter.projectProperties[INVOCATION_DIR_PROPERTY]?.let {
+        WorkerInvocation(InvocationFiles(File(it)))
+    }
 }
 
 internal fun InvocationFiles.write(configuration: WorkerConfiguration) {

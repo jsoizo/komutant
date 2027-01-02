@@ -6,49 +6,58 @@ import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrContainerExpression
-import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrLoop
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.util.isNullable
 
-internal val booleanLiteralOperator = MutantFinder(
-    find = { expression -> listOfNotNull((expression as? IrConst)?.let(::booleanLiteralMutant)) },
-)
+internal val booleanLiteralOperator =
+    MutantFinder(
+        find = { expression -> listOfNotNull((expression as? IrConst)?.let(::booleanLiteralMutant)) },
+    )
 
 private fun MutationContext.booleanLiteralMutant(literal: IrConst): Mutant? {
     val value = literal.value as? Boolean ?: return null
     val range = source.rangeOf(literal) ?: return null
     // A reference to a `const val` is a constant with the range of the reference
-    if (source.textOf(range) != "$value" || !isWrittenOperand(literal) || isPartOfRequiredCheck(literal, value)) return null
+    if (source.textOf(range) != "$value" || !isWrittenOperand(literal) || isPartOfRequiredCheck(literal, value))
+        return null
 
-    return Mutant(MutatorName.BooleanLiteral, range, "${!value}", Rewrite.UseConstant(literal, !value, storesTarget = false))
+    return Mutant(
+        MutatorName.BooleanLiteral,
+        range,
+        "${!value}",
+        Rewrite.UseConstant(literal, !value, storesTarget = false),
+    )
 }
 
-private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean = when (val parent = parentOf(literal)) {
-    // A function can end with `while (true)` without a return, so leaving the loop is undefined behavior on Native
-    is IrLoop -> parent.condition !== literal || literal.value == false
-    is IrBranch -> {
-        val operator = logicalOperatorOf(parent)
-        when {
-            parent.result === literal -> literal !== operator?.shortCircuitResult
-            parent.condition === literal -> literal === operator?.left && !isConditionOfExhaustiveWhen(literal)
-            else -> false
+private fun MutationContext.isWrittenOperand(literal: IrConst): Boolean =
+    when (val parent = parentOf(literal)) {
+        // A function can end with `while (true)` without a return, so leaving the loop is undefined behavior on Native
+        is IrLoop -> parent.condition !== literal || literal.value == false
+        is IrBranch -> {
+            val operator = logicalOperatorOf(parent)
+            when {
+                parent.result === literal -> literal !== operator?.shortCircuitResult
+                parent.condition === literal -> literal === operator?.left && !isConditionOfExhaustiveWhen(literal)
+                else -> false
+            }
         }
+        is IrCall -> !isConditionOfExhaustiveWhen(parent)
+        else -> true
     }
-    is IrCall -> !isConditionOfExhaustiveWhen(parent)
-    else -> true
-}
 
 private fun MutationContext.isConditionOfExhaustiveWhen(element: IrElement): Boolean {
     val parent = parentOf(element) ?: return false
     return when {
         parent is IrCall && parent.symbol == builtIns.booleanNotSymbol -> isConditionOfExhaustiveWhen(parent)
-        parent is IrContainerExpression && parent.statements.lastOrNull() === element -> isConditionOfExhaustiveWhen(parent)
+        parent is IrContainerExpression && parent.statements.lastOrNull() === element ->
+            isConditionOfExhaustiveWhen(parent)
         parent is IrBranch -> {
             val conditional = parentOf(parent) as? IrWhen ?: return false
             when (conditional.origin) {
-                IrStatementOrigin.OROR -> isConditionOfExhaustiveWhen(conditional) && conditional.logicalOperator()?.isAnd == false
+                IrStatementOrigin.OROR ->
+                    isConditionOfExhaustiveWhen(conditional) && conditional.logicalOperator()?.isAnd == false
                 IrStatementOrigin.WHEN -> parent.condition === element && throwsWithoutMatch(conditional)
                 else -> false
             }

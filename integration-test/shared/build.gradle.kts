@@ -18,67 +18,94 @@ repositories {
 
 val scenario = providers.gradleProperty("integration.scenario").get()
 val jvmTarget = if (scenario == "named-test-task") "desktop" else "jvm"
+
 if (scenario == "kover") apply(plugin = "org.jetbrains.kotlinx.kover")
+
 val serialization = scenario in setOf("serialization", "selected-tests-and-operators", "file-patterns")
+
 if (serialization) apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
 
 if (scenario in setOf("statuses", "cross-target")) komutant { platforms.add(MutationPlatform.JVM) }
-if (scenario == "platform-options") komutant {
-    platforms.set(providers.gradleProperty("integration.platforms").map { value ->
-        value.split(',').map(MutationPlatform::valueOf)
-    })
-}
+
+if (scenario == "platform-options")
+    komutant {
+        platforms.set(
+            providers.gradleProperty("integration.platforms").map { value ->
+                value.split(',').map(MutationPlatform::valueOf)
+            },
+        )
+    }
+
 if (scenario == "selected-tests-and-operators") {
     komutant {
         excludedTests.add("integration.LimitsTest.checksBoundary")
         includedOperators.add(MutationOperator.BOUNDARY)
     }
 }
+
 if (scenario == "select-relevant-tests") komutant { selectRelevantTests = true }
+
 if (scenario == "boolean-return") komutant { includedOperators.add(MutationOperator.BOOLEAN_RETURN) }
 else if (scenario != "excluded-operators") komutant { excludedOperators.add(MutationOperator.BOOLEAN_RETURN) }
+
 if (scenario == "excluded-operators") komutant { excludedOperators.set(MutationOperator.entries) }
+
 if (scenario == "file-patterns") {
     komutant {
-        val sourcePattern = if (providers.gradleProperty("komutant.targets").orNull == "jvm") "**/kotlin/**" else "**/generated/**"
+        val sourcePattern =
+            if (providers.gradleProperty("komutant.targets").orNull == "jvm") "**/kotlin/**" else "**/generated/**"
         include(sourcePattern, "**/missing/**")
         exclude("**/serialization/**")
     }
 }
+
 if (scenario.startsWith("fail-fast")) komutant { failFast = true }
-if (scenario in setOf("fail-on-survivors-disabled", "fail-on-survivors-overridden")) komutant { failOnSurvivors = false }
+
+if (scenario in setOf("fail-on-survivors-disabled", "fail-on-survivors-overridden"))
+    komutant { failOnSurvivors = false }
 
 if (scenario == "fixed-output") {
-    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {
-        destinationDirectory.set(file("build/fixed-classes"))
-    }
-}
-if (scenario == "dependent-module") {
-    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().named { it == "compileKotlinJvm" }.configureEach {
-        val stamp = file("build/compiled.txt")
-        outputs.file(stamp)
-        doLast { stamp.writeText("compiled") }
-    }
+    tasks
+        .withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>()
+        .named { it == "compileKotlinJvm" }
+        .configureEach {
+            destinationDirectory.set(file("build/fixed-classes"))
+        }
 }
 
-val generateSource = tasks.register("generateSource") {
-    val directory = layout.buildDirectory.dir("generated/fixture")
-    outputs.dir(directory)
-    doLast { directory.get().file("Generated.kt").asFile.writeText("fun isGenerated(value: Int): Boolean = value < 20\n") }
+if (scenario == "dependent-module") {
+    tasks
+        .withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>()
+        .named { it == "compileKotlinJvm" }
+        .configureEach {
+            val stamp = file("build/compiled.txt")
+            outputs.file(stamp)
+            doLast { stamp.writeText("compiled") }
+        }
 }
+
+val generateSource =
+    tasks.register("generateSource") {
+        val directory = layout.buildDirectory.dir("generated/fixture")
+        outputs.dir(directory)
+        doLast {
+            directory.get().file("Generated.kt").asFile.writeText("fun isGenerated(value: Int): Boolean = value < 20\n")
+        }
+    }
 
 kotlin {
     jvm(jvmTarget) {
         if (scenario == "named-test-task") {
             val main = compilations.getByName("main")
-            val integrationTest = compilations.create("integrationTest") {
-                associateWith(main)
-                defaultSourceSet.dependencies {
-                    implementation(libs.kotlin.test)
-                    runtimeOnly(libs.junit.engine)
-                    runtimeOnly(libs.junit.launcher)
+            val integrationTest =
+                compilations.create("integrationTest") {
+                    associateWith(main)
+                    defaultSourceSet.dependencies {
+                        implementation(libs.kotlin.test)
+                        runtimeOnly(libs.junit.engine)
+                        runtimeOnly(libs.junit.launcher)
+                    }
                 }
-            }
             testRuns.create("integration") {
                 setExecutionSourceFrom(integrationTest)
                 executionTask.configure { useJUnitPlatform() }
@@ -133,15 +160,19 @@ tasks.named<Test>("${jvmTarget}Test") {
     systemProperty("integration.projectValue", providers.gradleProperty("integration.projectValue").get())
     systemProperty("integration.systemValue", providers.systemProperty("integration.systemValue").get())
     when (scenario) {
-        "junit4" -> doFirst {
-            check(systemProperties.put("fixture.started", "true") == null) { "Reused test task" }
-        }
+        "junit4" ->
+            doFirst {
+                check(systemProperties.put("fixture.started", "true") == null) { "Reused test task" }
+            }
         "fail-fast-overridden" -> failFast = true
         "failing-finalizer" -> finalizedBy("cleanupFixture")
         "reset-environment" -> doFirst { setEnvironment(System.getenv()) }
-        "kover" -> doFirst {
-            check(allJvmArgs.none { it.startsWith("-javaagent:") && "kover" in it }) { "Kover would lock its result file" }
-        }
+        "kover" ->
+            doFirst {
+                check(allJvmArgs.none { it.startsWith("-javaagent:") && "kover" in it }) {
+                    "Kover would lock its result file"
+                }
+            }
         "post-test-failure" -> {
             val baselineCompleted = layout.projectDirectory.file("build/komutant/post-test-baseline").asFile
             val postTestRun = providers.gradleProperty("integration.postTestRun").get()

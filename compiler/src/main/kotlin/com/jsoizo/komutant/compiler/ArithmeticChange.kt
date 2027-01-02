@@ -14,5 +14,6 @@ internal class ArithmeticChange(
 
 /** The origin alone is not enough, because a call of `plusAssign` also has the origin of `+=`. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun List<ArithmeticChange>.changeOf(call: IrCall): ArithmeticChange? =
-    firstOrNull { it.origin == call.origin && it.function == call.symbol.owner.name.asString() }
+internal fun List<ArithmeticChange>.changeOf(call: IrCall): ArithmeticChange? = firstOrNull {
+    it.origin == call.origin && it.function == call.symbol.owner.name.asString()
+}

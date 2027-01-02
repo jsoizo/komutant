@@ -11,10 +11,17 @@ internal sealed interface Rewrite {
     /** The expression rewritten for the mutant, either replaced or updated in place by [OmitOperand]. */
     val target: IrExpression
 
-    /** Whether the target moves to a temporary. This comes last, because the target can read temporaries of other rewrites. */
-    val storesTarget: Boolean get() = false
+    /**
+     * Whether the target moves to a temporary. This comes last, because the target can read temporaries of other
+     * rewrites.
+     */
+    val storesTarget: Boolean
+        get() = false
 
-    /** Calls [function], without one of the arguments if [omittedParameterIndex] is set. Moves the arguments of [target] to temporaries. */
+    /**
+     * Calls [function], without one of the arguments if [omittedParameterIndex] is set. Moves the arguments of [target]
+     * to temporaries.
+     */
     class ChangeCall(
         override val target: IrCall,
         val function: IrSimpleFunctionSymbol,
@@ -31,7 +38,8 @@ internal sealed interface Rewrite {
 
     /** Makes `a && b` or `a || b` depend on one operand. Changes the other operand of [operator]. */
     class OmitOperand(val operator: LogicalOperator, val omitsLeft: Boolean) : Rewrite {
-        override val target get() = operator.expression
+        override val target
+            get() = operator.expression
     }
 
     class Negate(override val target: IrExpression) : Rewrite

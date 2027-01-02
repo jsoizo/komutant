@@ -24,5 +24,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "mutation-integration"
+
 include(":shared", ":server", ":other", ":support")
+
 if (providers.gradleProperty("integration.scenario").orNull == "node") include(":node")

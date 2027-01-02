@@ -24,12 +24,18 @@ internal fun MutationEnvironment.wasmtimeOptions(): List<String> {
         throw GradleException("Wasmtime cannot mount '$testHits'. Use a build path without the '::' separator.")
     }
     return listOf(
-        "--dir", "$hits::/komutant-hits",
-        "--env", "$ACTIVE_ID_ENV=$activeId",
-        "--env", "$HITS_ENV=$FIRST_WASI_PREOPEN",
-    ) + testHits?.let {
-        listOf("--dir", "$it::/komutant-test-hits", "--env", "$TEST_HITS_ENV=$TEST_HITS_WASI_PREOPEN")
-    }.orEmpty()
+        "--dir",
+        "$hits::/komutant-hits",
+        "--env",
+        "$ACTIVE_ID_ENV=$activeId",
+        "--env",
+        "$HITS_ENV=$FIRST_WASI_PREOPEN",
+    ) +
+        testHits
+            ?.let {
+                listOf("--dir", "$it::/komutant-test-hits", "--env", "$TEST_HITS_ENV=$TEST_HITS_WASI_PREOPEN")
+            }
+            .orEmpty()
 }
 
 internal fun KotlinJsTest.configureWebMutationRunner(target: MutationTarget.Web, mutation: MutationEnvironment) {
@@ -51,13 +57,19 @@ private class MutationTestFramework(
     ): TCServiceMessagesTestExecutionSpec {
         val spec = original.createTestExecutionSpec(task, launchOpts, nodeJsArgs, debug)
         // Rebuilding a subclass would discard its custom execution and reporting hooks.
-        if (spec !is TCServiceMessagesTestExecutionSpec || spec.javaClass != TCServiceMessagesTestExecutionSpec::class.java) {
-            throw GradleException("Unsupported Kotlin test execution specification on ${task.path}: ${spec.javaClass.name}.")
+        if (
+            spec !is TCServiceMessagesTestExecutionSpec ||
+                spec.javaClass != TCServiceMessagesTestExecutionSpec::class.java
+        ) {
+            throw GradleException(
+                "Unsupported Kotlin test execution specification on ${task.path}: ${spec.javaClass.name}.",
+            )
         }
-        val processArgs = when (host) {
-            WebHost.NODE -> spec.processArgs
-            WebHost.WASMTIME -> mutation.wasmtimeOptions() + withWasiArgvPlaceholder(task, spec.processArgs)
-        }
+        val processArgs =
+            when (host) {
+                WebHost.NODE -> spec.processArgs
+                WebHost.WASMTIME -> mutation.wasmtimeOptions() + withWasiArgvPlaceholder(task, spec.processArgs)
+            }
 
         return TCServiceMessagesTestExecutionSpec(
             processLaunchOptions = launchOpts,

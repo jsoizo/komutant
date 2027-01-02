@@ -12,9 +12,10 @@ configure(listOf(rootProject, project(":other"))) {
     apply(plugin = "com.jsoizo.komutant")
     extensions.configure<KotlinMultiplatformExtension> { jvm() }
 
-    val unexpectedTest = tasks.register("unexpectedTest") {
-        doLast { error("Mutation testing selected ${project.path} instead of :shared") }
-    }
+    val unexpectedTest =
+        tasks.register("unexpectedTest") {
+            doLast { error("Mutation testing selected ${project.path} instead of :shared") }
+        }
     tasks.named("jvmTest") { dependsOn(unexpectedTest) }
     tasks.matching { it.name == "testMutant" }.configureEach { dependsOn(unexpectedTest) }
     afterEvaluate {

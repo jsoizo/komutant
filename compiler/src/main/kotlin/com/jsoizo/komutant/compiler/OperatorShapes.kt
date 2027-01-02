@@ -12,7 +12,10 @@ import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 
-/** An expression has the origin of `?:`, `?.`, `&&`, or `||`, but not the structure that the supported Kotlin versions give it. */
+/**
+ * An expression has the origin of `?:`, `?.`, `&&`, or `||`, but not the structure that the supported Kotlin versions
+ * give it.
+ */
 internal class UnfamiliarShapeException(origin: IrStatementOrigin?) : Exception("Unfamiliar IR for $origin")
 
 /** `a ?: b` and `a?.b` compile to `{ val tmp = a; when { tmp == null -> b or null; else -> … } }`. */
@@ -32,7 +35,8 @@ private fun IrElement.nullOperator(origin: IrStatementOrigin): NullOperator? {
     if (this !is IrBlock || this.origin != origin) return null
     val variable = statements.firstOrNull() as? IrVariable
     val left = variable?.initializer ?: throw UnfamiliarShapeException(origin)
-    val (nullBranch, elseBranch) = statements.drop(1).singleOrNull()?.ifAndElse() ?: throw UnfamiliarShapeException(origin)
+    val (nullBranch, elseBranch) =
+        statements.drop(1).singleOrNull()?.ifAndElse() ?: throw UnfamiliarShapeException(origin)
     if (!nullBranch.condition.isNullCheckOf(variable)) throw UnfamiliarShapeException(origin)
     return NullOperator(this, left, nullBranch.condition, nullBranch.result, elseBranch.result)
 }
@@ -44,21 +48,28 @@ internal class LogicalOperator(
     private val leftBranch: IrBranch,
     private val elseBranch: IrBranch,
 ) {
-    private val rightBranch get() = if (isAnd) leftBranch else elseBranch
+    private val rightBranch
+        get() = if (isAnd) leftBranch else elseBranch
 
     /** Kotlin gives this constant the source range of an operand. */
-    val shortCircuitResult: IrExpression get() = (if (isAnd) elseBranch else leftBranch).result
+    val shortCircuitResult: IrExpression
+        get() = (if (isAnd) elseBranch else leftBranch).result
 
     var left: IrExpression
         get() = leftBranch.condition
-        set(value) { leftBranch.condition = value }
+        set(value) {
+            leftBranch.condition = value
+        }
 
     var right: IrExpression
         get() = rightBranch.result
-        set(value) { rightBranch.result = value }
+        set(value) {
+            rightBranch.result = value
+        }
 }
 
-private val IrWhen.isLogical get() = origin == IrStatementOrigin.ANDAND || origin == IrStatementOrigin.OROR
+private val IrWhen.isLogical
+    get() = origin == IrStatementOrigin.ANDAND || origin == IrStatementOrigin.OROR
 
 internal fun IrElement.logicalOperator(): LogicalOperator? {
     if (this !is IrWhen || !isLogical) return null
@@ -73,7 +84,10 @@ private fun IrStatement.ifAndElse(): List<IrBranch>? =
     (this as? IrWhen)?.branches?.takeIf { it.size == 2 && it.last().condition.isConstant(true) }
 
 private fun IrExpression.isNullCheckOf(variable: IrVariable): Boolean =
-    this is IrCall && origin == IrStatementOrigin.EQEQ && arguments.size == 2 &&
-        (arguments[0] as? IrGetValue)?.symbol == variable.symbol && arguments[1]?.isConstant(null) == true
+    this is IrCall &&
+        origin == IrStatementOrigin.EQEQ &&
+        arguments.size == 2 &&
+        (arguments[0] as? IrGetValue)?.symbol == variable.symbol &&
+        arguments[1]?.isConstant(null) == true
 
 private fun IrExpression.isConstant(value: Any?): Boolean = this is IrConst && this.value == value

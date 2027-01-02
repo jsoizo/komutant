@@ -28,13 +28,13 @@ import com.jsoizo.komutant.result.MutantOutcome
 import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetResult
 import com.jsoizo.komutant.worker.configureWorker
+import java.io.File
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
-import java.io.File
 
 private fun resolveCompilerPluginBeforeWorkerBuild(project: Project) {
     compilerPlugin(project).files
@@ -46,9 +46,16 @@ public class MutationPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("komutant", MutationExtension::class.java)
         listOf(
-            extension.platforms, extension.testTasks, extension.includedFiles, extension.excludedFiles, extension.excludedTests,
-            extension.includedOperators, extension.excludedOperators, extension.excludedCalls,
-        ).forEach { it.finalizeValueOnRead() }
+                extension.platforms,
+                extension.testTasks,
+                extension.includedFiles,
+                extension.excludedFiles,
+                extension.excludedTests,
+                extension.includedOperators,
+                extension.excludedOperators,
+                extension.excludedCalls,
+            )
+            .forEach { it.finalizeValueOnRead() }
         extension.enableAndroidHostTests.convention(false)
         extension.failFast.convention(false)
         extension.selectRelevantTests.convention(false)
@@ -66,17 +73,19 @@ public class MutationPlugin : Plugin<Project> {
 
     private fun registerTasks(project: Project, extension: MutationExtension, worker: WorkerInvocation?) {
         if (worker != null && worker.mutates(project)) project.afterEvaluate { configureWorker(project, worker) }
-        val slot = project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
-            it.maxParallelUsages.set(1)
-        }
-        fun register(name: String, description: String, action: () -> Unit) = project.tasks.register(name) { task ->
-            task.group = "verification"
-            task.description = description
-            task.notCompatibleWithConfigurationCache("Starts separate Gradle test builds")
-            task.usesService(slot)
-            task.enabled = worker == null
-            task.doLast { action() }
-        }
+        val slot =
+            project.gradle.sharedServices.registerIfAbsent("kotlinMutationRun", MutationRunSlot::class.java) {
+                it.maxParallelUsages.set(1)
+            }
+        fun register(name: String, description: String, action: () -> Unit) =
+            project.tasks.register(name) { task ->
+                task.group = "verification"
+                task.description = description
+                task.notCompatibleWithConfigurationCache("Starts separate Gradle test builds")
+                task.usesService(slot)
+                task.enabled = worker == null
+                task.doLast { action() }
+            }
         register("testMutant", "Run mutation testing on the selected targets.") {
             runMutations(project, extension)
         }
@@ -89,18 +98,25 @@ public class MutationPlugin : Plugin<Project> {
         val output = mutationOutput(project)
         MutationReport.delete(output)
         val options = runOptions(project, extension)
-        val results = runTargets(
-            project, extension, options, output, MutationRunner::run,
-            describe = { target, result -> result.consoleLines(target, output) },
-            save = { targets, requestedTargets, filters, diff ->
-                MutationReport.write(output, project.projectDir, targets, requestedTargets, filters, diff)
-            },
-        )
+        val results =
+            runTargets(
+                project,
+                extension,
+                options,
+                output,
+                MutationRunner::run,
+                describe = { target, result -> result.consoleLines(target, output) },
+                save = { targets, requestedTargets, filters, diff ->
+                    MutationReport.write(output, project.projectDir, targets, requestedTargets, filters, diff)
+                },
+            )
         project.logger.lifecycle("Mutation report: ${output.resolve("report.html").toURI()}")
         if (results.any { it.failed }) throw GradleException("Mutation testing failed. See $output/report.json")
-        if (options.failOnSurvivors && results.any { result ->
-                result is TargetResult.ManifestLoaded && result.mutants.any { it.outcome is MutantOutcome.Survived }
-            }
+        if (
+            options.failOnSurvivors &&
+                results.any { result ->
+                    result is TargetResult.ManifestLoaded && result.mutants.any { it.outcome is MutantOutcome.Survived }
+                }
         ) {
             throw GradleException("Mutation testing found surviving mutants. See $output/report.json")
         }
@@ -112,17 +128,23 @@ public class MutationPlugin : Plugin<Project> {
         val logs = output.resolve(MutationPlan.LOG_DIRECTORY)
         rejectSymbolicLink(logs.toPath(), "plan logs")
         MutationPlan.delete(output)
-        val plans = runTargets(
-            project, extension, runOptions(project, extension), logs, MutationRunner::plan,
-            describe = { target, plan -> plan.consoleLines(target, logs) },
-            save = { targets, requestedTargets, _, diff ->
-                MutationPlan.write(output, targets, requestedTargets, diff)
-            },
-        )
+        val plans =
+            runTargets(
+                project,
+                extension,
+                runOptions(project, extension),
+                logs,
+                MutationRunner::plan,
+                describe = { target, plan -> plan.consoleLines(target, logs) },
+                save = { targets, requestedTargets, _, diff ->
+                    MutationPlan.write(output, targets, requestedTargets, diff)
+                },
+            )
         if (plans.any { it.failed }) throw GradleException("Could not plan the mutation run. See the logs in $logs")
     }
 
-    private fun mutationOutput(project: Project): File = project.layout.buildDirectory.dir(OUTPUT_DIRECTORY).get().asFile
+    private fun mutationOutput(project: Project): File =
+        project.layout.buildDirectory.dir(OUTPUT_DIRECTORY).get().asFile
 
     private fun <T : TargetOutcome> runTargets(
         project: Project,
@@ -139,7 +161,8 @@ public class MutationPlugin : Plugin<Project> {
         if (options.skippedPlatforms.isNotEmpty()) {
             val hint = missingAndroidTests(project).takeIf { MutationPlatform.ANDROID in options.skippedPlatforms }
             project.logger.warn(
-                "Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}" + hint?.let { ". $it" }.orEmpty(),
+                "Skipping mutation platforms with no runnable target: ${options.skippedPlatforms.sorted()}" +
+                    hint?.let { ". $it" }.orEmpty(),
             )
         }
         val requestedTargets = options.targets.map { it.name }
@@ -150,29 +173,37 @@ public class MutationPlugin : Plugin<Project> {
             return emptyList()
         }
         resolveCompilerPluginBeforeWorkerBuild(project)
-        val daemon = with(project.providers) { systemProperty("org.gradle.daemon").orElse(gradleProperty("org.gradle.daemon")) }.orNull
+        val daemon =
+            with(project.providers) { systemProperty("org.gradle.daemon").orElse(gradleProperty("org.gradle.daemon")) }
+                .orNull
         val output = mutationOutput(project)
-        val invocation = GradleInvocation(
-            gradleHome = checkNotNull(project.gradle.gradleHomeDir),
-            project = project,
-            output = output,
-            filters = filters,
-            selectRelevantTests = options.selectRelevantTests,
-            daemonEnabled = daemon == null || daemon.toBoolean(),
-        )
-        val outcomes = options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
-            val target = mutationTarget.name
-            val runner = MutationRunner(
-                invocation.commandFor(mutationTarget), instrumentedBuild = output.resolve("work"), output = logs,
-                options.policy, diff?.files,
+        val invocation =
+            GradleInvocation(
+                gradleHome = checkNotNull(project.gradle.gradleHomeDir),
+                project = project,
+                output = output,
+                filters = filters,
+                selectRelevantTests = options.selectRelevantTests,
+                daemonEnabled = daemon == null || daemon.toBoolean(),
             )
-            val outcome = evaluate(runner)
-            describe(target, outcome).forEach { project.logger.lifecycle(it) }
-            outcome.warnings(target).forEach(project.logger::warn)
-            val targets = finished + (target to outcome)
-            save(targets, requestedTargets, filters, diff)
-            targets
-        }
+        val outcomes =
+            options.targets.fold(emptyMap<String, T>()) { finished, mutationTarget ->
+                val target = mutationTarget.name
+                val runner =
+                    MutationRunner(
+                        invocation.commandFor(mutationTarget),
+                        instrumentedBuild = output.resolve("work"),
+                        output = logs,
+                        options.policy,
+                        diff?.files,
+                    )
+                val outcome = evaluate(runner)
+                describe(target, outcome).forEach { project.logger.lifecycle(it) }
+                outcome.warnings(target).forEach(project.logger::warn)
+                val targets = finished + (target to outcome)
+                save(targets, requestedTargets, filters, diff)
+                targets
+            }
         outcomes.values.unmatchedIncludesWarning()?.let(project.logger::warn)
         diff?.let { project.logger.lifecycle(it.summary(outcomes.values)) }
         return outcomes.values

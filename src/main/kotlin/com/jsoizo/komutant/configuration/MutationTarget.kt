@@ -60,15 +60,19 @@ internal sealed interface MutationTarget {
     val testTask: String
 
     /** Gradle arguments that only the worker build of this target needs. */
-    val workerArguments: List<String> get() = emptyList()
+    val workerArguments: List<String>
+        get() = emptyList()
 
-    val recordsTestTimes: Boolean get() = true
+    val recordsTestTimes: Boolean
+        get() = true
 
-    val testProcessCleanup: TestProcessCleanup get() = TestProcessCleanup.HITS_PATH
+    val testProcessCleanup: TestProcessCleanup
+        get() = TestProcessCleanup.HITS_PATH
 
     @Serializable
     data class Jvm(override val name: String, override val testTask: String) : MutationTarget {
-        override val platform get() = MutationPlatform.JVM
+        override val platform
+            get() = MutationPlatform.JVM
     }
 
     @Serializable
@@ -77,13 +81,17 @@ internal sealed interface MutationTarget {
         val nativePlatform: NativePlatform,
         override val testTask: String,
     ) : MutationTarget {
-        override val platform get() = nativePlatform.platform
+        override val platform
+            get() = nativePlatform.platform
 
         // The Kotlin Gradle plugin records wrong times for Native since Kotlin 2.4.
-        override val recordsTestTimes get() = false
+        override val recordsTestTimes
+            get() = false
 
         override val testProcessCleanup
-            get() = if (nativePlatform == NativePlatform.MINGW_X64) TestProcessCleanup.WINDOWS_JOB else TestProcessCleanup.HITS_PATH
+            get() =
+                if (nativePlatform == NativePlatform.MINGW_X64) TestProcessCleanup.WINDOWS_JOB
+                else TestProcessCleanup.HITS_PATH
     }
 
     @Serializable
@@ -92,17 +100,24 @@ internal sealed interface MutationTarget {
         val runner: WebRunner,
         override val testTask: String = name + runner.host.testTaskSuffix,
     ) : MutationTarget {
-        override val platform get() = runner.platform
-        override val workerArguments get() = listOf(
-            "-Pkotlin.incremental.js=false",
-            "-Pkotlin.incremental.js.klib=false",
-        )
+        override val platform
+            get() = runner.platform
+
+        override val workerArguments
+            get() =
+                listOf(
+                    "-Pkotlin.incremental.js=false",
+                    "-Pkotlin.incremental.js.klib=false",
+                )
     }
 
     @Serializable
     data class Android(override val testTask: String, val createHostTest: Boolean) : MutationTarget {
-        override val name get() = ANDROID_TARGET
-        override val platform get() = MutationPlatform.ANDROID
+        override val name
+            get() = ANDROID_TARGET
+
+        override val platform
+            get() = MutationPlatform.ANDROID
     }
 }
 
@@ -120,41 +135,55 @@ internal fun configureAndroidHostTests(project: Project) {
 internal fun mutationTargets(
     project: Project,
     kotlinVersion: KotlinMinorVersion? = KotlinMinorVersion.ofStableRelease(project.getKotlinPluginVersion()),
-): List<MutationTarget> =
-    kotlinTargets(project, kotlinVersion).keys.sortedWith(compareBy({ it.platform }, { it.name }))
+): List<MutationTarget> = kotlinTargets(project, kotlinVersion).keys.sortedWith(compareBy({ it.platform }, { it.name }))
 
 internal fun Project.validateTestTaskTargets(testTasks: Map<String, String>) {
     if (testTasks.isEmpty()) return
-    val declared = when (val kotlin = extensions.getByType(KotlinProjectExtension::class.java)) {
-        is KotlinJvmProjectExtension -> setOf("jvm")
-        is KotlinMultiplatformExtension -> kotlin.targets.filter { it.platformType != KotlinPlatformType.common }.map { it.name }
-        else -> error("Unsupported Kotlin project in $path")
-    }
+    val declared =
+        when (val kotlin = extensions.getByType(KotlinProjectExtension::class.java)) {
+            is KotlinJvmProjectExtension -> setOf("jvm")
+            is KotlinMultiplatformExtension ->
+                kotlin.targets.filter { it.platformType != KotlinPlatformType.common }.map { it.name }
+            else -> error("Unsupported Kotlin project in $path")
+        }
     for ((target, task) in testTasks) {
         if (target !in declared) {
-            throw invalidTestTask(target, "Task '$task' refers to an undeclared target. Declared targets: ${declared.sorted()}.")
+            throw invalidTestTask(
+                target,
+                "Task '$task' refers to an undeclared target. Declared targets: ${declared.sorted()}.",
+            )
         }
     }
 }
 
-internal fun MutationTarget.selectTestTask(project: Project, taskName: String, defaultTaskOwner: String?): MutationTarget {
-    val expectedType = when (this) {
-        is MutationTarget.Jvm, is MutationTarget.Android -> Test::class.java
-        is MutationTarget.Web -> KotlinJsTest::class.java
-        is MutationTarget.Native -> if (nativePlatform.simulator) KotlinNativeSimulatorTest::class.java else KotlinNativeHostTest::class.java
-    }
+internal fun MutationTarget.selectTestTask(
+    project: Project,
+    taskName: String,
+    defaultTaskOwner: String?,
+): MutationTarget {
+    val expectedType =
+        when (this) {
+            is MutationTarget.Jvm,
+            is MutationTarget.Android -> Test::class.java
+            is MutationTarget.Web -> KotlinJsTest::class.java
+            is MutationTarget.Native ->
+                if (nativePlatform.simulator) KotlinNativeSimulatorTest::class.java
+                else KotlinNativeHostTest::class.java
+        }
     val expected = "Expected a ${expectedType.simpleName} task registered by exact name in project '${project.path}'."
-    val task = project.tasks.findByName(taskName)
-        ?: throw project.invalidTestTask(name, "Task '$taskName' was not found. $expected")
+    val task =
+        project.tasks.findByName(taskName)
+            ?: throw project.invalidTestTask(name, "Task '$taskName' was not found. $expected")
     if (!expectedType.isInstance(task)) {
         throw project.invalidTestTask(name, "Task '$taskName' has the wrong type. $expected")
     }
-    val owner = when (task) {
-        is KotlinJvmTest -> task.targetName
-        is KotlinNativeTest -> task.targetName
-        is KotlinJsTest -> task.compilation.target.name
-        else -> null
-    } ?: defaultTaskOwner
+    val owner =
+        when (task) {
+            is KotlinJvmTest -> task.targetName
+            is KotlinNativeTest -> task.targetName
+            is KotlinJsTest -> task.compilation.target.name
+            else -> null
+        } ?: defaultTaskOwner
     if (owner != null && owner != name) {
         throw project.invalidTestTask(name, "Task '$taskName' belongs to target '$owner'. $expected")
     }
@@ -162,12 +191,13 @@ internal fun MutationTarget.selectTestTask(project: Project, taskName: String, d
     return withTestTask(taskName)
 }
 
-internal fun MutationTarget.withTestTask(taskName: String): MutationTarget = when (this) {
-    is MutationTarget.Jvm -> copy(testTask = taskName)
-    is MutationTarget.Native -> copy(testTask = taskName)
-    is MutationTarget.Web -> copy(testTask = taskName)
-    is MutationTarget.Android -> copy(testTask = taskName)
-}
+internal fun MutationTarget.withTestTask(taskName: String): MutationTarget =
+    when (this) {
+        is MutationTarget.Jvm -> copy(testTask = taskName)
+        is MutationTarget.Native -> copy(testTask = taskName)
+        is MutationTarget.Web -> copy(testTask = taskName)
+        is MutationTarget.Android -> copy(testTask = taskName)
+    }
 
 private fun Project.invalidTestTask(target: String, details: String): GradleException =
     GradleException("Invalid komutant.testTasks entry for target '$target' in project '$path': $details")
@@ -184,10 +214,11 @@ internal fun kotlinTargets(
 
 /** Explains why [project] has an Android target that mutation testing cannot use. */
 internal fun missingAndroidTests(project: Project): String? =
-    "The Android target has no host tests. Set komutant.enableAndroidHostTests to true.".takeIf {
-        project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) &&
-            mutationTargets(project).none { it.platform == MutationPlatform.ANDROID }
-    }
+    "The Android target has no host tests. Set komutant.enableAndroidHostTests to true."
+        .takeIf {
+            project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) &&
+                mutationTargets(project).none { it.platform == MutationPlatform.ANDROID }
+        }
 
 private fun Project.androidMutationTarget(target: KotlinTarget): MutationTarget? {
     val tests = tasks.withType(Test::class.java).names
@@ -206,36 +237,44 @@ private fun KotlinMultiplatformExtension.multiplatformTargets(
     val host = HostManager.hostOrNull
     val supportsWeb = HostOs.current != HostOs.WINDOWS && kotlinVersion?.supportsWeb == true
     for (target in targets) {
-        val mutationTarget = when {
-            target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
-            target is KotlinNativeTarget -> {
-                val platform = when (target.konanTarget) {
-                    KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.MACOS_ARM64
-                    KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.IOS_SIMULATOR_ARM64
-                    KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.TVOS_SIMULATOR_ARM64
-                    KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.WATCHOS_SIMULATOR_ARM64
-                    KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> NativePlatform.LINUX_X64
-                    KonanTarget.MINGW_X64 if host == KonanTarget.MINGW_X64 -> NativePlatform.MINGW_X64
-                    else -> continue
+        val mutationTarget =
+            when {
+                target is KotlinJvmTarget -> MutationTarget.Jvm(target.name, "${target.name}Test")
+                target is KotlinNativeTarget -> {
+                    val platform =
+                        when (target.konanTarget) {
+                            KonanTarget.MACOS_ARM64 if host == KonanTarget.MACOS_ARM64 -> NativePlatform.MACOS_ARM64
+                            KonanTarget.IOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 ->
+                                NativePlatform.IOS_SIMULATOR_ARM64
+                            KonanTarget.TVOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 ->
+                                NativePlatform.TVOS_SIMULATOR_ARM64
+                            KonanTarget.WATCHOS_SIMULATOR_ARM64 if host == KonanTarget.MACOS_ARM64 ->
+                                NativePlatform.WATCHOS_SIMULATOR_ARM64
+                            KonanTarget.LINUX_X64 if host == KonanTarget.LINUX_X64 -> NativePlatform.LINUX_X64
+                            KonanTarget.MINGW_X64 if host == KonanTarget.MINGW_X64 -> NativePlatform.MINGW_X64
+                            else -> continue
+                        }
+                    MutationTarget.Native(target.name, platform, "${target.name}Test")
                 }
-                MutationTarget.Native(target.name, platform, "${target.name}Test")
+                supportsWeb && target is KotlinJsIrTarget -> project.webMutationTarget(target) ?: continue
+                // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
+                target.name == ANDROID_TARGET && project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) ->
+                    project.androidMutationTarget(target) ?: continue
+                else -> continue
             }
-            supportsWeb && target is KotlinJsIrTarget -> project.webMutationTarget(target) ?: continue
-            // The platform type of this Android target is jvm in AGP 8 and androidJvm in AGP 9
-            target.name == ANDROID_TARGET && project.pluginManager.hasPlugin(ANDROID_KMP_PLUGIN) ->
-                project.androidMutationTarget(target) ?: continue
-            else -> continue
-        }
         put(mutationTarget, target)
     }
 }
 
 private fun Project.webMutationTarget(target: KotlinJsIrTarget): MutationTarget.Web? {
-    val runner = when (target.wasmTargetType) {
-        null -> WebRunner.MOCHA
-        KotlinWasmTargetType.JS -> WebRunner.WASM_NODE
-        KotlinWasmTargetType.WASI -> WebRunner.WASMTIME
-    }
+    val runner =
+        when (target.wasmTargetType) {
+            null -> WebRunner.MOCHA
+            KotlinWasmTargetType.JS -> WebRunner.WASM_NODE
+            KotlinWasmTargetType.WASI -> WebRunner.WASMTIME
+        }
     if (runner.host == WebHost.NODE && !target.isNodejsConfigured) return null
-    return MutationTarget.Web(target.name, runner).takeIf { it.testTask in tasks.withType(KotlinJsTest::class.java).names }
+    return MutationTarget.Web(target.name, runner).takeIf {
+        it.testTask in tasks.withType(KotlinJsTest::class.java).names
+    }
 }

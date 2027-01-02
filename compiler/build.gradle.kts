@@ -8,6 +8,7 @@ plugins {
 }
 
 group = rootProject.group
+
 version = rootProject.version
 
 repositories { mavenCentral() }
@@ -16,6 +17,7 @@ java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
+
 kotlin.compilerOptions {
     jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     allWarningsAsErrors.set(true)
@@ -23,12 +25,15 @@ kotlin.compilerOptions {
     freeCompilerArgs.add("-Xreturn-value-checker=check")
 }
 
-val bundled = configurations.create("bundled") {
-    isTransitive = false
-    isCanBeConsumed = false
-    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
-}
+val bundled =
+    configurations.create("bundled") {
+        isTransitive = false
+        isCanBeConsumed = false
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+
 configurations.compileOnly { extendsFrom(bundled) }
+
 configurations.testImplementation { extendsFrom(bundled) }
 
 dependencies {
@@ -62,9 +67,10 @@ extensions.configure<SigningExtension>("signing") {
     isRequired = false
 }
 
-val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent ||
-    providers.gradleProperty("signing.keyId").isPresent ||
-    providers.gradleProperty("signing.secretKeyRingFile").isPresent
+val hasSigningKey =
+    providers.gradleProperty("signingInMemoryKey").isPresent ||
+        providers.gradleProperty("signing.keyId").isPresent ||
+        providers.gradleProperty("signing.secretKeyRingFile").isPresent
 
 if (!version.toString().endsWith("-SNAPSHOT")) {
     tasks.withType<PublishToMavenRepository>().configureEach {
@@ -81,16 +87,18 @@ if (!version.toString().endsWith("-SNAPSHOT")) {
 fun publishCompiler(line: String, jar: TaskProvider<Jar>) {
     val suffix = line.replace(".", "")
     val module = "komutant-compiler-$line"
-    val sources = tasks.register<Jar>("sourcesJarKotlin$suffix") {
-        archiveBaseName.set(module)
-        archiveClassifier.set("sources")
-        from(sourceSets.main.map { it.allSource }, project(":contract").file("src/main/kotlin"))
-    }
-    val docs = tasks.register<Jar>("docsJarKotlin$suffix") {
-        archiveBaseName.set(module)
-        archiveClassifier.set("javadoc")
-        from(rootProject.file("docs/compiler-plugin.md"), rootProject.file("docs/mutations.md"))
-    }
+    val sources =
+        tasks.register<Jar>("sourcesJarKotlin$suffix") {
+            archiveBaseName.set(module)
+            archiveClassifier.set("sources")
+            from(sourceSets.main.map { it.allSource }, project(":contract").file("src/main/kotlin"))
+        }
+    val docs =
+        tasks.register<Jar>("docsJarKotlin$suffix") {
+            archiveBaseName.set(module)
+            archiveClassifier.set("javadoc")
+            from(rootProject.file("docs/compiler-plugin.md"), rootProject.file("docs/mutations.md"))
+        }
     publishing.publications.register<MavenPublication>("kotlin$suffix") {
         artifactId = module
         artifact(jar)
@@ -134,19 +142,22 @@ fun testWithKotlin(
     pluginClasses: FileCollection,
 ): Test.() -> Unit {
     val line = defaultVersion.substringBeforeLast('.')
-    val version = providers.gradleProperty("sample.kotlinVersion").orNull?.takeIf { it.startsWith("$line.") } ?: defaultVersion
+    val version =
+        providers.gradleProperty("sample.kotlinVersion").orNull?.takeIf { it.startsWith("$line.") } ?: defaultVersion
     val suffix = line.replace(".", "")
-    val runtime = configurations.create("testRuntime$suffix") {
-        isCanBeConsumed = false
-        extendsFrom(configurations.testImplementation.get(), configurations.testRuntimeOnly.get())
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
-        resolutionStrategy.force("${libs.kotlin.compiler.get().module}:$version")
-    }
+    val runtime =
+        configurations.create("testRuntime$suffix") {
+            isCanBeConsumed = false
+            extendsFrom(configurations.testImplementation.get(), configurations.testRuntimeOnly.get())
+            attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            resolutionStrategy.force("${libs.kotlin.compiler.get().module}:$version")
+        }
     // The tests themselves need the newest stdlib, so the programs that they compile get their own
-    val stdlib = configurations.create("testStdlib$suffix") {
-        isCanBeConsumed = false
-        isTransitive = false
-    }
+    val stdlib =
+        configurations.create("testStdlib$suffix") {
+            isCanBeConsumed = false
+            isTransitive = false
+        }
     dependencies.add(stdlib.name, "org.jetbrains.kotlin:kotlin-stdlib:$version")
     val runtimeSources = layout.projectDirectory.dir("src/main/resources/$runtimeResources")
     val examples = layout.projectDirectory.dir("src/test/examples")
@@ -169,14 +180,19 @@ fun testWithKotlin(
 }
 
 val currentLine = libs.versions.kotlin.get().substringBeforeLast('.')
+
 tasks.jar {
     archiveFileName.set("compiler-$currentLine.jar")
     bundleDependencies()
     from(rootProject.file("LICENSE")) { into("META-INF") }
 }
+
 publishCompiler(currentLine, tasks.jar)
+
 val useCurrentKotlin = testWithKotlin(libs.versions.kotlin.get(), tasks.jar, sourceSets.main.get().output)
+
 tasks.test(useCurrentKotlin)
+
 tasks.register<Test>("updateExamples") {
     group = "verification"
     description = "Rewrite the lists of mutants in src/test/examples and check the examples."
@@ -190,37 +206,46 @@ tasks.register<Test>("updateExamples") {
 for (version in listOf(libs.versions.kotlin23.get(), libs.versions.kotlin24.get())) {
     val line = version.substringBeforeLast('.')
     val suffix = line.replace(".", "")
-    val compiler = configurations.create("compiler$suffix") {
-        isCanBeConsumed = false
-    }
+    val compiler =
+        configurations.create("compiler$suffix") {
+            isCanBeConsumed = false
+        }
     dependencies.add(compiler.name, libs.kotlin.compiler.get().module.toString() + ":" + version)
 
     val classes = layout.buildDirectory.dir("classes/compiler-$line")
-    val compile = tasks.register<JavaExec>("compileKotlin$suffix") {
-        val sources = fileTree("src/main/kotlin") { include("**/*.kt") }
-        inputs.files(sources)
-        outputs.dir(classes)
-        classpath = compiler
-        inputs.files(bundled)
-        mainClass.set("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
-        doFirst {
-            classes.get().asFile.deleteRecursively()
-            args(
-                "-no-stdlib", "-no-reflect", "-jvm-target", "17",
-                "-Werror", "-Wextra", "-Xreturn-value-checker=check",
-                "-classpath", (classpath + bundled).asPath,
-            )
-            args("-d", classes.get().asFile.absolutePath)
-            args(sources.files.sorted().map { it.absolutePath })
+    val compile =
+        tasks.register<JavaExec>("compileKotlin$suffix") {
+            val sources = fileTree("src/main/kotlin") { include("**/*.kt") }
+            inputs.files(sources)
+            outputs.dir(classes)
+            classpath = compiler
+            inputs.files(bundled)
+            mainClass.set("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+            doFirst {
+                classes.get().asFile.deleteRecursively()
+                args(
+                    "-no-stdlib",
+                    "-no-reflect",
+                    "-jvm-target",
+                    "17",
+                    "-Werror",
+                    "-Wextra",
+                    "-Xreturn-value-checker=check",
+                    "-classpath",
+                    (classpath + bundled).asPath,
+                )
+                args("-d", classes.get().asFile.absolutePath)
+                args(sources.files.sorted().map { it.absolutePath })
+            }
         }
-    }
-    val pluginJar = tasks.register<Jar>("jarKotlin$suffix") {
-        archiveFileName.set("compiler-$line.jar")
-        from(compile)
-        from("src/main/resources")
-        bundleDependencies()
-        from(rootProject.file("LICENSE")) { into("META-INF") }
-    }
+    val pluginJar =
+        tasks.register<Jar>("jarKotlin$suffix") {
+            archiveFileName.set("compiler-$line.jar")
+            from(compile)
+            from("src/main/resources")
+            bundleDependencies()
+            from(rootProject.file("LICENSE")) { into("META-INF") }
+        }
     publishCompiler(line, pluginJar)
 
     val useKotlin = testWithKotlin(version, pluginJar, files(compile))

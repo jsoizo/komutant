@@ -18,14 +18,16 @@ private val until = RangeForm("until", "until")
 
 private val rangeChanges = listOf(closed to halfOpen, halfOpen to closed, until to closed)
 
-internal val rangeOperator = MutantFinder(
-    find = { expression -> listOfNotNull((expression as? IrCall)?.let(::rangeMutant)) },
-)
+internal val rangeOperator =
+    MutantFinder(
+        find = { expression -> listOfNotNull((expression as? IrCall)?.let(::rangeMutant)) },
+    )
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun MutationContext.rangeMutant(call: IrCall): Mutant? {
     val function = call.symbol.owner
-    val (original, changed) = rangeChanges.firstOrNull { (original) -> original.function == function.name.asString() } ?: return null
+    val (original, changed) =
+        rangeChanges.firstOrNull { (original) -> original.function == function.name.asString() } ?: return null
     if (original == until && function.fqNameWhenAvailable != FqName("kotlin.ranges.until")) return null
     val changedFunction = function.withSameSignature(changed.function) ?: return null
 
@@ -36,26 +38,34 @@ private fun MutationContext.rangeMutant(call: IrCall): Mutant? {
     val betweenOperands = SourceRange(left.endOffset, right.startOffset)
     val replaced = source.replaceToken(range, betweenOperands, original.token, changed.token) ?: return null
 
-    val replacement = if (original == until && left is IrCall && left.symbol.owner.isInfix && left.startOffset == range.start) {
-        val end = left.endOffset - range.start
-        "(${replaced.take(end)})${replaced.drop(end)}"
-    } else {
-        replaced
-    }
+    val replacement =
+        if (original == until && left is IrCall && left.symbol.owner.isInfix && left.startOffset == range.start) {
+            val end = left.endOffset - range.start
+            "(${replaced.take(end)})${replaced.drop(end)}"
+        } else {
+            replaced
+        }
     return Mutant(MutatorName.RangeOperator, range, replacement, Rewrite.ChangeCall(call, changedFunction))
 }
 
 /**
- * Finds the member [name] of the receiver's class that accepts the same argument and returns the same type.
- * Ranges of `Double` and other `Comparable` types have none, because `..` and `..<` return different types there.
+ * Finds the member [name] of the receiver's class that accepts the same argument and returns the same type. Ranges of
+ * `Double` and other `Comparable` types have none, because `..` and `..<` return different types there.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrSimpleFunction.withSameSignature(name: String): IrSimpleFunctionSymbol? {
     val parameterTypes = parameters.map { it.type }
     val receiver = parameterTypes.firstOrNull() ?: return null
     if (receiver.classFqName?.parent() != FqName("kotlin")) return null
-    return receiver.classOrNull?.owner?.declarations.orEmpty()
+    return receiver.classOrNull
+        ?.owner
+        ?.declarations
+        .orEmpty()
         .filterIsInstance<IrSimpleFunction>()
-        .singleOrNull { it.name.asString() == name && it.returnType == returnType && it.parameters.map { p -> p.type } == parameterTypes }
+        .singleOrNull {
+            it.name.asString() == name &&
+                it.returnType == returnType &&
+                it.parameters.map { p -> p.type } == parameterTypes
+        }
         ?.symbol
 }

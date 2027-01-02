@@ -6,30 +6,33 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.io.TempDir
 
 class BooleanLiteralMutationTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @Test
     fun skipsConstantsOfTheCompilerAndEndlessLoops() {
-        val manifest = compile(
-            directory,
-            operators = listOf("boolean-literal"),
-            jvm = """
-                annotation class Marker(val enabled: Boolean = true)
-                const val ENABLED = true
-                @Marker fun reference() = ENABLED
-                fun operands(a: Boolean, b: Boolean) = a && b || a
-                fun rightOperands(a: Boolean) = (a || true) && false
-                fun alternatives(a: Boolean?) = when (a) { true, false -> 1; else -> 2 }
-                fun exhaustive(a: Boolean) = when (a) { true -> 1; false -> 2 }
-                fun exhaustiveComma(a: Boolean?) = when (a) { true, null -> 1; false -> 2 }
-                fun exhaustiveStatement(a: Boolean) { when (a) { true -> println(1); false -> println(2) } }
-                fun exhaustiveResult(a: Boolean) = when (a) { true -> 1 to true; false -> 1 to a }
-                fun endless(): Int { while (true) { return 1 } }
-                fun endlessAfterBody(): Int { do { return 1 } while (true) }
-                fun once() { do { } while (false) }
-            """.trimIndent(),
-        ).manifest
+        val manifest =
+            compile(
+                    directory,
+                    operators = listOf("boolean-literal"),
+                    jvm =
+                        """
+                        annotation class Marker(val enabled: Boolean = true)
+                        const val ENABLED = true
+                        @Marker fun reference() = ENABLED
+                        fun operands(a: Boolean, b: Boolean) = a && b || a
+                        fun rightOperands(a: Boolean) = (a || true) && false
+                        fun alternatives(a: Boolean?) = when (a) { true, false -> 1; else -> 2 }
+                        fun exhaustive(a: Boolean) = when (a) { true -> 1; false -> 2 }
+                        fun exhaustiveComma(a: Boolean?) = when (a) { true, null -> 1; false -> 2 }
+                        fun exhaustiveStatement(a: Boolean) { when (a) { true -> println(1); false -> println(2) } }
+                        fun exhaustiveResult(a: Boolean) = when (a) { true -> 1 to true; false -> 1 to a }
+                        fun endless(): Int { while (true) { return 1 } }
+                        fun endlessAfterBody(): Int { do { return 1 } while (true) }
+                        fun once() { do { } while (false) }
+                        """
+                            .trimIndent(),
+                )
+                .manifest
 
         assertEquals(
             listOf(

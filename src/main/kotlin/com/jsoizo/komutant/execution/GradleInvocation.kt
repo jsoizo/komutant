@@ -6,9 +6,9 @@ import com.jsoizo.komutant.configuration.MutationTarget
 import com.jsoizo.komutant.process.HostOs
 import com.jsoizo.komutant.process.TestProcessCleanup
 import com.jsoizo.komutant.protocol.WorkerSettings
+import java.io.File
 import org.gradle.api.Project
 import org.gradle.util.internal.NameMatcher
-import java.io.File
 
 internal class GradleInvocation(
     private val gradleHome: File,
@@ -26,20 +26,24 @@ internal class GradleInvocation(
     private val invokingProject by lazy {
         project.rootProject.allprojects.firstOrNull { it.projectDir == start.currentDir } ?: project.rootProject
     }
-    private val unqualifiedTaskNames by lazy { invokingProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names } }
-    private val excludedTasks = start.excludedTaskNames.map { task ->
-        when {
-            ':' !in task -> task
-            task.startsWith(':') -> project.rootProject.resolveTaskPath(task)
-            else -> invokingProject.resolveTaskPath(task)
-        }
+    private val unqualifiedTaskNames by lazy {
+        invokingProject.allprojects.flatMapTo(mutableSetOf()) { it.tasks.names }
     }
+    private val excludedTasks =
+        start.excludedTaskNames.map { task ->
+            when {
+                ':' !in task -> task
+                task.startsWith(':') -> project.rootProject.resolveTaskPath(task)
+                else -> invokingProject.resolveTaskPath(task)
+            }
+        }
     private val arguments = buildList {
         addAll(listOf("--project-cache-dir", output.resolve("cache").absolutePath))
         addAll(listOf("--no-build-cache", "--no-configuration-cache", "-Pkotlin.incremental=false"))
         // The worker needs every module to find those that depend on mutated code
         add("--no-configure-on-demand")
-        start.projectProperties.filterKeys { !it.startsWith("komutant.") && it != "kotlin.incremental" }
+        start.projectProperties
+            .filterKeys { !it.startsWith("komutant.") && it != "kotlin.incremental" }
             .forEach { (key, value) -> add("-P$key=$value") }
         start.systemPropertiesArgs.forEach { (key, value) -> add("-D$key=$value") }
         add("-Dorg.gradle.logging.level=${start.logLevel.name.lowercase()}")
@@ -61,8 +65,11 @@ internal class GradleInvocation(
         } else {
             GradleCommand.Cli(
                 listOf(
-                    gradleHome.resolve("bin/gradle").absolutePath, "-p", rootDir.absolutePath,
-                    "--gradle-user-home", userHome.absolutePath,
+                    gradleHome.resolve("bin/gradle").absolutePath,
+                    "-p",
+                    rootDir.absolutePath,
+                    "--gradle-user-home",
+                    userHome.absolutePath,
                 ) + buildArguments,
                 settings,
             )
@@ -76,7 +83,8 @@ private fun Project.resolveTaskPath(path: String): String {
     var owner = this
     for (name in parts.dropLast(1)) {
         val children = owner.childProjects
-        val candidates = if (owner == rootProject) children.keys + gradle.includedBuilds.map { it.name } else children.keys
+        val candidates =
+            if (owner == rootProject) children.keys + gradle.includedBuilds.map { it.name } else children.keys
         owner = children[matcher.find(name, candidates)] ?: return absoluteProjectPath(path)
     }
     val task = matcher.find(parts.last(), owner.tasks.names) ?: parts.last()
@@ -87,6 +95,7 @@ internal sealed interface GradleCommand {
     val settings: WorkerSettings
 
     data class Cli(val command: List<String>, override val settings: WorkerSettings) : GradleCommand
+
     data class Tooling(
         val gradleHome: File,
         val userHome: File,

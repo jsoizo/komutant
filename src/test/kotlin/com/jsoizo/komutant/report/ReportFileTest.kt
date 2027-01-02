@@ -1,9 +1,5 @@
 package com.jsoizo.komutant.report
 
-import org.gradle.api.GradleException
-import org.junit.jupiter.api.condition.DisabledOnOs
-import org.junit.jupiter.api.condition.OS
-import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -12,10 +8,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.gradle.api.GradleException
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.io.TempDir
 
 class ReportFileTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     private val files = listOf("report.json", "report.html", "plan.json")
 
@@ -77,7 +76,9 @@ class ReportFileTest {
 
         for (name in files) {
             assertEquals(
-                Files.getPosixFilePermissions(ordinary.toPath()), Files.getPosixFilePermissions(directory.resolve(name).toPath()), name,
+                Files.getPosixFilePermissions(ordinary.toPath()),
+                Files.getPosixFilePermissions(directory.resolve(name).toPath()),
+                name,
             )
         }
     }
@@ -139,9 +140,10 @@ class ReportFileTest {
         Files.delete(html.toPath())
         Files.createSymbolicLink(html.toPath(), outside.toPath())
 
-        val failure = assertFailsWith<GradleException> {
-            MutationReport.write(directory, directory, emptyMap(), listOf("second"))
-        }
+        val failure =
+            assertFailsWith<GradleException> {
+                MutationReport.write(directory, directory, emptyMap(), listOf("second"))
+            }
 
         assertEquals("Cannot write report.html through a symbolic link: $html", failure.message)
         assertEquals(previousJson, directory.resolve("report.json").readText())

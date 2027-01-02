@@ -3,22 +3,20 @@
 package com.jsoizo.komutant.runtime
 
 import kotlin.concurrent.AtomicReference
+import kotlin.native.concurrent.ThreadLocal
 import kotlinx.cinterop.toKString
 import platform.posix.fclose
 import platform.posix.fopen
 import platform.posix.getenv
-import kotlin.native.concurrent.ThreadLocal
 
 internal fun environment(name: String): String? = getenv(name)?.toKString()
 
-@ThreadLocal
-private val recorded = mutableSetOf<Int>()
+@ThreadLocal private val recorded = mutableSetOf<Int>()
 
 // Shared by every thread, because a coroutine can leave a scope on one thread and resume on another.
 private val scopes = AtomicReference(mapOf<String, Int>())
 
-@ThreadLocal
-private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
+@ThreadLocal private val recordedTestHits = mutableSetOf<Pair<Int, String>>()
 
 public fun enterScope(owner: String) {
     while (true) {

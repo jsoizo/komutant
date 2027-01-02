@@ -37,15 +37,21 @@ internal class CompiledProgram(
 ) {
     fun run(mutationId: Int?): ProgramRun {
         val hits = Files.createTempDirectory(classes.toPath().parent, "hits").toFile()
-        val process = ProcessBuilder(
-            File(System.getProperty("java.home"), "bin/java").path,
-            "-classpath", listOf(classes.path, testedStdlib).joinToString(File.pathSeparator), "JvmKt",
-        ).redirectErrorStream(true).apply {
-            environment() -= listOf("KOMUTANT_ID", "KOMUTANT_HITS")
-            if (mutationId != null) {
-                environment() += mapOf("KOMUTANT_ID" to "$mutationId", "KOMUTANT_HITS" to hits.path)
-            }
-        }.start()
+        val process =
+            ProcessBuilder(
+                    File(System.getProperty("java.home"), "bin/java").path,
+                    "-classpath",
+                    listOf(classes.path, testedStdlib).joinToString(File.pathSeparator),
+                    "JvmKt",
+                )
+                .redirectErrorStream(true)
+                .apply {
+                    environment() -= listOf("KOMUTANT_ID", "KOMUTANT_HITS")
+                    if (mutationId != null) {
+                        environment() += mapOf("KOMUTANT_ID" to "$mutationId", "KOMUTANT_HITS" to hits.path)
+                    }
+                }
+                .start()
         val output = process.inputStream.bufferedReader().readLines()
         assertEquals(0, process.waitFor(), output.joinToString("\n"))
         return ProgramRun(output, hits.list().orEmpty().map(String::toInt).toSet())
@@ -73,48 +79,72 @@ internal fun compile(
     val runtime = File(System.getProperty("runtimeSources"))
     val manifest = directory.resolve("manifest.json")
     val classes = directory.resolve("classes")
-    val sources = listOf(
-        "common" to commonFile, "jvm" to jvmFile,
-        "jvm" to runtime.resolve("common.kt"), "jvm" to runtime.resolve("jvm.kt"),
-    ) + extraSources.map { "jvm" to it }
+    val sources =
+        listOf(
+            "common" to commonFile,
+            "jvm" to jvmFile,
+            "jvm" to runtime.resolve("common.kt"),
+            "jvm" to runtime.resolve("jvm.kt"),
+        ) + extraSources.map { "jvm" to it }
     val log = ByteArrayOutputStream()
-    val exitCode = K2JVMCompiler().exec(
-        PrintStream(log),
-        "-no-stdlib", "-no-reflect", "-classpath", (listOf(testedStdlib) + classpath).joinToString(File.pathSeparator),
-        "-Xmulti-platform", "-Xfragments=common,jvm", "-Xfragment-refines=jvm:common",
-        "-Xfragment-sources=" + sources.joinToString(",") { (fragment, file) -> "$fragment:${file.path}" },
-        "-Xverify-ir=error", "-Xplugin=${plugin.path}",
-        *listOf(
-            CompilerOption.MANIFEST.arguments(manifest.path),
-            CompilerOption.SOURCE_ROOT.arguments(sourceRoot.path),
-            CompilerOption.BUILD_ROOT.arguments(runtime.path),
-            operators.flatMap(CompilerOption.OPERATOR::arguments),
-            excludedOperators.flatMap(CompilerOption.EXCLUDED_OPERATOR::arguments),
-            excludedCalls.flatMap(CompilerOption.EXCLUDED_CALL::arguments),
-            includedFiles.flatMap(CompilerOption.INCLUDED_FILE::arguments),
-            excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments),
-        ).flatten().toTypedArray(),
-        "-d", classes.path,
-        *sources.map { (_, file) -> file.path }.toTypedArray(),
-    )
+    val exitCode =
+        K2JVMCompiler()
+            .exec(
+                PrintStream(log),
+                "-no-stdlib",
+                "-no-reflect",
+                "-classpath",
+                (listOf(testedStdlib) + classpath).joinToString(File.pathSeparator),
+                "-Xmulti-platform",
+                "-Xfragments=common,jvm",
+                "-Xfragment-refines=jvm:common",
+                "-Xfragment-sources=" + sources.joinToString(",") { (fragment, file) -> "$fragment:${file.path}" },
+                "-Xverify-ir=error",
+                "-Xplugin=${plugin.path}",
+                *listOf(
+                        CompilerOption.MANIFEST.arguments(manifest.path),
+                        CompilerOption.SOURCE_ROOT.arguments(sourceRoot.path),
+                        CompilerOption.BUILD_ROOT.arguments(runtime.path),
+                        operators.flatMap(CompilerOption.OPERATOR::arguments),
+                        excludedOperators.flatMap(CompilerOption.EXCLUDED_OPERATOR::arguments),
+                        excludedCalls.flatMap(CompilerOption.EXCLUDED_CALL::arguments),
+                        includedFiles.flatMap(CompilerOption.INCLUDED_FILE::arguments),
+                        excludedFiles.flatMap(CompilerOption.EXCLUDED_FILE::arguments),
+                    )
+                    .flatten()
+                    .toTypedArray(),
+                "-d",
+                classes.path,
+                *sources.map { (_, file) -> file.path }.toTypedArray(),
+            )
     assertEquals(ExitCode.OK, exitCode, log.toString())
     val content = Json.parseToJsonElement(manifest.readText()).jsonObject
     return CompiledProgram(
-        manifest = content.getValue("mutations").jsonArray.map { entry ->
-            val fields = entry.jsonObject
-            JsonObject(mapOf("id" to fields.getValue("id")) + fields.getValue("mutation").jsonObject)
-        },
+        manifest =
+            content.getValue("mutations").jsonArray.map { entry ->
+                val fields = entry.jsonObject
+                JsonObject(mapOf("id" to fields.getValue("id")) + fields.getValue("mutation").jsonObject)
+            },
         skippedSources = content.getValue("skippedSources").jsonArray.map { it.jsonPrimitive.content },
         unmatchedIncludes = content["unmatchedIncludes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content },
-        skippedMutations = content["skippedMutations"]?.jsonArray.orEmpty().map { it.jsonObject }
-            .map { "${it.text("file")}:${it.text("line")}:${it.text("column")}" },
+        skippedMutations =
+            content["skippedMutations"]
+                ?.jsonArray
+                .orEmpty()
+                .map { it.jsonObject }
+                .map { "${it.text("file")}:${it.text("line")}:${it.text("column")}" },
         classes = classes,
     )
 }
 
-internal val JsonObject.id get() = getValue("id").jsonPrimitive.int
+internal val JsonObject.id
+    get() = getValue("id").jsonPrimitive.int
+
 internal fun JsonObject.text(field: String) = getValue(field).jsonPrimitive.content
-internal fun List<JsonObject>.changes(): List<Pair<String, String>> = map { it.text("original") to it.text("replacement") }
+
+internal fun List<JsonObject>.changes(): List<Pair<String, String>> = map {
+    it.text("original") to it.text("replacement")
+}
 
 internal fun CompiledProgram.assertMutantOutputs(
     original: List<String>,
@@ -136,7 +166,8 @@ internal fun CompiledProgram.assertMutantOutputs(
 }
 
 @DisabledIfSystemProperty(
-    named = "kotlinVersion", matches = """2\.3\..*""",
+    named = "kotlinVersion",
+    matches = """2\.3\..*""",
     disabledReason = "The operators of this test are compiled with Kotlin 2.5 and do not link with 2.3",
 )
 internal annotation class UsesTestPlugin
@@ -144,15 +175,19 @@ internal annotation class UsesTestPlugin
 internal fun testPlugin(directory: File, registrar: KClass<out TestOperatorsRegistrar>): File =
     directory.resolve("plugin").also { plugin ->
         mapOf(
-            CommandLineProcessor::class to MutationCommandLineProcessor::class,
-            CompilerPluginRegistrar::class to registrar,
-        ).forEach { (service, implementation) ->
-            plugin.resolve("META-INF/services/${service.java.name}").apply { parentFile.mkdirs() }
-                .writeText(implementation.java.name)
-        }
+                CommandLineProcessor::class to MutationCommandLineProcessor::class,
+                CompilerPluginRegistrar::class to registrar,
+            )
+            .forEach { (service, implementation) ->
+                plugin
+                    .resolve("META-INF/services/${service.java.name}")
+                    .apply { parentFile.mkdirs() }
+                    .writeText(implementation.java.name)
+            }
     }
 
-abstract class TestOperatorsRegistrar internal constructor(
+abstract class TestOperatorsRegistrar
+internal constructor(
     private val finders: List<MutantFinder>? = null,
     private val skipsRequiredCode: Boolean = true,
     private val previousPlugin: IrGenerationExtension? = null,
@@ -162,13 +197,14 @@ abstract class TestOperatorsRegistrar internal constructor(
     override val supportsK2 = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
-        val extension = MutationIrExtension(
-            configuration.getNotNull(manifestPath),
-            configuration.getNotNull(sourceRootPath),
-            configuration.getNotNull(buildRootPath),
-            finders ?: configuration.getNotNull(selectedOperators).map { it.finder },
-            skipsRequiredCode,
-        )
+        val extension =
+            MutationIrExtension(
+                configuration.getNotNull(manifestPath),
+                configuration.getNotNull(sourceRootPath),
+                configuration.getNotNull(buildRootPath),
+                finders ?: configuration.getNotNull(selectedOperators).map { it.finder },
+                skipsRequiredCode,
+            )
         previousPlugin?.let { IrGenerationExtension.registerExtension(it) }
         IrGenerationExtension.registerExtension(extension)
         nextPlugin?.let { IrGenerationExtension.registerExtension(it) }
@@ -176,8 +212,15 @@ abstract class TestOperatorsRegistrar internal constructor(
 }
 
 internal fun record(
-    id: Int, line: Int, column: Int, endLine: Int, endColumn: Int, original: String, replacement: String,
-    file: String = "Jvm.kt", mutatorName: String = "EqualityOperator",
+    id: Int,
+    line: Int,
+    column: Int,
+    endLine: Int,
+    endColumn: Int,
+    original: String,
+    replacement: String,
+    file: String = "Jvm.kt",
+    mutatorName: String = "EqualityOperator",
 ) = buildJsonObject {
     put("id", id)
     put("file", file)

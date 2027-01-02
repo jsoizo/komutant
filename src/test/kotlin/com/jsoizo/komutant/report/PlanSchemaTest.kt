@@ -12,21 +12,20 @@ import com.jsoizo.komutant.result.TargetPlan
 import com.jsoizo.komutant.result.TestTime
 import io.github.optimumcode.json.schema.JsonSchema
 import io.github.optimumcode.json.schema.ValidationError
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
-import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.io.TempDir
 
 class PlanSchemaTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     private val schemaText = File("schemas/plan-v1.schema.json").readText()
     private val schema = JsonSchema.fromDefinition(schemaText)
@@ -38,27 +37,47 @@ class PlanSchemaTest {
     fun writesEveryKindOfTargetResult() {
         val mutation = Mutation("Logic.kt", 1, 1, 1, 6, MutatorName.EqualityOperator, "a < b", "a <= b")
         val manifest = MutationManifest(listOf(ManifestEntry(1, mutation)), skippedSources = emptyList())
-        val targets = mapOf(
-            "passed" to TargetPlan.Executable(
-                manifest,
-                BaselineResult.Passed("passed/baseline.log", emptyMap(), setOf(1), listOf(TestTime("LogicTest.boundary", 42))),
-                Duration.ZERO,
-                changedFiles = null,
-            ),
-            "failed" to TargetPlan.BaselineFailed(
-                manifest, BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"), changedFiles = null,
-            ),
-            "timedOut" to TargetPlan.BaselineFailed(
-                manifest, BaselineResult.Timeout("timedOut/baseline.log", 900), changedFiles = null,
-            ),
-            "unavailable" to TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+        val targets =
+            mapOf(
+                "passed" to
+                    TargetPlan.Executable(
+                        manifest,
+                        BaselineResult.Passed(
+                            "passed/baseline.log",
+                            emptyMap(),
+                            setOf(1),
+                            listOf(TestTime("LogicTest.boundary", 42)),
+                        ),
+                        Duration.ZERO,
+                        changedFiles = null,
+                    ),
+                "failed" to
+                    TargetPlan.BaselineFailed(
+                        manifest,
+                        BaselineResult.Error(Reason.NoExecutedTests, "failed/baseline.log"),
+                        changedFiles = null,
+                    ),
+                "timedOut" to
+                    TargetPlan.BaselineFailed(
+                        manifest,
+                        BaselineResult.Timeout("timedOut/baseline.log", 900),
+                        changedFiles = null,
+                    ),
+                "unavailable" to
+                    TargetOutcome.ManifestUnavailable("No manifest.", "Gradle exited with 1", "unavailable/build.log"),
+            )
+
+        MutationPlan.write(
+            directory,
+            targets,
+            targets.keys.toList(),
+            diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")),
         )
 
-        MutationPlan.write(directory, targets, targets.keys.toList(), diff = SourceDiff("main", "1a2b3c", setOf("Logic.kt")))
-
         val plan = Json.parseToJsonElement(directory.resolve("plan.json").readText())
-        val expected = Json.parseToJsonElement(
-            """
+        val expected =
+            Json.parseToJsonElement(
+                """
             {
               "schemaVersion": 1,
               "complete": true,
@@ -93,7 +112,7 @@ class PlanSchemaTest {
               }
             }
             """,
-        )
+            )
         assertEquals(expected, plan)
         assertEquals(emptyList(), errors(plan))
         assertEquals(plan, Json.parseToJsonElement(Json.encodeToString(Json.decodeFromString<Plan>(plan.toString()))))
@@ -102,21 +121,29 @@ class PlanSchemaTest {
     @Test
     fun describesEveryFieldOfThePlan() {
         val passed = PlanTarget.BaselinePassed.serializer().descriptor
-        val written = mapOf(
-            "plan" to Plan.serializer().descriptor.writtenFields(),
-            "diff" to ReportDiff.serializer().descriptor.writtenFields(),
-            "target" to writtenFields(
-                passed, PlanTarget.BaselineFailed.serializer().descriptor, PlanTarget.ManifestUnavailable.serializer().descriptor,
-            ),
-            "baseline" to ReportBaseline.serializer().descriptor.writtenFields(),
-            "manifestError" to ReportManifestError.serializer().descriptor.writtenFields(),
-            "testTime" to TestTime.serializer().descriptor.writtenFields(),
-        )
+        val written =
+            mapOf(
+                "plan" to Plan.serializer().descriptor.writtenFields(),
+                "diff" to ReportDiff.serializer().descriptor.writtenFields(),
+                "target" to
+                    writtenFields(
+                        passed,
+                        PlanTarget.BaselineFailed.serializer().descriptor,
+                        PlanTarget.ManifestUnavailable.serializer().descriptor,
+                    ),
+                "baseline" to ReportBaseline.serializer().descriptor.writtenFields(),
+                "manifestError" to ReportManifestError.serializer().descriptor.writtenFields(),
+                "testTime" to TestTime.serializer().descriptor.writtenFields(),
+            )
         val diff = definitions.getValue("plan").getValue("properties").jsonObject.getValue("diff").jsonObject
 
         assertEquals(written, describedFields(definitions + ("diff" to diff)))
-        val requiredAfterPassingBaseline = definitions.getValue("target").getValue("then").jsonObject.strings("required")
-        assertEquals(passed.writtenFields().filterValues { it.required }.keys, requiredAfterPassingBaseline + "baseline")
+        val requiredAfterPassingBaseline =
+            definitions.getValue("target").getValue("then").jsonObject.strings("required")
+        assertEquals(
+            passed.writtenFields().filterValues { it.required }.keys,
+            requiredAfterPassingBaseline + "baseline",
+        )
     }
 
     @Test
@@ -128,8 +155,9 @@ class PlanSchemaTest {
 
     @Test
     fun rejectsPassingBaselineWithoutCountsOrTimings() {
-        val plan = Json.parseToJsonElement(
-            """
+        val plan =
+            Json.parseToJsonElement(
+                """
             {
               "schemaVersion": 1,
               "complete": true,
@@ -137,7 +165,7 @@ class PlanSchemaTest {
               "targets": {"jvm": {"baseline": {"status": "PASSED", "log": "plan/jvm/baseline.log"}}}
             }
             """,
-        )
+            )
 
         assertTrue(errors(plan).isNotEmpty())
         assertFailsWith<SerializationException> { Json.decodeFromString<Plan>(plan.toString()) }
@@ -145,7 +173,8 @@ class PlanSchemaTest {
 
     @Test
     fun rejectsNonObjectPlanTargetsDuringDeserialization() {
-        val plan = """{"schemaVersion": 1, "complete": true, "requestedTargets": ["jvm"], "targets": {"jvm": "invalid"}}"""
+        val plan =
+            """{"schemaVersion": 1, "complete": true, "requestedTargets": ["jvm"], "targets": {"jvm": "invalid"}}"""
 
         assertFailsWith<SerializationException> { Json.decodeFromString<Plan>(plan) }
     }

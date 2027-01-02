@@ -1,17 +1,17 @@
 package com.jsoizo.komutant.result
 
-import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.io.TempDir
 
 class BuildErrorsTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @Test
     fun keepsTheFirstLineOfTheFirstFiveCompilerErrors() {
-        val log = """
+        val log =
+            """
             > Task :compileKotlinJvm FAILED
             e: file:///sample/Broken.kt:1:16 Return type mismatch: expected 'Int', actual 'String'.
             e: file:///sample/Broken.kt:5:9 None of the following candidates is applicable:
@@ -47,7 +47,8 @@ class BuildErrorsTest {
 
     @Test
     fun keepsTheFirstGradleFailureIfThereAreNoCompilerErrors() {
-        val log = """
+        val log =
+            """
             FAILURE: Build completed with 2 failures.
 
             1: Task failed with an exception.

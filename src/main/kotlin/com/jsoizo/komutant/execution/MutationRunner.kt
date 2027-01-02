@@ -33,11 +33,11 @@ import com.jsoizo.komutant.result.skippedMutationsWarning
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import org.gradle.api.logging.Logging
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.measureTimedValue
+import org.gradle.api.logging.Logging
 
 private const val SECONDS_TO_REACH_MUTANT = 180
 
@@ -67,14 +67,17 @@ internal class MutationRunner(
     private fun preparePlan(recording: BaselineRecording?): TargetPlan {
         Files.deleteIfExists(files.manifest.toPath())
         val log = logDirectory.resolve("build.log")
-        prepare(log)?.let { return it }
+        prepare(log)?.let {
+            return it
+        }
         return when (val file = readManifest(files.manifest)) {
             is ManifestFile.Invalid -> TargetOutcome.ManifestUnavailable(file.summary, file.cause, reportPath(log))
             is ManifestFile.Valid -> {
                 file.manifest.skippedMutationsWarning(target, changedFiles)?.let(warn)
-                val (baseline, duration) = measureTimedValue {
-                    runBaseline(file.manifest, "baseline", recording)
-                }
+                val (baseline, duration) =
+                    measureTimedValue {
+                        runBaseline(file.manifest, "baseline", recording)
+                    }
                 when (baseline) {
                     is BaselineResult.Passed -> TargetPlan.Executable(file.manifest, baseline, duration, changedFiles)
                     is BaselineResult.Failed -> TargetPlan.BaselineFailed(file.manifest, baseline, changedFiles)
@@ -83,28 +86,39 @@ internal class MutationRunner(
         }
     }
 
-    fun run(): TargetResult = when (
-        val plan = preparePlan(BaselineRecording.TEST_HITS.takeIf { settings.selectRelevantTests })
-    ) {
-        is TargetOutcome.ManifestUnavailable -> plan
-        is TargetPlan.BaselineFailed -> plan.toResult()
-        is TargetPlan.Executable -> runMutants(plan)
-    }
+    fun run(): TargetResult =
+        when (val plan = preparePlan(BaselineRecording.TEST_HITS.takeIf { settings.selectRelevantTests })) {
+            is TargetOutcome.ManifestUnavailable -> plan
+            is TargetPlan.BaselineFailed -> plan.toResult()
+            is TargetPlan.Executable -> runMutants(plan)
+        }
 
     private fun runMutants(plan: TargetPlan.Executable): TargetResult.ManifestLoaded {
         val (manifest, baseline, baselineDuration) = plan
         val mutantLimit = mutantTimeLimit(policy.fixedMutantTimeoutSeconds, baselineDuration)
-        val mutants = plan.mutations.map { (id, mutation) ->
-            val outcome = if (id in plan.mutationsToRun) runMutant(manifest, baseline, id, mutantLimit) else MutantOutcome.NotReached
-            MutantResult(id, mutation, outcome)
-        }
+        val mutants =
+            plan.mutations.map { (id, mutation) ->
+                val outcome =
+                    if (id in plan.mutationsToRun) runMutant(manifest, baseline, id, mutantLimit)
+                    else MutantOutcome.NotReached
+                MutantResult(id, mutation, outcome)
+            }
         val detected = mutants.any { it.outcome is MutantOutcome.Killed || it.outcome is MutantOutcome.Timeout }
         val finalBaseline = if (detected) runBaseline(manifest, "final-baseline") else null
-        return TargetResult.ManifestLoaded(baseline, mutants, manifest.skippedSources, manifest.unmatchedIncludes, finalBaseline)
+        return TargetResult.ManifestLoaded(
+            baseline,
+            mutants,
+            manifest.skippedSources,
+            manifest.unmatchedIncludes,
+            finalBaseline,
+        )
     }
 
     private fun runMutant(
-        manifest: MutationManifest, baseline: BaselineResult.Passed, id: Int, limit: TimeLimit,
+        manifest: MutationManifest,
+        baseline: BaselineResult.Passed,
+        id: Int,
+        limit: TimeLimit,
     ): MutantOutcome {
         val failFast = policy.failFast
         val selection = baseline.selectTests(id)
@@ -124,22 +138,31 @@ internal class MutationRunner(
         return evaluateMutant(run, baseline, id, mutantListUnchanged(manifest), failFast)
     }
 
-    private fun runBaseline(manifest: MutationManifest, logName: String, recording: BaselineRecording? = null): BaselineResult {
+    private fun runBaseline(
+        manifest: MutationManifest,
+        logName: String,
+        recording: BaselineRecording? = null,
+    ): BaselineResult {
         val run = runTests(RunMode.Baseline(policy.baselineTimeoutSeconds, recording), logName)
         return evaluateBaseline(run, manifest.mutations.map { it.id }.toSet(), mutantListUnchanged(manifest))
     }
 
-    private fun mutantListUnchanged(manifest: MutationManifest): Boolean = when (val file = readManifest(files.manifest)) {
-        is ManifestFile.Invalid -> false
-        is ManifestFile.Valid -> file.manifest.mutations == manifest.mutations
-    }
+    private fun mutantListUnchanged(manifest: MutationManifest): Boolean =
+        when (val file = readManifest(files.manifest)) {
+            is ManifestFile.Invalid -> false
+            is ManifestFile.Valid -> file.manifest.mutations == manifest.mutations
+        }
 
     private fun reportPath(log: File): String = log.relativeTo(output).invariantSeparatorsPath
 
     private fun prepare(log: File): TargetOutcome.ManifestUnavailable? {
-        fun failure(cause: String, buildErrors: List<String> = emptyList()) = TargetOutcome.ManifestUnavailable(
-            "Could not load the mutation manifest because the preparation build failed.", cause, reportPath(log), buildErrors,
-        )
+        fun failure(cause: String, buildErrors: List<String> = emptyList()) =
+            TargetOutcome.ManifestUnavailable(
+                "Could not load the mutation manifest because the preparation build failed.",
+                cause,
+                reportPath(log),
+                buildErrors,
+            )
         return try {
             runGradle(gradleCommand, listOf(buildTaskPath), log, RunMode.Preparation) { run, _ ->
                 when (run) {
@@ -159,20 +182,31 @@ internal class MutationRunner(
         val arguments = listOf(testTaskPath, "--rerun") + testClasses.sorted().flatMap { listOf("--tests", it) }
         return try {
             runGradle(gradleCommand, arguments, log, mode) { run, invocation ->
-                val execution = when (run) {
-                    is GradleRun.TimedOut -> TestExecution.Timeout(reportPath(log), run.hits, run.seconds)
-                    is GradleRun.Completed -> when (val file = readTestResults(invocation.testResults, mode.failFast)) {
-                        is TestResultFiles.Invalid -> TestExecution.Error(reportPath(log), Reason.RunUnreadable(file.message), run.hits)
-                        is TestResultFiles.Valid -> evaluateCompletedTestRun(
-                            run.exitCode, file.results, invocation.testRunFailure.exists(), run.hits, reportPath(log),
-                        )
+                val execution =
+                    when (run) {
+                        is GradleRun.TimedOut -> TestExecution.Timeout(reportPath(log), run.hits, run.seconds)
+                        is GradleRun.Completed ->
+                            when (val file = readTestResults(invocation.testResults, mode.failFast)) {
+                                is TestResultFiles.Invalid ->
+                                    TestExecution.Error(reportPath(log), Reason.RunUnreadable(file.message), run.hits)
+                                is TestResultFiles.Valid ->
+                                    evaluateCompletedTestRun(
+                                        run.exitCode,
+                                        file.results,
+                                        invocation.testRunFailure.exists(),
+                                        run.hits,
+                                        reportPath(log),
+                                    )
+                            }
                     }
-                }
-                if (execution !is TestExecution.Passed || mode !is RunMode.Baseline) execution else when (mode.recording) {
-                    BaselineRecording.TEST_TIMES -> execution.copy(testTimes = readTestTimes(invocation.testTimes))
-                    BaselineRecording.TEST_HITS -> execution.copy(testClassesByHit = readTestHits(invocation.testHits))
-                    null -> execution
-                }
+                if (execution !is TestExecution.Passed || mode !is RunMode.Baseline) execution
+                else
+                    when (mode.recording) {
+                        BaselineRecording.TEST_TIMES -> execution.copy(testTimes = readTestTimes(invocation.testTimes))
+                        BaselineRecording.TEST_HITS ->
+                            execution.copy(testClassesByHit = readTestHits(invocation.testHits))
+                        null -> execution
+                    }
             }
         } catch (error: IOException) {
             TestExecution.Error(reportPath(log), Reason.RunUnreadable(error.reportMessage()))

@@ -22,19 +22,21 @@ internal sealed interface GradleDeadline {
         var reached: TimeSource.Monotonic.ValueTimeMark? = null
         while (!isFinished(100.milliseconds)) {
             if (reached == null && this is TwoStage && Files.exists(hit)) reached = TimeSource.Monotonic.markNow()
-            val seconds = when (this) {
-                None -> continue
-                is Fixed -> seconds
-                is TwoStage -> if (reached == null) limit.secondsToReachMutant else limit.secondsAfterReachingMutant
-            }
+            val seconds =
+                when (this) {
+                    None -> continue
+                    is Fixed -> seconds
+                    is TwoStage -> if (reached == null) limit.secondsToReachMutant else limit.secondsAfterReachingMutant
+                }
             if ((reached ?: start).elapsedNow() > seconds.seconds) return seconds
         }
         return null
     }
 }
 
-internal fun RunMode.deadline(hits: Path): GradleDeadline = when (this) {
-    RunMode.Preparation -> GradleDeadline.None
-    is RunMode.Baseline -> GradleDeadline.Fixed(timeoutSeconds)
-    is RunMode.Mutant -> GradleDeadline.TwoStage(limit, hits.resolve("$id"))
-}
+internal fun RunMode.deadline(hits: Path): GradleDeadline =
+    when (this) {
+        RunMode.Preparation -> GradleDeadline.None
+        is RunMode.Baseline -> GradleDeadline.Fixed(timeoutSeconds)
+        is RunMode.Mutant -> GradleDeadline.TwoStage(limit, hits.resolve("$id"))
+    }

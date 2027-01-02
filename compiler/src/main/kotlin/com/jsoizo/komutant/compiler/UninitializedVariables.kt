@@ -13,14 +13,20 @@ import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 
 /** A read of a `lateinit` variable compiles without an assignment before it. */
-internal val IrVariable.needsAssignmentBeforeRead: Boolean get() = initializer == null && !isLateinit
+internal val IrVariable.needsAssignmentBeforeRead: Boolean
+    get() = initializer == null && !isLateinit
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun MutationContext.readsUninitializedVariable(statements: List<IrStatement>, affected: Set<IrElement>): Boolean {
+internal fun MutationContext.readsUninitializedVariable(
+    statements: List<IrStatement>,
+    affected: Set<IrElement>,
+): Boolean {
     val elements = statements.flatMap { it.selfAndDescendants() }.toSet()
     return elements.filterIsInstance<IrGetValue>().any { read ->
         val variable = read.symbol.owner as? IrVariable
-        variable != null && variable !in elements && variable.needsAssignmentBeforeRead &&
+        variable != null &&
+            variable !in elements &&
+            variable.needsAssignmentBeforeRead &&
             !isAssignedBefore(read, variable, affected)
     }
 }
@@ -39,21 +45,23 @@ private fun MutationContext.isAssignedBefore(
     return false
 }
 
-private fun IrStatement.assignsOnCompletion(variable: IrVariable): Boolean = when (this) {
-    is IrSetValue -> symbol == variable.symbol
-    is IrContainerExpression -> statements.any { it.assignsOnCompletion(variable) }
-    is IrWhen -> branches.last() is IrElseBranch &&
-        branches.all { it.result.neverCompletes() || it.result.assignsOnCompletion(variable) }
-    else -> false
-}
+private fun IrStatement.assignsOnCompletion(variable: IrVariable): Boolean =
+    when (this) {
+        is IrSetValue -> symbol == variable.symbol
+        is IrContainerExpression -> statements.any { it.assignsOnCompletion(variable) }
+        is IrWhen ->
+            branches.last() is IrElseBranch &&
+                branches.all { it.result.neverCompletes() || it.result.assignsOnCompletion(variable) }
+        else -> false
+    }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrCall.initializesOuterVariable(): Boolean {
     val elements = selfAndDescendants().toSet()
     return elements.any { element ->
         when (element) {
-            is IrSetValue -> (element.symbol.owner as? IrVariable)
-                ?.let { it !in elements && it.needsAssignmentBeforeRead } == true
+            is IrSetValue ->
+                (element.symbol.owner as? IrVariable)?.let { it !in elements && it.needsAssignmentBeforeRead } == true
             is IrSetField -> element.symbol.owner.let { it !in elements && it.isFinal }
             else -> false
         }

@@ -6,26 +6,30 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.io.TempDir
 
 class RuntimeSelectTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     @Test
     fun jvmRuntimeCompilesInStrictExplicitApiMode() {
         compileModule(
             listOf(runtimeSources.resolve("common.kt"), runtimeSources.resolve("jvm.kt")),
-            listOf(testedStdlib), directory.resolve("runtime"), listOf("-Xexplicit-api=strict"),
+            listOf(testedStdlib),
+            directory.resolve("runtime"),
+            listOf("-Xexplicit-api=strict"),
         )
     }
 
     @Test
     fun selectsOnlyTheActiveIdAndRecordsWhatWasReached() {
-        val program = compile(
-            directory,
-            jvm = """
-                import com.jsoizo.komutant.runtime.select
-                fun main() = println(listOf(1, 2, 1, 65_535, 65_536, 65_536).map { select(it) })
-            """.trimIndent(),
-        )
+        val program =
+            compile(
+                directory,
+                jvm =
+                    """
+                    import com.jsoizo.komutant.runtime.select
+                    fun main() = println(listOf(1, 2, 1, 65_535, 65_536, 65_536).map { select(it) })
+                    """
+                        .trimIndent(),
+            )
         fun run(id: Int?) = program.run(id).let { it.output.single() to it.hits }
 
         assertEquals("[false, false, false, false, false, false]" to emptySet(), run(null))

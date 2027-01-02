@@ -14,8 +14,7 @@ import org.junit.jupiter.api.io.TempDir
 private const val UPDATE_COMMAND = "./gradlew :compiler:updateExamples"
 
 class ExamplesTest {
-    @TempDir
-    lateinit var directory: File
+    @TempDir lateinit var directory: File
 
     private val examples = examples()
 
@@ -71,12 +70,18 @@ private fun ProgramRunner.checkExample(example: Example, directory: File) {
     val baseline = run(embedded, "The baseline", mutationId = 0)
     assertEquals(original, baseline.output, "Output of the baseline")
     val ids = program.manifest.associate { (it - "id") to it.id }
-    val mutants = listed.zip(variants.drop(1)) { mutant, variant ->
-        val description = mutant.describe()
-        val id = ids.getValue(mutant - "id")
-        val expected = variant?.let { run(it, "The replacement of $description").output }
-        ComparedMutant(description, expected, run(embedded, "The mutant $description", id).output, id in baseline.hits)
-    }
+    val mutants =
+        listed.zip(variants.drop(1)) { mutant, variant ->
+            val description = mutant.describe()
+            val id = ids.getValue(mutant - "id")
+            val expected = variant?.let { run(it, "The replacement of $description").output }
+            ComparedMutant(
+                description,
+                expected,
+                run(embedded, "The mutant $description", id).output,
+                id in baseline.hits,
+            )
+        }
 
     val lines = mutants.map { it.description + it.mark(original) }
     if (updatesExamples) example.mutantList.writeText(lines.joinToString("") { "$it\n" })
@@ -107,14 +112,15 @@ internal fun JsonObject.describe(): String {
     return "${text("line")}:${text("column")} ${text("mutatorName")}  $change"
 }
 
-private fun ComparedMutant.mark(original: List<String>): String = when (expected) {
-    null -> {
-        val failure = actual.newFailure(original)?.let { ", and the mutant throws $it" }.orEmpty()
-        "  [not compared: the replacement does not compile$failure]"
+private fun ComparedMutant.mark(original: List<String>): String =
+    when (expected) {
+        null -> {
+            val failure = actual.newFailure(original)?.let { ", and the mutant throws $it" }.orEmpty()
+            "  [not compared: the replacement does not compile$failure]"
+        }
+        original -> "  [no effect: prints the same as the original]"
+        else -> ""
     }
-    original -> "  [no effect: prints the same as the original]"
-    else -> ""
-}
 
 private val smartCastFailure = Regex("NullPointerException|ClassCastException")
 
@@ -124,10 +130,11 @@ internal fun List<String>.newFailure(original: List<String>): String? =
 private fun ComparedMutant.isDifferent() = expected != null && expected != actual
 
 private fun ComparedMutant.difference(): String {
-    val changed = (0 until maxOf(expected.orEmpty().size, actual.size))
-        .filter { expected?.getOrNull(it) != actual.getOrNull(it) }
-        .take(3)
-        .map { "  output line ${it + 1}: expected <${expected?.getOrNull(it)}>, but was <${actual.getOrNull(it)}>" }
+    val changed =
+        (0 until maxOf(expected.orEmpty().size, actual.size))
+            .filter { expected?.getOrNull(it) != actual.getOrNull(it) }
+            .take(3)
+            .map { "  output line ${it + 1}: expected <${expected?.getOrNull(it)}>, but was <${actual.getOrNull(it)}>" }
     return (listOf(description) + changed).joinToString("\n")
 }
 

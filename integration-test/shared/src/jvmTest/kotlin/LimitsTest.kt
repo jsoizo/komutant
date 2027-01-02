@@ -9,11 +9,12 @@ class LimitsTest {
     @Test
     fun checksBoundary() {
         val scenario = System.getProperty("integration.scenario")
-        val value = when (scenario) {
-            "failing-baseline" -> 9
-            "post-test-failure" -> 11
-            else -> 10
-        }
+        val value =
+            when (scenario) {
+                "failing-baseline" -> 9
+                "post-test-failure" -> 11
+                else -> 10
+            }
         if (scenario.startsWith("fail-fast")) Thread.sleep(2_000)
         val fitsLimit = fits(value)
         if (scenario == "timeout" && fitsLimit) Thread.sleep(60_000)
