@@ -1,7 +1,7 @@
 package com.jsoizo.komutant.execution
 
-import com.jsoizo.komutant.worker.RunMode
-import com.jsoizo.komutant.worker.TimeLimit
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.TimeLimit
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration

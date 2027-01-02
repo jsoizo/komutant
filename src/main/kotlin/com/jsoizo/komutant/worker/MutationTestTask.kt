@@ -5,6 +5,10 @@ import com.jsoizo.komutant.process.MutationEnvironment
 import com.jsoizo.komutant.process.startInWindowsJob
 import com.jsoizo.komutant.process.stopTestProcesses
 import com.jsoizo.komutant.process.stopWindowsJob
+import com.jsoizo.komutant.protocol.BaselineRecording
+import com.jsoizo.komutant.protocol.InvocationFiles
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.WorkerSettings
 import com.jsoizo.komutant.result.TestTimeRecorder
 import org.gradle.api.GradleException
 import org.gradle.api.tasks.testing.AbstractTestTask

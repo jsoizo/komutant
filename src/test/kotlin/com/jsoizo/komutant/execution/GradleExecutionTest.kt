@@ -1,7 +1,7 @@
 package com.jsoizo.komutant.execution
 
-import com.jsoizo.komutant.worker.RunMode
-import com.jsoizo.komutant.worker.TimeLimit
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.TimeLimit
 import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Path

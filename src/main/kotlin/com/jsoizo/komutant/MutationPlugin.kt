@@ -14,6 +14,9 @@ import com.jsoizo.komutant.configuration.runOptions
 import com.jsoizo.komutant.configuration.sourceDiff
 import com.jsoizo.komutant.execution.GradleInvocation
 import com.jsoizo.komutant.execution.MutationRunner
+import com.jsoizo.komutant.protocol.OUTPUT_DIRECTORY
+import com.jsoizo.komutant.protocol.WorkerInvocation
+import com.jsoizo.komutant.protocol.workerInvocation
 import com.jsoizo.komutant.report.MutationPlan
 import com.jsoizo.komutant.report.MutationReport
 import com.jsoizo.komutant.report.consoleLines
@@ -24,10 +27,7 @@ import com.jsoizo.komutant.report.warnings
 import com.jsoizo.komutant.result.MutantOutcome
 import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetResult
-import com.jsoizo.komutant.worker.OUTPUT_DIRECTORY
-import com.jsoizo.komutant.worker.WorkerInvocation
 import com.jsoizo.komutant.worker.configureWorker
-import com.jsoizo.komutant.worker.workerInvocation
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project

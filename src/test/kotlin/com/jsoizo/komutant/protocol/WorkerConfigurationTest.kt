@@ -1,4 +1,4 @@
-package com.jsoizo.komutant.worker
+package com.jsoizo.komutant.protocol
 
 import com.jsoizo.komutant.MutationOperator
 import com.jsoizo.komutant.configuration.MutationFilters

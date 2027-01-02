@@ -5,6 +5,13 @@ import com.jsoizo.komutant.configuration.MutationTarget
 import com.jsoizo.komutant.configuration.RunPolicy
 import com.jsoizo.komutant.process.ACTIVE_ID_ENV
 import com.jsoizo.komutant.process.HITS_ENV
+import com.jsoizo.komutant.protocol.BaselineRecording
+import com.jsoizo.komutant.protocol.INVOCATION_DIR_PROPERTY
+import com.jsoizo.komutant.protocol.InvocationFiles
+import com.jsoizo.komutant.protocol.RunMode
+import com.jsoizo.komutant.protocol.TimeLimit
+import com.jsoizo.komutant.protocol.WorkerInvocation
+import com.jsoizo.komutant.protocol.WorkerSettings
 import com.jsoizo.komutant.report.BaselineStatus
 import com.jsoizo.komutant.report.MutantStatus
 import com.jsoizo.komutant.report.ReportBaseline
@@ -21,13 +28,6 @@ import com.jsoizo.komutant.result.TargetOutcome
 import com.jsoizo.komutant.result.TargetPlan
 import com.jsoizo.komutant.result.TargetResult
 import com.jsoizo.komutant.result.TestTime
-import com.jsoizo.komutant.worker.BaselineRecording
-import com.jsoizo.komutant.worker.INVOCATION_DIR_PROPERTY
-import com.jsoizo.komutant.worker.InvocationFiles
-import com.jsoizo.komutant.worker.RunMode
-import com.jsoizo.komutant.worker.TimeLimit
-import com.jsoizo.komutant.worker.WorkerInvocation
-import com.jsoizo.komutant.worker.WorkerSettings
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Files

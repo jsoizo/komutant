@@ -5,7 +5,7 @@ import com.jsoizo.komutant.configuration.MutationTarget
 import com.jsoizo.komutant.configuration.NativePlatform
 import com.jsoizo.komutant.configuration.WebRunner
 import com.jsoizo.komutant.process.TestProcessCleanup
-import com.jsoizo.komutant.worker.WorkerSettings
+import com.jsoizo.komutant.protocol.WorkerSettings
 import org.gradle.api.logging.LogLevel
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File

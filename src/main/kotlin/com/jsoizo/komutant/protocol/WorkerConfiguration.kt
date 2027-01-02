@@ -1,4 +1,4 @@
-package com.jsoizo.komutant.worker
+package com.jsoizo.komutant.protocol
 
 import com.jsoizo.komutant.configuration.MutationFilters
 import com.jsoizo.komutant.configuration.MutationTarget
@@ -9,6 +9,8 @@ import java.io.File
 
 /** The only Komutant property passed to a worker build on its command line. [WorkerConfiguration] holds everything else. */
 internal const val INVOCATION_DIR_PROPERTY = "komutant.invocationDir"
+
+internal const val BUILD_TASK = "buildMutationTests"
 
 // A lookup of alternative names fails for sealed types if the user's build brings an older kotlinx-serialization
 private val json = Json { useAlternativeNames = false }
