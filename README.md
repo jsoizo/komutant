@@ -295,16 +295,16 @@ The task fails if the preparation build or manifest fails, either baseline fails
 
 ### Show the results in GitHub Actions
 
-`summary.md` shows problems with the run, the number of mutants with each status per target, and the `NO_COVERAGE` and `SURVIVED` mutants with their file and line. It lists up to 50 mutants for each of the two statuses, or fewer if their text is long, and always stays below the 65,536 characters of a GitHub comment. `report.html` has all mutants.
+`summary.md` shows problems with the run, the number of mutants with each status per target, and the `NO_COVERAGE` and `SURVIVED` mutants with their file, line, and column. It lists up to 50 mutants for each of the two statuses, or fewer if their text is long, and always stays below the 65,536 characters of a GitHub comment. `report.html` has all mutants.
 
 To show it in the job summary, add this step after the one that runs `testMutant`. The condition also runs it when `testMutant` fails:
 
 ```yaml
 - if: ${{ !cancelled() }}
-  run: cat <module>/build/komutant/summary.md >> "$GITHUB_STEP_SUMMARY"
+  run: find . -path '*/build/komutant/summary.md' -exec cat {} + >> "$GITHUB_STEP_SUMMARY"
 ```
 
-Pass several files to `cat` to show several modules. Each summary starts with the name of its module.
+The step shows the summaries of all modules that have one, and succeeds if there is none. Each summary starts with the name of its module.
 
 ## Samples
 

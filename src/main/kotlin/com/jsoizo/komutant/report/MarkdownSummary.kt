@@ -13,7 +13,8 @@ private const val MAX_SOURCE_LENGTH = 120
 private const val UNCHANGED_SOURCE_LENGTH = 30
 
 private val statusesToActOn = listOf(MutantStatus.NO_COVERAGE, MutantStatus.SURVIVED)
-private val invisibleCharacters = Regex("""[\p{Z}\p{Cc}\p{Cf}\p{Cs}]+""")
+private val lineBreaks = Regex("""[\n\r\u0085\u2028\u2029]+""")
+private val invisibleCharacters = Regex("""[\p{Cc}\p{Cf}\p{Cs}]+""")
 private val backticks = Regex("`+")
 
 internal object MarkdownSummary {
@@ -91,7 +92,7 @@ private fun List<Pair<String, TargetResult.ManifestLoaded>>.describeMutants(stat
     .entries
     .sortedWith(compareBy(mutationOrder) { it.key })
     .map { (mutation, names) ->
-        val location = "${mutation.file}:${mutation.line}"
+        val location = "${mutation.file}:${mutation.line}:${mutation.column}"
         val locationEnd = location.excerpt(location.length - MAX_LOCATION_LENGTH, MAX_LOCATION_LENGTH)
         val (original, replacement) = excerpts(mutation.original.onOneLine(), mutation.replacement.onOneLine())
         "${code(locationEnd)} ${mutation.mutatorName}: " +
@@ -120,7 +121,8 @@ private fun List<String>.limited(name: String): List<String> {
 
 private fun List<String>.toMarkdownList(): String = joinToString("\n") { "- $it" }
 
-private fun String.onOneLine(): String = replace(invisibleCharacters, " ").trim()
+private fun String.onOneLine(): String =
+    split(lineBreaks).map(String::trim).filter(String::isNotEmpty).joinToString(" ").replace(invisibleCharacters, " ")
 
 private fun code(text: String): String {
     val line = text.excerpt(0, MAX_TEXT_LENGTH).onOneLine()

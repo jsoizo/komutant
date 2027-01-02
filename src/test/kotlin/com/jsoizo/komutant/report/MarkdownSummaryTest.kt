@@ -96,14 +96,14 @@ class MarkdownSummaryTest {
 
             ### `NO_COVERAGE`: 2 mutants
 
-            - `src/Logic.kt:3` EqualityOperator: `a < b` → `a <= b` (`jvm`)
-            - `src/Logic.kt:9` EqualityOperator: `a < b` → `a <= b` (`native`)
+            - `src/Logic.kt:3:1` EqualityOperator: `a < b` → `a <= b` (`jvm`)
+            - `src/Logic.kt:9:1` EqualityOperator: `a < b` → `a <= b` (`native`)
 
             ### `SURVIVED`: 3 mutants
 
-            - `src/Boarding.kt:20` EqualityOperator: `a < b` → `a <= b` (`jvm`)
-            - `src/Logic.kt:9` EqualityOperator: `a < b` → `a <= b` (`jvm`)
-            - `src/Logic.kt:10` EqualityOperator: `a < b` → `a <= b` (`jvm, native`)
+            - `src/Boarding.kt:20:1` EqualityOperator: `a < b` → `a <= b` (`jvm`)
+            - `src/Logic.kt:9:1` EqualityOperator: `a < b` → `a <= b` (`jvm`)
+            - `src/Logic.kt:10:1` EqualityOperator: `a < b` → `a <= b` (`jvm, native`)
 
             """
                 .trimIndent(),
@@ -219,7 +219,7 @@ class MarkdownSummaryTest {
             """
             ### `SURVIVED`: 1 mutant
 
-            - `` src/`x` [y](z).kt:1 `` EqualityOperator: ```` "</code> | @user \| ${'$'}x" + # `` ``` ` ```` → `` `is ok` && <!-- b `` (`a|b`)
+            - `` src/`x` [y](z).kt:1:1 `` EqualityOperator: ```` "</code> | @user \| ${'$'}x" + # `` ``` ` ```` → `` `is  ok` && <!-- b `` (`a|b`)
 
             """
                 .trimIndent(),
@@ -227,6 +227,28 @@ class MarkdownSummaryTest {
         assertContains(
             summary(targets, module = "project ':`a`'"),
             "## Komutant mutation report: `` project ':`a`' ``\n",
+        )
+    }
+
+    @Test
+    fun keepsSpacesInPathsAndSourceText() {
+        val targets =
+            mapOf(
+                "jvm" to
+                    target(
+                        mutant(
+                            survived,
+                            file = "src/Order  Rules.kt",
+                            original = "text == \"a b\" ||\n        text == \"a  b\"",
+                            replacement = "text == \"a  b\"",
+                        ),
+                    ),
+            )
+
+        assertContains(
+            summary(targets),
+            "- `src/Order  Rules.kt:1:1` EqualityOperator: " +
+                "`text == \"a b\" || text == \"a  b\"` → `text == \"a  b\"` (`jvm`)\n",
         )
     }
 
@@ -259,7 +281,7 @@ class MarkdownSummaryTest {
     fun keepsTheFileNameAndLineOfALongPath() {
         val text = summary(mapOf("jvm" to target(mutant(survived, line = 12_345, file = "dir/".repeat(200) + "A.kt"))))
 
-        assertContains(text, Regex("- `…[dir/]+/A\\.kt:12345` "))
+        assertContains(text, Regex("- `…[dir/]+/A\\.kt:12345:1` "))
     }
 
     @Test
@@ -269,7 +291,7 @@ class MarkdownSummaryTest {
 
         val text = summary(mapOf("jvm" to target(*(uncovered + survivors).toTypedArray())))
 
-        fun listed(lines: IntRange) = lines.count { "`src/Logic.kt:$it`" in text }
+        fun listed(lines: IntRange) = lines.count { "`src/Logic.kt:$it:1`" in text }
         assertEquals(50, listed(1..1_000))
         assertEquals(50, listed(2_000..2_059))
         assertContains(text, "\n- `NO_COVERAGE` mutants not shown: 950. `report.html` has all of them.\n\n")
@@ -301,7 +323,7 @@ class MarkdownSummaryTest {
             assertTrue(text.length < GITHUB_COMMENT_LIMIT, "${text.length} characters")
             assertFalse("?" in text)
             for (status in listOf("NO_COVERAGE", "SURVIVED")) {
-                assertContains(text, Regex("### `$status`: 20 mutants\n\n- .*:1`* "))
+                assertContains(text, Regex("### `$status`: 20 mutants\n\n- .*:1:1`* "))
                 assertContains(text, "`$status` mutants not shown: ")
             }
         }
